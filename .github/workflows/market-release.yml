@@ -12,6 +12,7 @@ on:
       - "audio/**"
       - "comfyui/**"
       - "document/**"
+      - "external_apps/**"
       - "image/**"
       - "native/**"
       - "system/**"

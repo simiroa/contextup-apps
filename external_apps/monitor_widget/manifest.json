@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.2",
+  "id": "monitor_widget",
+  "name": "Monitor Widget",
+  "description": "System monitor with per-process GPU/network usage, display control, and local weather in one always-on widget.",
+  "author": "HG",
+  "version": "1.0.0",
+  "icon": "icon.ico",
+  "external_zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip",
+  "runtime": {
+    "category": "external_apps",
+    "environment_id": null,
+    "required_binaries": []
+  },
+  "execution": {
+    "entry_point": "${APP_ROOT}/monitor_widget.exe",
+    "arguments": "--hub",
+    "mode": "gui",
+    "working_directory": "./",
+    "auto_start": false,
+    "single_instance": true,
+    "env_vars": {}
+  },
+  "triggers": {
+    "tray": true,
+    "quick_launcher": true,
+    "context_menu": {
+      "enabled": false,
+      "extensions": [],
+      "scopes": []
+    },
+    "sidebar_widget": {
+      "enabled": true,
+      "type": "card",
+      "title": "Monitor",
+      "height": 160,
+      "order": 10
+    }
+  }
+}

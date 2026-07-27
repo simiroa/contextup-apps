@@ -73,6 +73,21 @@ def package_apps(sync_registry_only=False, check_only=False):
             app_id = manifest.get("id", app_folder)
             version = manifest.get("version", "1.0.0")
 
+            # External payload: the app's zip lives in another repo's Releases
+            # (native builds too big to keep in this repo's git history). We
+            # publish only the registry entry; no zip is built here.
+            external_zip_url = manifest.get("external_zip_url")
+            if external_zip_url:
+                # The hub's InstallationService.TryValidatePackageDownloadUrl
+                # rejects anything that isn't an http(s) .zip at install time;
+                # fail here instead so it never reaches a user.
+                if not external_zip_url.startswith("https://"):
+                    print(f"Error: external_zip_url in {app_path} must use https (got {external_zip_url!r})")
+                    exit(1)
+                if not external_zip_url.lower().endswith(".zip"):
+                    print(f"Error: external_zip_url in {app_path} must point at a .zip asset (got {external_zip_url!r})")
+                    exit(1)
+
             # 1. Validation: manual.md is required
             manual_path = os.path.join(app_path, "manual.md")
             if not os.path.exists(manual_path):
@@ -93,7 +108,7 @@ def package_apps(sync_registry_only=False, check_only=False):
             zip_name = f"{app_id}.zip"
             zip_path = os.path.join(dist_dir, zip_name)
 
-            if not sync_registry_only and not check_only:
+            if not sync_registry_only and not check_only and not external_zip_url:
                 print(f"Packaging {app_id} v{version}...")
                 merged_reqs = _merged_requirements(category_path, app_path)
                 app_pyver = os.path.join(app_path, "python_version.txt")
@@ -123,7 +138,7 @@ def package_apps(sync_registry_only=False, check_only=False):
                 "version": version,
                 "category": category,
                 "icon_url": icon_url,
-                "zip_url": f"{release_url}/{zip_name}"
+                "zip_url": external_zip_url or f"{release_url}/{zip_name}"
             }
             market_data.append(entry)
 
