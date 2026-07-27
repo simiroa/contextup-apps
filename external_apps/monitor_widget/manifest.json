@@ -1,10 +1,10 @@
-{
+﻿{
   "schema_version": "1.2",
   "id": "monitor_widget",
   "name": "Monitor Widget",
   "description": "System monitor with per-process GPU/network usage, display control, and local weather in one always-on widget.",
   "author": "HG",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": "icon.ico",
   "external_zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip",
   "runtime": {
