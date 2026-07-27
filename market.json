@@ -153,6 +153,15 @@
         "zip_url": "https://github.com/simiroa/Contexthub-Apps/releases/latest/download/doc_scan.zip"
     },
     {
+        "id": "monitor_widget",
+        "name": "Monitor Widget",
+        "description": "System monitor with per-process GPU/network usage, display control, and local weather in one always-on widget.",
+        "version": "1.0.0",
+        "category": "external_apps",
+        "icon_url": "https://raw.githubusercontent.com/simiroa/Contexthub-Apps/main/external_apps/monitor_widget/icon.png",
+        "zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip"
+    },
+    {
         "id": "image_compare",
         "name": "Compare Images",
         "description": "Full Qt image comparison workspace for before-after review and difference inspection.",
