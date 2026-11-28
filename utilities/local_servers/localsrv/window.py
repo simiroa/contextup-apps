@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QGuiApplication, QTextCursor
+from PySide6.QtGui import QAction, QGuiApplication, QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -40,19 +40,22 @@ from .model import EntryView, ServerView, Snapshot
 
 try:
     from contextup.ui.qt.shell import (
-        HeaderSurface, apply_app_icon, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
+        ElidedLabel, HeaderSurface, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
         get_shell_palette, qt_t, set_button_role,
     )
 except ImportError:  # hubs released before the contexthub -> contextup rename
     from contexthub.ui.qt.shell import (  # type: ignore[no-redef]
-        HeaderSurface, apply_app_icon, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
+        ElidedLabel, HeaderSurface, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
         get_shell_palette, qt_t, set_button_role,
     )
 
 APP_TITLE = qt_t("local_servers.title", "Local Servers")
 APP_SUBTITLE = qt_t("local_servers.subtitle", "Web servers running on this PC. Click to open.")
 REFRESH_MS = 2000
-MAX_VISIBLE_ROWS = 3
+MAX_VISIBLE_ROWS = 4
+# Horizontal inset shared by section titles, rows and the first table column, so their
+# text lines up down the window.
+SIDE_PAD = 16
 STATE_TEXT = {
     "running": "Running",
     "starting": "Starting…",
@@ -162,25 +165,47 @@ class LogDialog(QDialog):
 
 
 def _extra_stylesheet() -> str:
-    """The shared shell styles no item views or menus; match them to its palette."""
+    """Layout rules for this window, on top of the shared shell:
+    - the header is not a card: title and window buttons sit on the window itself;
+    - no card inside a card: rows and the table are part of their section card, split by
+      lines instead of boxed;
+    - the table runs the full card width.
+    The shared shell also styles no item views or menus; they follow its palette here."""
     p = get_shell_palette()
     return f"""
-        QTreeWidget {{
-            background: {p.field_bg};
-            color: {p.text};
+        QFrame#appHeader {{ background: transparent; border: none; }}
+        QToolButton#windowChrome {{
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            color: {p.text_muted};
+        }}
+        QToolButton#windowChrome:hover {{ background: {p.chrome_hover}; color: {p.text}; }}
+        QFrame#entryRow {{ background: transparent; border: none; }}
+        QFrame#entryRow[divider="true"] {{ border-top: 1px solid {p.border}; }}
+        QFrame#sectionCard {{
+            background: {p.card_bg};
             border: 1px solid {p.control_border};
-            border-radius: 8px;
+            border-radius: 12px;
+        }}
+        QTreeWidget {{
+            background: transparent;
+            color: {p.text};
+            border: none;
             outline: 0;
         }}
-        QTreeWidget::item {{ padding: 5px 4px; border: none; }}
+        QTreeWidget::item {{ padding: 6px 12px 6px 0px; border: none; }}
         QTreeWidget::item:hover {{ background: {p.button_hover}; }}
         QTreeWidget::item:selected {{ background: {p.accent_soft}; color: {p.text}; }}
+        QHeaderView {{ background: transparent; border: none; }}
         QHeaderView::section {{
-            background: {p.control_bg};
+            background: transparent;
             color: {p.text_muted};
             border: none;
+            border-top: 1px solid {p.border};
             border-bottom: 1px solid {p.border};
-            padding: 5px 6px;
+            /* Item text sits a few pixels in from its cell edge; match it. */
+            padding: 6px 12px 6px 4px;
         }}
         QMenu {{
             background: {p.card_bg};
@@ -230,18 +255,19 @@ class EntryRow(QFrame):
         self.window_ref = window
         self.entry_id = entry_id
         self.view: EntryView | None = None
-        self.setObjectName("subtlePanel")
+        self.setObjectName("entryRow")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setProperty("divider", False)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 8, 8, 8)
+        layout.setContentsMargins(SIDE_PAD, 8, 12, 8)
         layout.setSpacing(8)
         text_col = QVBoxLayout()
-        text_col.setSpacing(2)
+        text_col.setSpacing(1)
         self.name_label = QLabel()
-        self.name_label.setObjectName("sectionTitle")
-        self.detail_label = QLabel()
+        self.name_label.setObjectName("title")
+        # One line, elided, full text in the tooltip: a wrapping message made rows uneven.
+        self.detail_label = ElidedLabel("")
         self.detail_label.setObjectName("mutedSmall")
-        self.detail_label.setWordWrap(True)
-        self.detail_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         text_col.addWidget(self.name_label)
         text_col.addWidget(self.detail_label)
         layout.addLayout(text_col, 1)
@@ -280,6 +306,7 @@ class EntryRow(QFrame):
         else:
             detail = state + (f" · {view.message}" if view.message else "")
         self.detail_label.setText(detail)
+        self.detail_label.setToolTip(detail)
         self.main_btn.setText("Open" if view.state == "running" else "Start")
         self.main_btn.setEnabled(view.state in ("running", "stopped", "failed"))
         self.stop_btn.setVisible(view.state in ("running", "starting"))
@@ -329,7 +356,7 @@ class MainWindow(QMainWindow):
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.resize(780, 660)
         self.setMinimumSize(560, 420)
-        apply_app_icon(self, app_root)
+        self.setWindowIcon(_app_icon(app_root))
         self.setStyleSheet(build_shell_stylesheet() + _extra_stylesheet())
         self._build_ui()
 
@@ -354,23 +381,20 @@ class MainWindow(QMainWindow):
         shell.setObjectName("windowShell")
         shell.setAttribute(Qt.WA_StyledBackground, True)
         shell_layout = QVBoxLayout(shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
+        shell_layout.setContentsMargins(14, 10, 14, 6)
+        shell_layout.setSpacing(10)
+
+        # Header: title and window buttons straight on the window, no card around them.
         self.header = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.header.setObjectName("appHeader")
+        self.header._root_layout.setContentsMargins(4, 2, 0, 2)
         self.header.asset_count_badge.show()
         self.header.runtime_status_badge.hide()
         shell_layout.addWidget(self.header)
 
-        pinned_card = QFrame()
-        pinned_card.setObjectName("card")
-        pinned_layout = QVBoxLayout(pinned_card)
-        pinned_layout.setContentsMargins(m.card_padding, m.card_padding, m.card_padding, m.card_padding)
-        pinned_layout.setSpacing(6)
-        head = QHBoxLayout()
-        title = QLabel("Pinned")
-        title.setObjectName("sectionTitle")
-        head.addWidget(title)
-        head.addStretch(1)
+        # Pinned: one card; rows are split by lines, not boxed.
+        pinned_card, pinned_layout = self._section_card()
+        head = self._section_head("Pinned")
         add_btn = QPushButton("Add…")
         set_button_role(add_btn, "secondary")
         add_btn.clicked.connect(self.add_entry)
@@ -380,7 +404,7 @@ class MainWindow(QMainWindow):
         rows_host = QWidget()
         self.rows_layout = QVBoxLayout(rows_host)
         self.rows_layout.setContentsMargins(0, 0, 0, 0)
-        self.rows_layout.setSpacing(6)
+        self.rows_layout.setSpacing(0)
         self.rows_scroll = QScrollArea()
         self.rows_scroll.setWidgetResizable(True)
         self.rows_scroll.setFrameShape(QFrame.NoFrame)
@@ -390,19 +414,13 @@ class MainWindow(QMainWindow):
         self.no_entries = QLabel("Nothing pinned. Right-click a server below and choose Pin, or use Add.")
         self.no_entries.setObjectName("mutedSmall")
         self.no_entries.setWordWrap(True)
+        self.no_entries.setContentsMargins(SIDE_PAD, 4, SIDE_PAD, 10)
         pinned_layout.addWidget(self.no_entries)
         shell_layout.addWidget(pinned_card)
 
-        list_card = QFrame()
-        list_card.setObjectName("card")
-        list_layout = QVBoxLayout(list_card)
-        list_layout.setContentsMargins(m.card_padding, m.card_padding, m.card_padding, m.card_padding)
-        list_layout.setSpacing(6)
-        head = QHBoxLayout()
-        self.list_title = QLabel("Running")
-        self.list_title.setObjectName("sectionTitle")
-        head.addWidget(self.list_title)
-        head.addStretch(1)
+        # Running: the table is part of the card and runs its full width.
+        list_card, list_layout = self._section_card()
+        head = self._section_head("Running")
         self.all_ports = QCheckBox("All ports")
         self.all_ports.setToolTip("Also show background programs and ports that are not web pages.")
         self.all_ports.toggled.connect(lambda _: self._render_list())
@@ -413,14 +431,24 @@ class MainWindow(QMainWindow):
         head.addWidget(refresh)
         list_layout.addLayout(head)
         self.tree = QTreeWidget()
-        self.tree.setColumnCount(3)
-        self.tree.setHeaderLabels(["Name", "Port", "Process"])
+        # Narrow empty first and last columns give the text the same inset as the titles
+        # while row highlights still reach the card edges.
+        self.tree.setColumnCount(5)
+        self.tree.setHeaderLabels(["", "Name", "Port", "Process", ""])
         self.tree.setRootIsDecorated(False)
+        self.tree.setIndentation(0)
         self.tree.setUniformRowHeights(True)
-        self.tree.setAlternatingRowColors(False)
-        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        self.tree.header().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.tree.setFrameShape(QFrame.NoFrame)
+        header = self.tree.header()
+        header.setStretchLastSection(False)
+        # Cell text starts ~4 px inside its cell, so the spacer column is that much narrower.
+        lead = SIDE_PAD - 4
+        header.setMinimumSectionSize(lead)
+        for col, mode in ((0, QHeaderView.Fixed), (1, QHeaderView.Stretch), (2, QHeaderView.ResizeToContents),
+                          (3, QHeaderView.Stretch), (4, QHeaderView.Fixed)):
+            header.setSectionResizeMode(col, mode)
+        header.resizeSection(0, lead)
+        header.resizeSection(4, lead)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._tree_menu)
         self.tree.itemDoubleClicked.connect(lambda item, _col: self._open_item(item))
@@ -429,15 +457,39 @@ class MainWindow(QMainWindow):
         self.empty_label = QLabel("No local web pages right now. Turn on All ports to see everything that is listening.")
         self.empty_label.setObjectName("mutedSmall")
         self.empty_label.setWordWrap(True)
+        self.empty_label.setContentsMargins(SIDE_PAD, 6, SIDE_PAD, 10)
         list_layout.addWidget(self.empty_label)
         shell_layout.addWidget(list_card, 1)
 
         self.status = QLabel("")
         self.status.setObjectName("mutedSmall")
         self.status.setWordWrap(True)
+        self.status.setContentsMargins(4, 0, 4, 0)
         shell_layout.addWidget(self.status)
         attach_size_grip(shell_layout, shell)
         root.addWidget(shell)
+
+    @staticmethod
+    def _section_card() -> tuple[QFrame, QVBoxLayout]:
+        card = QFrame()
+        card.setObjectName("sectionCard")
+        card.setAttribute(Qt.WA_StyledBackground, True)
+        layout = QVBoxLayout(card)
+        # No side padding: rows and the table reach the card edges and inset their own text.
+        layout.setContentsMargins(0, 10, 0, 6)
+        layout.setSpacing(6)
+        return card, layout
+
+    @staticmethod
+    def _section_head(text: str) -> QHBoxLayout:
+        head = QHBoxLayout()
+        head.setContentsMargins(SIDE_PAD, 0, 12, 0)
+        head.setSpacing(8)
+        title = QLabel(text)
+        title.setObjectName("sectionTitle")
+        head.addWidget(title)
+        head.addStretch(1)
+        return head
 
     # ----- scanning -----
     def rescan(self) -> None:
@@ -506,14 +558,18 @@ class MainWindow(QMainWindow):
                 self._rows[view.entry.id] = row
             if self.rows_layout.indexOf(row) != index:
                 self.rows_layout.insertWidget(index, row)
+            divider = index > 0
+            if row.property("divider") != divider:
+                row.setProperty("divider", divider)
+                row.style().unpolish(row)
+                row.style().polish(row)
             row.update_view(view, self.controller.lan_ip)
         self.no_entries.setVisible(not snap.entries)
         self.rows_scroll.setVisible(bool(snap.entries))
         rows = list(self._rows.values())
         if rows:
-            row_h = max(r.sizeHint().height() for r in rows)
-            shown = min(len(rows), MAX_VISIBLE_ROWS)
-            self.rows_scroll.setFixedHeight(shown * row_h + (shown - 1) * self.rows_layout.spacing() + 2)
+            ordered = sorted(rows, key=self.rows_layout.indexOf)[:MAX_VISIBLE_ROWS]
+            self.rows_scroll.setFixedHeight(sum(r.sizeHint().height() for r in ordered))
 
     def _visible_servers(self) -> list[ServerView]:
         snap = self._snapshot
@@ -532,12 +588,12 @@ class MainWindow(QMainWindow):
         self.tree.clear()
         for view in servers:
             name = view.label if (view.probe is not None or not self.all_ports.isChecked()) else f"{view.label} …"
-            item = QTreeWidgetItem([name, str(view.server.port), _process_line(view)])
+            item = QTreeWidgetItem(["", name, str(view.server.port), _process_line(view), ""])
             item.setData(0, Qt.UserRole, view.server.key)
-            item.setToolTip(0, view.url if view.is_web else "Not a web page")
-            item.setToolTip(2, " ".join(view.proc.cmdline) or view.proc.exe or "")
+            item.setToolTip(1, view.url if view.is_web else "Not a web page")
+            item.setToolTip(3, " ".join(view.proc.cmdline) or view.proc.exe or "")
             if not view.is_web:
-                for col in range(3):
+                for col in range(1, 4):
                     item.setForeground(col, self.palette().placeholderText())
             self.tree.addTopLevelItem(item)
             if view.server.key == selected:
@@ -768,8 +824,37 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
+APP_USER_MODEL_ID = "ContextUp.LocalServers"
+
+
+def _set_taskbar_identity() -> None:
+    """Started through pythonw, Windows groups the window under python and shows Python's
+    icon (or none). Its own AppUserModelID makes the taskbar use this app's icon."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+    except Exception:
+        pass
+
+
+def _app_icon(app_root: Path) -> QIcon:
+    icon = QIcon()
+    for name in ("icon.ico", "icon.png"):
+        path = app_root / name
+        if path.exists():
+            icon.addFile(str(path))
+    return icon
+
+
 def run(app_root: Path, store_path: Path, log_dir: Path, hub_root: Path | None) -> int:
+    _set_taskbar_identity()
     app = QApplication.instance() or QApplication([])
+    app.setApplicationName("Local Servers")
+    icon = _app_icon(app_root)
+    if not icon.isNull():
+        app.setWindowIcon(icon)
     controller = Controller(store_path, log_dir, hub_root)
     # One scan before the window is shown, so it opens with the list already filled.
     try:

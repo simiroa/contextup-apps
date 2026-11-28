@@ -128,6 +128,18 @@ Qt GUI의 테마 계약은 이제 선택 사항이 아니라 고정 규칙으로
 - 앱 코드는 레이아웃과 상태만 결정하고, 시각 토큰 조합은 shared runtime으로 올린다.
 - 예외가 필요하면 shared runtime에 role을 추가한 뒤 앱에서 그 role을 사용한다.
 
+### 레이아웃 규칙 (2026-11-28)
+
+읽기 쉬운 밀도를 위해 모든 Qt 앱이 따른다.
+
+- **헤더는 카드가 아니다.** 제목과 창 버튼(?, –, □, ×)은 창 바탕에 바로 놓는다. 창 버튼은 테두리 없이, 마우스를 올렸을 때만 배경을 보인다.
+- **카드 안에 카드를 넣지 않는다.** 한 섹션은 카드 하나다. 그 안의 행은 박스로 감싸지 않고 구분선으로 나눈다.
+- **표와 목록은 카드 너비를 채운다.** 카드는 좌우 여백 없이 두고, 제목·행·첫 열의 글자만 같은 간격(16px)으로 들여 세로로 맞춘다. 표 자체에는 테두리나 별도 배경을 두지 않는다.
+- **행 높이는 일정하게.** 상태 설명처럼 길이가 바뀌는 글은 한 줄로 줄이고(`ElidedLabel`), 전체 내용은 툴팁으로 보인다.
+- **작업표시줄 아이콘.** `pythonw`로 실행되면 Windows가 창을 python으로 묶는다. 앱마다 `SetCurrentProcessExplicitAppUserModelID`로 고유 ID를 주고 `QApplication.setWindowIcon`에 앱 아이콘을 넣는다.
+
+현재 이 규칙의 구현은 `utilities/local_servers/localsrv/window.py`의 `_extra_stylesheet()`와 `_section_card()`에만 있다. 공용 `HeaderSurface`가 `objectName("card")`로 카드를 그리므로, 모든 앱에 적용하려면 허브 shared runtime(`contextup/ui/qt`)에서 헤더 스타일, 섹션 카드, 표 스타일, 작업표시줄 ID를 제공하고 앱의 로컬 stylesheet는 걷어낸다.
+
 ### 현재 안정화한 호환 항목
 
 - `HeaderSurface.manual_btn` alias 유지
