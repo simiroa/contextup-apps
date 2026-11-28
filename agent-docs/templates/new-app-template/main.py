@@ -47,5 +47,10 @@ if __name__ == "__main__":
     # Hub install check (manifest execution.self_test): import everything, open no window, exit 0.
     if os.environ.get("CTX_SELF_TEST") == "1":
         _load_app_entrypoint()
-        raise SystemExit(0)
+        # os._exit: the hub gives the self-test no stdout, so a normal exit can fail flushing it (exit 120).
+        try:
+            sys.stdout.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+        os._exit(0)
     raise SystemExit(main())

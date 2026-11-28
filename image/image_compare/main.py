@@ -43,5 +43,10 @@ if __name__ == "__main__":
         import importlib
 
         importlib.import_module("features.image.image_compare_qt_app")
-        raise SystemExit(0)
+        # os._exit: the hub gives the self-test no stdout, so a normal exit can fail flushing it (exit 120).
+        try:
+            sys.stdout.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+        os._exit(0)
     main()

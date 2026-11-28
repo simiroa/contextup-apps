@@ -256,8 +256,10 @@ because the hub rejects entries above 250x (`PackageTransferLimits`).
 
 Every Python app sets `execution.self_test: true`. On install and repair the
 hub runs the entry point with `CTX_SELF_TEST=1`; `main.py` then imports its
-feature module, opens no window and exits 0. A failing import keeps the
-previous version active.
+feature module, opens no window and exits 0 through `os._exit(0)`: the hub
+pipes only stderr, so a normal exit that flushes buffered stdout fails with
+`OSError: [Errno 22]` and exit code 120 (seen with youtube_downloader and
+doc_convert). A failing import keeps the previous version active.
 
 - The hub still provides the shared runtime (`contextup`) on `PYTHONPATH`.
 - Engine API stability matters: a change to `contextup.ui.qt.shell` can
@@ -298,6 +300,8 @@ Tracked so the hub team can pick these up.
 - [ ] `contextup/ui/qt` (`export_foldout_panel.py`, `export_panel_base.py`, `export_run_panel.py`,
       `preview_list_panel.py`, `queue_manager_panel.py`, `video_preview_card.py`) imports this
       repo's `shared._engine.components`. Move `icon_button`/`icon_utils` into `contextup`.
+- [ ] Self-test (`PythonEnvironmentService.SelfTest.cs`) pipes stderr only; give stdout a
+      pipe or NUL too, so an app that prints while importing does not fail with exit 120.
 - [ ] Model preload looks for `_engine/setup/download_models.py` beside the app (category
       folder); a ZIP install has it at `<app>/_engine/setup/`.
 - [ ] Missing-tool warnings read `Apps_market/<category>/external_libraries.txt`, which a
