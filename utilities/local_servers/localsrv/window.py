@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QGuiApplication, QIcon, QTextCursor
+from PySide6.QtGui import QAction, QBrush, QColor, QFont, QGuiApplication, QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -182,6 +182,8 @@ def _extra_stylesheet() -> str:
         }}
         QToolButton#windowChrome:hover {{ background: {p.chrome_hover}; color: {p.text}; }}
         QFrame#entryRow {{ background: transparent; border: none; }}
+        QLabel#entryDetail {{ color: {p.text_muted}; font-size: 12px; }}
+        QLabel#mutedSmall {{ font-size: 12px; }}
         QFrame#entryRow[divider="true"] {{ border-top: 1px solid {p.border}; }}
         QFrame#sectionCard {{
             background: {p.card_bg};
@@ -240,10 +242,12 @@ def _copy(text: str) -> None:
     QGuiApplication.clipboard().setText(text)
 
 
-def _process_line(view: ServerView) -> str:
+def _process_line(view: ServerView, with_path: bool = True) -> str:
+    """Process name and pid; the exe path too where it matters (confirming a stop). The
+    table leaves the path to the tooltip so the server name stays the line to read."""
     proc = view.proc
     parts = [proc.name or "unknown", f"PID {view.server.pid}"]
-    if proc.exe:
+    if with_path and proc.exe:
         parts.append(proc.exe)
     return " · ".join(parts)
 
@@ -267,7 +271,7 @@ class EntryRow(QFrame):
         self.name_label.setObjectName("title")
         # One line, elided, full text in the tooltip: a wrapping message made rows uneven.
         self.detail_label = ElidedLabel("")
-        self.detail_label.setObjectName("mutedSmall")
+        self.detail_label.setObjectName("entryDetail")
         text_col.addWidget(self.name_label)
         text_col.addWidget(self.detail_label)
         layout.addLayout(text_col, 1)
@@ -350,6 +354,7 @@ class MainWindow(QMainWindow):
         self._rows: dict[str, EntryRow] = {}
         self._snapshot: Snapshot | None = None
         self._open_when_running: set[str] = set()
+        self._muted_brush = QBrush(QColor(get_shell_palette().text_muted))
 
         self.setWindowTitle(APP_TITLE)
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
@@ -588,13 +593,14 @@ class MainWindow(QMainWindow):
         self.tree.clear()
         for view in servers:
             name = view.label if (view.probe is not None or not self.all_ports.isChecked()) else f"{view.label} …"
-            item = QTreeWidgetItem(["", name, str(view.server.port), _process_line(view), ""])
+            item = QTreeWidgetItem(["", name, str(view.server.port), _process_line(view, with_path=False), ""])
             item.setData(0, Qt.UserRole, view.server.key)
             item.setToolTip(1, view.url if view.is_web else "Not a web page")
-            item.setToolTip(3, " ".join(view.proc.cmdline) or view.proc.exe or "")
-            if not view.is_web:
-                for col in range(1, 4):
-                    item.setForeground(col, self.palette().placeholderText())
+            item.setToolTip(3, "\n".join(p for p in (view.proc.exe, view.proc.command_text) if p))
+            # One strong text level per row: the name. Port and process are secondary, and
+            # rows that are not pages (shown under All ports) are secondary throughout.
+            for col in ((1, 2, 3) if not view.is_page else (2, 3)):
+                item.setForeground(col, self._muted_brush)
             self.tree.addTopLevelItem(item)
             if view.server.key == selected:
                 item.setSelected(True)
@@ -839,6 +845,16 @@ def _set_taskbar_identity() -> None:
         pass
 
 
+def ui_font(base: QFont) -> QFont:
+    """Segoe UI for Latin text, Malgun Gothic for Hangul. Korean Windows defaults the whole
+    UI to Malgun Gothic, whose Latin letters are less crisp and which draws the path
+    separator "\\" as "₩"; this window is mostly paths, ports and process names."""
+    font = QFont(base)
+    font.setFamilies(["Segoe UI", "Malgun Gothic"])
+    font.setHintingPreference(QFont.PreferFullHinting)
+    return font
+
+
 def _app_icon(app_root: Path) -> QIcon:
     icon = QIcon()
     for name in ("icon.ico", "icon.png"):
@@ -852,6 +868,7 @@ def run(app_root: Path, store_path: Path, log_dir: Path, hub_root: Path | None) 
     _set_taskbar_identity()
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("Local Servers")
+    app.setFont(ui_font(app.font()))
     icon = _app_icon(app_root)
     if not icon.isNull():
         app.setWindowIcon(icon)
