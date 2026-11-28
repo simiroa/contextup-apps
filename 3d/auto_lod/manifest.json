@@ -2,7 +2,7 @@
   "schema_version": "1.2",
   "id": "auto_lod",
   "name": "Auto LOD",
-  "description": "Generate lower-detail mesh variants in a full Qt shell with LOD controls.",
+  "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
   "author": "ContextHub Legacy",
   "version": "1.0.0",
   "icon": null,
@@ -52,6 +52,7 @@
   "ui": {
     "enabled": true,
     "framework": "pyside6",
-    "shared_theme": "contexthub"
+    "shared_theme": "contexthub",
+    "template": "compact"
   }
 }

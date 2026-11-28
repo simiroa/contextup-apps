@@ -1,46 +1,32 @@
 # Auto LOD (자동 LOD 생성)
 
 ## 소개
-고해상도 3D 메쉬의 폴리곤 수를 자동으로 줄여 게임/실시간 렌더링에 적합한 LOD(Level of Detail) 모델을 생성합니다.
 
-## LOD란?
-- 거리에 따라 다른 디테일 레벨의 모델 사용
-- 가까이 있으면 고해상도, 멀리 있으면 저해상도
-- 렌더링 성능 최적화
+여러 3D 모델에서 UV와 텍스처를 유지한 OBJ LOD 세트를 생성합니다.
 
 ## 사용법
 
-1. 3D 메쉬 파일 선택 후 우클릭
-2. **3D → Auto LOD** 선택
-3. full Qt 창에서 단일 입력 메쉬와 3D 프리뷰 확인
-4. 좌측 3D Preview 카드에서 모델을 회전/줌하고, 필요하면 다른 파일을 드래그해서 교체
-5. LOD 옵션 설정:
-   - **LOD 레벨**: 생성할 LOD 개수
-   - **감소 비율**: 각 레벨별 폴리곤 감소율
-   - **보존 옵션**: UV, 노멀, 경계 유지
-6. 생성 실행
+1. 모델 파일을 우클릭해 **3D → Auto LOD**를 실행하거나 `+`로 파일을 추가합니다.
+2. **Decimation Scale**에서 직전 단계 대비 면 비율을 설정합니다. `0.50`은 단계마다 절반입니다.
+3. **Iterations**에서 LOD0을 포함한 전체 단계 수를 설정합니다.
+4. **Generate LODs**를 누릅니다.
 
-## 프리뷰 조작
-- 좌클릭 드래그: 회전
-- 휠: 줌
-- `Fit`: 기본 프레이밍
-- `Reset`: 기본 시점 복귀
-- `Wireframe`: 와이어프레임/쉐이디드 토글
+## 출력
 
-## 출력 경로
-- 현재 UI는 입력 파일 옆에 `모델명_lod` 폴더를 기준 출력 위치로 사용합니다.
-- LOD 이름은 `모델명_lod_50.obj` 같은 규칙으로 계산됩니다.
-- 실제 단순화 파이프라인은 아직 placeholder 상태이므로, 현재 단계에서는 결과 경로 계약과 UI 흐름이 먼저 정리되어 있습니다.
+- 각 입력 파일 옆의 `모델명_lod` 폴더에 `모델명_LOD0.obj`, `모델명_LOD1.obj` 순으로 저장합니다.
+- LOD0은 OBJ로 변환한 원본이며, LOD1부터 직전 단계에 감소 배율을 반복 적용합니다.
+- UV가 있는 메시에는 texture-aware decimation을 사용하고 OBJ/MTL/텍스처를 함께 저장합니다.
+- UV가 없는 메시도 일반 decimation으로 처리합니다.
 
-## 활용 예시
-- 게임 에셋 최적화
-- VR/AR 콘텐츠 제작
-- 웹 3D 뷰어용 경량화
+## 지원 입력
+
+OBJ, PLY, STL, OFF, GLTF, GLB, FBX
 
 ## 의존성
+
 - pymeshlab
 
 ## UI 유형
-- full Qt shell
-- single-input workflow
-- software-rendered 3D preview + settings/run layout
+
+- compact Qt shell
+- multi-file list + two LOD controls

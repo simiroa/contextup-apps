@@ -8,7 +8,6 @@ from contexthub.utils.files import get_safe_path
 
 class AutoLodService:
     def __init__(self) -> None:
-        self.current_process = None
         self.cancel_flag = False
 
     def _pymeshlab_available(self) -> bool:
@@ -23,15 +22,10 @@ class AutoLodService:
             return {
                 "available": False,
                 "title": "Dependency Missing",
-                "detail": "Auto LOD requires pymeshlab in the 3D runtime. Install the 3D app requirements before running generation.",
+                "detail": "Auto LOD requires pymeshlab in the 3D runtime.",
                 "path": "pymeshlab",
             }
-        return {
-            "available": True,
-            "title": "Ready",
-            "detail": "pymeshlab is available in the 3D runtime.",
-            "path": "pymeshlab",
-        }
+        return {"available": True, "title": "Ready", "detail": "pymeshlab is available.", "path": "pymeshlab"}
 
     def execute_task(
         self,
@@ -43,24 +37,23 @@ class AutoLodService:
         if not self._pymeshlab_available():
             raise RuntimeError("pymeshlab is not installed in the 3D runtime.")
         self.cancel_flag = False
-        total = len(input_paths)
         success = 0
         errors: list[str] = []
         result_paths: list[Path] = []
+        total = len(input_paths)
 
-        for index, path in enumerate(input_paths):
+        for index, path in enumerate(input_paths, start=1):
             if self.cancel_flag:
                 break
             if on_progress:
-                on_progress(index + 1, total, path.name)
+                on_progress(index, total, path.name)
             try:
-                result_paths = self._run_lod(
-                    path,
-                    ratio=float(options.get("ratio", 0.5)),
-                    lod_count=int(options.get("lod_count", 3)),
-                    preserve_uv=bool(options.get("preserve_uv", True)),
-                    preserve_normal=bool(options.get("preserve_normal", True)),
-                    preserve_boundary=bool(options.get("preserve_boundary", True)),
+                result_paths.extend(
+                    self._run_lod(
+                        path,
+                        ratio=float(options.get("ratio", 0.5)),
+                        iterations=int(options.get("iterations", 6)),
+                    )
                 )
                 success += 1
             except Exception as exc:
@@ -69,29 +62,39 @@ class AutoLodService:
         if on_complete:
             on_complete(success, total, errors, result_paths)
 
-    def _run_lod(
-        self,
-        path: Path,
-        ratio: float,
-        lod_count: int,
-        preserve_uv: bool = True,
-        preserve_normal: bool = True,
-        preserve_boundary: bool = True,
-    ) -> list[Path]:
-        _ = (preserve_uv, preserve_normal, preserve_boundary)
+    def _run_lod(self, path: Path, ratio: float, iterations: int) -> list[Path]:
+        import pymeshlab
+
+        ratio = max(0.05, min(ratio, 0.95))
+        iterations = max(1, iterations)
         out_dir = get_safe_path(path.parent / f"{path.stem}_lod")
         out_dir.mkdir(exist_ok=True)
-        result_paths: list[Path] = []
-        for level in range(1, max(1, lod_count) + 1):
-            level_ratio = max(min(ratio, 0.95), 0.05) ** level
-            suffix = int(round(level_ratio * 100))
-            result_paths.append(get_safe_path(out_dir / f"{path.stem}_lod_{suffix}.obj"))
-        return result_paths
+
+        meshes = pymeshlab.MeshSet()
+        meshes.load_new_mesh(str(path))
+        mesh = meshes.current_mesh()
+        if mesh.has_vertex_tex_coord() and not mesh.has_wedge_tex_coord():
+            meshes.compute_texcoord_transfer_vertex_to_wedge()
+
+        outputs: list[Path] = []
+        for level in range(iterations):
+            output = get_safe_path(out_dir / f"{path.stem}_LOD{level}.obj")
+            meshes.save_current_mesh(str(output), save_textures=True, save_vertex_normal=True, save_wedge_texcoord=True)
+            outputs.append(output)
+            if level == iterations - 1:
+                break
+            if meshes.current_mesh().has_wedge_tex_coord():
+                meshes.meshing_decimation_quadric_edge_collapse_with_texture(
+                    targetperc=ratio,
+                    preserveboundary=True,
+                )
+            else:
+                meshes.meshing_decimation_quadric_edge_collapse(
+                    targetperc=ratio,
+                    preserveboundary=True,
+                    preservenormal=True,
+                )
+        return outputs
 
     def cancel(self) -> None:
         self.cancel_flag = True
-        if self.current_process and self.current_process.poll() is None:
-            try:
-                self.current_process.terminate()
-            except Exception:
-                pass
