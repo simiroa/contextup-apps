@@ -29,7 +29,7 @@ def _merged_requirements(category_path, app_path):
 def package_apps(sync_registry_only=False, check_only=False):
     dist_dir = "dist"
     market_file = "market.json"
-    repo = os.getenv("GITHUB_REPOSITORY", "simiroa/Contexthub-Apps")
+    repo = os.getenv("GITHUB_REPOSITORY", "simiroa/contextup-apps")
     base_url = f"https://raw.githubusercontent.com/{repo}/main"
     release_url = f"https://github.com/{repo}/releases/latest/download"
 
@@ -44,7 +44,7 @@ def package_apps(sync_registry_only=False, check_only=False):
     
     # Iterate through each directory in current root
     for entry_name in os.listdir("."):
-        if not os.path.isdir(entry_name) or entry_name in exclude_dirs:
+        if not os.path.isdir(entry_name) or entry_name in exclude_dirs or entry_name.startswith("."):
             continue
             
         category = entry_name

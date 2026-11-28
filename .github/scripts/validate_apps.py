@@ -29,7 +29,7 @@ PYVER_RE = re.compile(r"^3\.\d+(\.\d+)?$")
 REQ_LINE_RE = re.compile(r"^[A-Za-z0-9._-]+(\[[A-Za-z0-9,._-]+\])?([<>=!~;@ ].*)?$")
 # Categories that are known to never carry apps needing shared deps, or that
 # are not Python-venv categories at all.
-NO_CATEGORY_REQ_EXEMPT = {"native", "system", "dev-tools", "shared"}
+NO_CATEGORY_REQ_EXEMPT = {"native", "system", "dev-tools", "shared", "external_apps"}
 
 
 class Finding:
@@ -49,7 +49,7 @@ def discover_categories(root):
     categories = []
     for entry in sorted(os.listdir(root)):
         full = os.path.join(root, entry)
-        if not os.path.isdir(full) or entry in EXCLUDE_DIRS:
+        if not os.path.isdir(full) or entry in EXCLUDE_DIRS or entry.startswith("."):
             continue
         categories.append(entry)
     return categories
@@ -220,11 +220,11 @@ def validate(root):
             if not has_png and not has_ico:
                 findings.append(Finding("WARN", location, "no icon.png or icon.ico found"))
 
-            # WARN: context_menu extensions not starting with "."
+            # WARN: context_menu extensions not starting with "." ("*" is the hub's wildcard)
             triggers = manifest.get("triggers") or {}
             context_menu = triggers.get("context_menu") or {}
             for ext in context_menu.get("extensions") or []:
-                if not str(ext).startswith("."):
+                if ext != "*" and not str(ext).startswith("."):
                     findings.append(Finding(
                         "WARN", location,
                         f"context_menu extension {ext!r} does not start with '.'"
@@ -240,7 +240,7 @@ def validate(root):
 
     # WARN: __pycache__ anywhere in the tree (should never be present/tracked)
     for dirpath, dirnames, _filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS and not d.startswith(".")]
         if "__pycache__" in dirnames:
             rel = os.path.relpath(os.path.join(dirpath, "__pycache__"), root)
             findings.append(Finding("WARN", rel.replace(os.sep, "/"), "__pycache__ directory present"))
