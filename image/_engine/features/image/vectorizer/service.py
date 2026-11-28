@@ -16,6 +16,7 @@ from features.image.vectorizer.svg_builder import (
     build_ae_jsx_script,
     parse_svg_document,
     save_individual_svgs,
+    svg_paths_to_ae_shapes,
     LayerSVG
 )
 
@@ -39,6 +40,8 @@ class VectorizerService:
     def __init__(self, state: VectorizerState | None = None):
         self._temp_dir = Path(tempfile.mkdtemp(prefix="vectorizer_qt_"))
         self.state = state or VectorizerState()
+        # Source canvas size per loaded layer uid, for the AE comp and metadata.
+        self._canvas_sizes: Dict[str, tuple[int, int]] = {}
 
     def get_ui_definition(self) -> List[Dict]:
         return [
@@ -238,6 +241,7 @@ class VectorizerService:
                     psd_data = parse_psd(path, include_hidden=False)
                     flat = get_flat_layer_list(psd_data)
                     for layer in flat:
+                        self._canvas_sizes[layer.uid] = (psd_data.canvas_width, psd_data.canvas_height)
                         results.append(LayerStateEntry(
                             uid=layer.uid,
                             name=layer.name,
@@ -254,6 +258,7 @@ class VectorizerService:
                 try:
                     with Image.open(path) as img:
                         w, h = img.size
+                        self._canvas_sizes[str(path)] = (w, h)
                         results.append(LayerStateEntry(
                             uid=str(path),
                             name=path.stem,
@@ -362,11 +367,17 @@ class VectorizerService:
                 # Phase 3: Finalize
                 on_progress(0.9, "Saving results...")
                 save_individual_svgs(final_layers, output_dir)
-                
+                canvas_w, canvas_h = self._canvas_size_for(final_layers)
+
                 if options.get("gen_jsx"):
-                    build_ae_jsx_script(final_layers, output_dir / "setup_rig.jsx")
-                
-                build_metadata_json(final_layers, output_dir / "metadata.json")
+                    build_ae_jsx_script(
+                        [self._jsx_layer(layer) for layer in final_layers],
+                        canvas_w,
+                        canvas_h,
+                        output_dir / "setup_rig.jsx",
+                    )
+
+                build_metadata_json(final_layers, canvas_w, canvas_h, output_dir / "metadata.json")
                 
                 on_complete(True, f"Success: Vectorized {total} layers.")
             except Exception as e:
@@ -374,6 +385,29 @@ class VectorizerService:
                 on_complete(False, str(e))
 
         threading.Thread(target=_task, daemon=True).start()
+
+    def _canvas_size_for(self, layers: List[LayerSVG]) -> tuple[int, int]:
+        """Largest source canvas among the layers; their bounding box if none was recorded."""
+        known = [self._canvas_sizes[layer.uid] for layer in layers if layer.uid in self._canvas_sizes]
+        if known:
+            return max(w for w, _ in known), max(h for _, h in known)
+        width = max((int(layer.offset_x + layer.width) for layer in layers), default=1)
+        height = max((int(layer.offset_y + layer.height) for layer in layers), default=1)
+        return max(width, 1), max(height, 1)
+
+    @staticmethod
+    def _jsx_layer(layer: LayerSVG) -> Dict:
+        """The dict shape build_ae_jsx_script reads for one layer."""
+        return {
+            "name": layer.name,
+            "offset_x": layer.offset_x,
+            "offset_y": layer.offset_y,
+            "width": layer.width,
+            "height": layer.height,
+            "anchor_x": layer.anchor_x,
+            "anchor_y": layer.anchor_y,
+            "shapes": svg_paths_to_ae_shapes(layer.svg_paths),
+        }
 
     def _get_shape_svg(self, layer_data):
         # Simplified shape extraction logic from legacy GUI
