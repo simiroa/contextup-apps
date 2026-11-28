@@ -12,27 +12,16 @@ from typing import Callable
 from contexthub.utils.external_tools import get_ffmpeg
 from contexthub.utils.files import get_safe_path
 from shared._engine.runtime.subprocess_runner import CREATE_NO_WINDOW
-from features.audio.audio_convert.service import AudioConvertService
-from features.audio.audio_toolbox_ffmpeg_ops import (
-    build_trimmed_input,
-    run_ffmpeg_compress,
-    run_ffmpeg_enhance,
-)
+from features.audio.audio_toolbox_ffmpeg_ops import build_trimmed_input
 from features.audio.audio_toolbox_state import (
     AudioToolboxState,
     pick_supported_audio,
 )
 from features.audio.audio_toolbox_tasks import (
-    TASK_COMPRESS_AUDIO,
-    TASK_CONVERT_AUDIO,
-    TASK_ENHANCE_AUDIO,
-    TASK_EXTRACT_ALL_AUDIO,
     TASK_EXTRACT_BGM,
     TASK_EXTRACT_VOICE,
     TASK_LABELS,
-    TASK_NORMALIZE_VOLUME,
 )
-from features.audio.normalize_service import AudioNormalizeService
 
 
 ServiceUpdate = Callable[..., None]
@@ -110,7 +99,6 @@ class AudioToolboxService:
         self.state.audio_separator_available = _module_available("audio_separator.separator")
         self.state.demucs_available = _module_available("demucs")
         self._audio_separator_cli = _resolve_console_script("audio-separator")
-        self._ffmpeg_normalize_cli = _resolve_console_script("ffmpeg-normalize")
 
     def add_inputs(self, paths: list[str | Path]) -> None:
         new_files = pick_supported_audio([Path(item) for item in paths])
@@ -142,17 +130,7 @@ class AudioToolboxService:
         target = path or (self.state.files[0] if self.state.files else None)
         if target is None:
             return None
-        if self.state.task_type == TASK_EXTRACT_ALL_AUDIO:
-            return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Extracted_Audio")
-        if self.state.task_type in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
-            return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Separated_Audio")
-        if self.state.task_type == TASK_NORMALIZE_VOLUME:
-            return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Normalized_Audio")
-        if self.state.task_type == TASK_COMPRESS_AUDIO:
-            return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Compressed_Audio")
-        if self.state.task_type == TASK_ENHANCE_AUDIO:
-            return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Enhanced_Audio")
-        return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Converted_Audio")
+        return _output_dir_for(target, self.state.output_mode, self.state.custom_output_dir, "Separated_Audio")
 
     def output_summary(self) -> str:
         folder = self.output_dir_for_preview()
@@ -207,64 +185,6 @@ class AudioToolboxService:
         self.state.status_text = "Cancelling..."
         self._emit_update()
 
-    def run_console(
-        self,
-        task_type: str,
-        files: list[Path],
-        *,
-        output_mode: str = "source_folder",
-        custom_output_dir: Path | None = None,
-        model: str | None = None,
-        separator_output_format: str = "wav",
-        stem_mode: str = "Selected stem only",
-        target_loudness: float = -16.0,
-        true_peak: float = -1.5,
-        loudness_range: float = 11.0,
-        convert_output_format: str = "MP3",
-        convert_quality: str = "High",
-        copy_metadata: bool = True,
-        delete_original: bool = False,
-    ) -> int:
-        self.state.task_type = task_type
-        self.state.files = pick_supported_audio(files)
-        self.state.output_mode = output_mode
-        self.state.custom_output_dir = custom_output_dir
-        if model:
-            self.state.model = model
-        self.state.separator_output_format = separator_output_format
-        self.state.stem_mode = stem_mode
-        self.state.target_loudness = target_loudness
-        self.state.true_peak = true_peak
-        self.state.loudness_range = loudness_range
-        self.state.convert_output_format = convert_output_format
-        self.state.convert_quality = convert_quality
-        self.state.copy_metadata = copy_metadata
-        self.state.delete_original = delete_original
-
-        if not self.state.files:
-            print("No supported audio files were provided.", flush=True)
-            return 1
-
-        print(f"{TASK_LABELS.get(task_type, task_type)} started.", flush=True)
-        print(f"Files: {len(self.state.files)}", flush=True)
-        print(f"Output: {self.output_summary()}", flush=True)
-
-        try:
-            success, total, errors = self._run_current_task_sync()
-        except Exception as exc:
-            print(f"Failed: {_human_error(exc)}", flush=True)
-            return 2
-
-        if self.state.last_output_path is not None:
-            print(f"Last output: {self.state.last_output_path}", flush=True)
-        print(f"Finished: {success}/{total} succeeded.", flush=True)
-        if errors:
-            print("Failures:", flush=True)
-            for entry in errors:
-                print(f"  - {entry}", flush=True)
-            return 2
-        return 0
-
     def _run_current_task(self) -> None:
         try:
             success, total, errors = self._run_current_task_sync()
@@ -304,13 +224,6 @@ class AudioToolboxService:
             try:
                 outputs = self._run_single(path)
                 success += 1
-                if (
-                    self.state.task_type == TASK_CONVERT_AUDIO
-                    and self.state.delete_original
-                    and outputs
-                    and 0 <= index - 1 < len(self.state.files)
-                ):
-                    self.state.files[index - 1] = outputs[-1]
                 self.state.completed_count = success
                 self.state.progress_value = index / total if total else 1.0
                 if outputs:
@@ -333,56 +246,12 @@ class AudioToolboxService:
             )
         task_type = self.state.task_type
         try:
-            if task_type == TASK_EXTRACT_ALL_AUDIO:
-                return [self._run_extract_all_audio(path, prepared_path)]
             if task_type in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
                 return self._run_separation(path, prepared_path)
-            if task_type == TASK_NORMALIZE_VOLUME:
-                return [self._run_normalize(path, prepared_path)]
-            if task_type == TASK_CONVERT_AUDIO:
-                return [self._run_convert(path, prepared_path)]
-            if task_type == TASK_COMPRESS_AUDIO:
-                return [self._run_compress(path, prepared_path)]
-            if task_type == TASK_ENHANCE_AUDIO:
-                return [self._run_enhance(path, prepared_path)]
             raise ValueError(f"Unknown task: {task_type}")
         finally:
             if temp_dir is not None:
                 temp_dir.cleanup()
-
-    def _run_extract_all_audio(self, path: Path, input_path: Path) -> Path:
-        output_dir = self.output_dir_for_preview(path)
-        if output_dir is None:
-            raise RuntimeError("No output directory available.")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        # Always output as mp3 for simple extraction
-        output_name = f"{path.stem}_audio.mp3" if self.state.output_mode == "source_folder" else f"{path.stem}.mp3"
-        output_path = get_safe_path(output_dir / output_name)
-        
-        ffmpeg = get_ffmpeg()
-        cmd = [
-            ffmpeg,
-            "-i", str(input_path),
-            "-vn",
-            "-acodec", "libmp3lame",
-            "-y",
-            str(output_path),
-        ]
-        self.current_process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            creationflags=CREATE_NO_WINDOW,
-        )
-        _stdout, stderr = self.current_process.communicate()
-        if self.current_process.returncode != 0:
-            raise RuntimeError(stderr.strip() or "FFmpeg extraction failed")
-        
-        if not output_path.exists():
-            raise RuntimeError("FFmpeg extraction finished but output file is missing")
-            
-        return output_path
 
     def _run_separation(self, path: Path, input_path: Path) -> list[Path]:
         self.state.active_backend = ""
@@ -497,188 +366,8 @@ class AudioToolboxService:
             subprocess.run(transcode_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         return [final_path]
 
-    def _run_normalize(self, path: Path, input_path: Path) -> Path:
-        output_dir = self.output_dir_for_preview(path)
-        if output_dir is None:
-            raise RuntimeError("No output directory available.")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        output_name = f"{path.stem}_normalized{path.suffix}" if self.state.output_mode == "source_folder" else f"{path.stem}{path.suffix}"
-        output_path = get_safe_path(output_dir / output_name)
-
-        if self._ffmpeg_normalize_cli or _module_available("ffmpeg_normalize"):
-            cmd = [
-                self._ffmpeg_normalize_cli or sys.executable,
-                str(input_path),
-                "-nt",
-                "ebu",
-                "-t",
-                str(self.state.target_loudness),
-                "-lrt",
-                str(self.state.loudness_range),
-                "-tp",
-                str(self.state.true_peak),
-                "-o",
-                str(output_path),
-                "-f",
-            ]
-            if not self._ffmpeg_normalize_cli:
-                cmd = [
-                    sys.executable,
-                    "-m",
-                    "ffmpeg_normalize",
-                    *cmd[1:],
-                ]
-            self.current_process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                creationflags=CREATE_NO_WINDOW,
-            )
-            _stdout, stderr = self.current_process.communicate()
-            if self.current_process.returncode == 0 and output_path.exists():
-                return output_path
-            fallback_reason = stderr.strip() or "ffmpeg-normalize failed"
-            self.state.detail_text = fallback_reason
-
-        normalize_service = AudioNormalizeService()
-        original_target = self.state.target_loudness
-        original_peak = self.state.true_peak
-        original_range = self.state.loudness_range
-        result = {"errors": []}
-
-        def on_complete(success: int, _total: int, errors: list[str], _last_output: Path | None) -> None:
-            result["success"] = success
-            result["errors"] = errors
-
-        normalize_service.normalize_audio(
-            [input_path],
-            target_loudness=original_target,
-            true_peak=original_peak,
-            loudness_range=original_range,
-            on_complete=on_complete,
-        )
-        if result.get("errors"):
-            raise RuntimeError(result["errors"][0])
-        produced = input_path.with_name(f"{input_path.stem}_normalized{input_path.suffix}")
-        if not produced.exists():
-            raise RuntimeError("Normalization output not found")
-        if produced.resolve() != output_path.resolve():
-            shutil.move(str(produced), str(output_path))
-        return output_path
-
-    def _run_convert(self, path: Path, input_path: Path) -> Path:
-        output_dir = self.output_dir_for_preview(path)
-        if output_dir is None:
-            raise RuntimeError("No output directory available.")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        fmt = self.state.convert_output_format.lower()
-        output_name = f"{path.stem}_conv.{fmt}" if self.state.output_mode == "source_folder" else f"{path.stem}.{fmt}"
-        output_path = get_safe_path(output_dir / output_name)
-
-        service = AudioConvertService()
-        errors: list[str] = []
-
-        def on_complete(_success: int, _total: int, completion_errors: list[str], _last_output: Path | None) -> None:
-            errors.extend(completion_errors)
-
-        service.convert_audio(
-            [input_path],
-            output_format=self.state.convert_output_format,
-            quality=self.state.convert_quality,
-            copy_metadata=self.state.copy_metadata,
-            save_to_new_folder=False,
-            custom_output_dir=output_dir,
-            delete_original=False,
-            on_complete=on_complete,
-        )
-        if errors:
-            raise RuntimeError(errors[0])
-        converted = next(output_dir.glob(f"{path.stem}.{fmt}"), None)
-        if converted is None:
-            converted = next(output_dir.glob(f"{path.stem}_conv.{fmt}"), None)
-        if converted is None and input_path.stem != path.stem:
-            converted = next(output_dir.glob(f"{input_path.stem}.{fmt}"), None)
-        if converted is None and input_path.stem != path.stem:
-            converted = next(output_dir.glob(f"{input_path.stem}_conv.{fmt}"), None)
-        if converted is None:
-            raise RuntimeError("Converted output not found")
-        if converted.resolve() != output_path.resolve():
-            shutil.move(str(converted), str(output_path))
-        if self.state.delete_original and path.exists():
-            try:
-                path.unlink()
-            except Exception as exc:
-                raise RuntimeError(f"Converted, but failed to delete original: {_human_error(exc)}") from exc
-        return output_path
-
-    def _run_compress(self, path: Path, input_path: Path) -> Path:
-        output_dir = self.output_dir_for_preview(path)
-        if output_dir is None:
-            raise RuntimeError("No output directory available.")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        fmt = self.state.compress_output_format.lower()
-        output_name = f"{path.stem}_compressed.{fmt}" if self.state.output_mode == "source_folder" else f"{path.stem}.{fmt}"
-        output_path = get_safe_path(output_dir / output_name)
-        self.current_process = run_ffmpeg_compress(
-            input_path,
-            output_path,
-            fmt,
-            self.state.compress_level,
-            self.state.copy_metadata,
-        )
-        return output_path
-
-    def _run_enhance(self, path: Path, input_path: Path) -> Path:
-        output_dir = self.output_dir_for_preview(path)
-        if output_dir is None:
-            raise RuntimeError("No output directory available.")
-        output_dir.mkdir(parents=True, exist_ok=True)
-        fmt = self.state.enhance_output_format.lower()
-        output_name = f"{path.stem}_enhanced.{fmt}" if self.state.output_mode == "source_folder" else f"{path.stem}.{fmt}"
-        output_path = get_safe_path(output_dir / output_name)
-        self.current_process = run_ffmpeg_enhance(
-            input_path,
-            output_path,
-            self.state.enhance_profile,
-            fmt,
-            self.state.copy_metadata,
-        )
-        return output_path
-
     def _emit_update(self, **payload) -> None:
         if self.on_update is not None:
             self.on_update(**payload)
 
 
-def run_console_task(
-    task_type: str,
-    targets: list[Path],
-    *,
-    backend: str = "audio-separator",
-    model: str | None = None,
-    separator_output_format: str = "wav",
-    stem_mode: str = "Selected stem only",
-    target_loudness: float = -16.0,
-    true_peak: float = -1.5,
-    loudness_range: float = 11.0,
-    convert_output_format: str = "MP3",
-    convert_quality: str = "High",
-    copy_metadata: bool = True,
-    delete_original: bool = False,
-) -> int:
-    service = AudioToolboxService(AudioToolboxState())
-    return service.run_console(
-        task_type,
-        targets,
-        model=model,
-        separator_output_format=separator_output_format,
-        stem_mode=stem_mode,
-        target_loudness=target_loudness,
-        true_peak=true_peak,
-        loudness_range=loudness_range,
-        convert_output_format=convert_output_format,
-        convert_quality=convert_quality,
-        copy_metadata=copy_metadata,
-        delete_original=delete_original,
-    )

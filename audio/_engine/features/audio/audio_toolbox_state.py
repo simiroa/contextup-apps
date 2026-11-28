@@ -5,23 +5,8 @@ from pathlib import Path
 from typing import Optional
 
 from features.audio.audio_toolbox_tasks import (
-    COMPRESS_LEVELS,
-    COMPRESS_OUTPUT_FORMATS,
-    CONVERT_OUTPUT_FORMATS,
-    CONVERT_QUALITIES,
-    ENHANCE_OUTPUT_FORMATS,
-    ENHANCE_PROFILES,
     SEPARATOR_MODELS,
-    SEPARATOR_OUTPUT_FORMATS,
-    SEPARATOR_STEM_MODES,
-    TASK_COMPRESS_AUDIO,
-    TASK_CONVERT_AUDIO,
-    TASK_ENHANCE_AUDIO,
-    TASK_EXTRACT_ALL_AUDIO,
-    TASK_EXTRACT_BGM,
     TASK_EXTRACT_VOICE,
-    TASK_LABELS,
-    TASK_NORMALIZE_VOLUME,
 )
 
 AUDIO_EXTENSIONS = {
@@ -44,21 +29,6 @@ class AudioToolboxState:
     separator_output_format: str = "wav"
     stem_mode: str = "Selected stem only"
     chunk_duration: int = 0
-
-    target_loudness: float = -16.0
-    true_peak: float = -1.5
-    loudness_range: float = 11.0
-
-    convert_output_format: str = "MP3"
-    convert_quality: str = "High"
-    copy_metadata: bool = True
-    delete_original: bool = False
-
-    compress_output_format: str = "M4A"
-    compress_level: str = "Balanced"
-
-    enhance_profile: str = ENHANCE_PROFILES[0]
-    enhance_output_format: str = "WAV"
 
     trim_enabled: bool = False
     trim_start: str = ""

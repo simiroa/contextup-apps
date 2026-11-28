@@ -21,14 +21,9 @@ from features.audio.audio_toolbox_workspace import build_player_card, build_queu
 from features.audio.audio_toolbox_service import AudioToolboxService
 from features.audio.audio_toolbox_state import AudioToolboxState
 from features.audio.audio_toolbox_tasks import (
-    TASK_COMPRESS_AUDIO,
-    TASK_CONVERT_AUDIO,
-    TASK_ENHANCE_AUDIO,
     TASK_EXTRACT_BGM,
     TASK_EXTRACT_VOICE,
     TASK_LABELS,
-    TASK_NORMALIZE_VOLUME,
-    TASK_STACK_INDEX,
     export_formats_for_task,
 )
 
@@ -183,14 +178,6 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo = panels.model_combo
         self.stem_mode_combo = panels.stem_mode_combo
         self.chunk_spin = panels.chunk_spin
-        self.loudness_spin = panels.loudness_spin
-        self.true_peak_spin = panels.true_peak_spin
-        self.lra_spin = panels.lra_spin
-        self.convert_quality_combo = panels.convert_quality_combo
-        self.copy_metadata_check = panels.copy_metadata_check
-        self.delete_original_check = panels.delete_original_check
-        self.compress_level_combo = panels.compress_level_combo
-        self.enhance_profile_combo = panels.enhance_profile_combo
         task_card_layout.addWidget(self.task_stack, 1)
         layout.addWidget(self.task_card, 3)
 
@@ -213,14 +200,6 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo.currentTextChanged.connect(self._on_model_changed)
         self.stem_mode_combo.currentTextChanged.connect(self._on_stem_mode_changed)
         self.chunk_spin.valueChanged.connect(self._on_chunk_changed)
-        self.loudness_spin.valueChanged.connect(self._on_loudness_changed)
-        self.true_peak_spin.valueChanged.connect(self._on_true_peak_changed)
-        self.lra_spin.valueChanged.connect(self._on_lra_changed)
-        self.convert_quality_combo.currentTextChanged.connect(self._on_convert_quality_changed)
-        self.compress_level_combo.currentTextChanged.connect(self._on_compress_level_changed)
-        self.enhance_profile_combo.currentTextChanged.connect(self._on_enhance_profile_changed)
-        self.copy_metadata_check.toggled.connect(self._on_copy_metadata_changed)
-        self.delete_original_check.toggled.connect(self._on_delete_original_changed)
         self.run_foldout.toggle_requested.connect(self._toggle_run_foldout)
         self.run_foldout.output_dir_edit.textChanged.connect(self._on_output_dir_text_changed)
         self.run_foldout.export_format_combo.currentTextChanged.connect(self._on_export_format_changed)
@@ -238,14 +217,6 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo.setCurrentText(self.state.model)
         self.stem_mode_combo.setCurrentText(self.state.stem_mode)
         self.chunk_spin.setValue(self.state.chunk_duration)
-        self.loudness_spin.setValue(self.state.target_loudness)
-        self.true_peak_spin.setValue(self.state.true_peak)
-        self.lra_spin.setValue(self.state.loudness_range)
-        self.convert_quality_combo.setCurrentText(self.state.convert_quality)
-        self.compress_level_combo.setCurrentText(self.state.compress_level)
-        self.enhance_profile_combo.setCurrentText(self.state.enhance_profile)
-        self.copy_metadata_check.setChecked(self.state.copy_metadata)
-        self.delete_original_check.setChecked(self.state.delete_original)
         self.run_foldout.output_dir_edit.setText(str(self.state.custom_output_dir or ""))
         self.run_foldout.trim_start_edit.setText(self.state.trim_start)
         self.run_foldout.trim_end_edit.setText(self.state.trim_end)
@@ -285,7 +256,7 @@ class AudioToolboxWindow(BaseAppWindow):
         self.media_player.setSource(QUrl.fromLocalFile(str(current)))
 
     def _refresh_task_stack(self) -> None:
-        self.task_stack.setCurrentIndex(TASK_STACK_INDEX.get(self.state.task_type, 0))
+        self.task_stack.setCurrentIndex(0)
 
     def _refresh_export_format_controls(self) -> None:
         combo = self.run_foldout.export_format_combo
@@ -296,12 +267,6 @@ class AudioToolboxWindow(BaseAppWindow):
         combo.addItems(formats)
         if task in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
             combo.setCurrentText(self.state.separator_output_format)
-        elif task == TASK_CONVERT_AUDIO:
-            combo.setCurrentText(self.state.convert_output_format)
-        elif task == TASK_COMPRESS_AUDIO:
-            combo.setCurrentText(self.state.compress_output_format)
-        elif task == TASK_ENHANCE_AUDIO:
-            combo.setCurrentText(self.state.enhance_output_format)
         combo.blockSignals(False)
         combo.setVisible(bool(formats))
 
@@ -392,39 +357,9 @@ class AudioToolboxWindow(BaseAppWindow):
     def _on_chunk_changed(self, value: int) -> None:
         self.state.chunk_duration = int(value)
 
-    def _on_loudness_changed(self, value: float) -> None:
-        self.state.target_loudness = float(value)
-
-    def _on_true_peak_changed(self, value: float) -> None:
-        self.state.true_peak = float(value)
-
-    def _on_lra_changed(self, value: float) -> None:
-        self.state.loudness_range = float(value)
-
-    def _on_convert_quality_changed(self, value: str) -> None:
-        self.state.convert_quality = value
-
-    def _on_compress_level_changed(self, value: str) -> None:
-        self.state.compress_level = value
-
-    def _on_enhance_profile_changed(self, value: str) -> None:
-        self.state.enhance_profile = value
-
     def _on_export_format_changed(self, value: str) -> None:
         if self.state.task_type in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
             self.state.separator_output_format = value.lower()
-        elif self.state.task_type == TASK_CONVERT_AUDIO:
-            self.state.convert_output_format = value.upper()
-        elif self.state.task_type == TASK_COMPRESS_AUDIO:
-            self.state.compress_output_format = value.upper()
-        elif self.state.task_type == TASK_ENHANCE_AUDIO:
-            self.state.enhance_output_format = value.upper()
-
-    def _on_copy_metadata_changed(self, checked: bool) -> None:
-        self.state.copy_metadata = checked
-
-    def _on_delete_original_changed(self, checked: bool) -> None:
-        self.state.delete_original = checked
 
     def _on_trim_toggled(self, checked: bool) -> None:
         self.state.trim_enabled = checked

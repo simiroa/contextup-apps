@@ -4,9 +4,6 @@ from dataclasses import dataclass
 
 from contexthub.ui.qt.shell import set_transparent_surface
 from features.audio.audio_toolbox_tasks import (
-    COMPRESS_LEVELS,
-    CONVERT_QUALITIES,
-    ENHANCE_PROFILES,
     SEPARATOR_MODELS,
     SEPARATOR_STEM_MODES,
 )
@@ -14,9 +11,7 @@ from features.audio.audio_toolbox_tasks import (
 try:
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (
-        QCheckBox,
         QComboBox,
-        QDoubleSpinBox,
         QFrame,
         QScrollArea,
         QSizePolicy,
@@ -36,14 +31,6 @@ class AudioToolboxPanels:
     model_combo: QComboBox
     stem_mode_combo: QComboBox
     chunk_spin: QSpinBox
-    loudness_spin: QDoubleSpinBox
-    true_peak_spin: QDoubleSpinBox
-    lra_spin: QDoubleSpinBox
-    convert_quality_combo: QComboBox
-    copy_metadata_check: QCheckBox
-    delete_original_check: QCheckBox
-    compress_level_combo: QComboBox
-    enhance_profile_combo: QComboBox
 
 
 def build_option_panels() -> AudioToolboxPanels:
@@ -68,60 +55,11 @@ def build_option_panels() -> AudioToolboxPanels:
         )
     )
 
-    loudness_spin = QDoubleSpinBox()
-    loudness_spin.setRange(-40.0, -1.0)
-    loudness_spin.setDecimals(1)
-    loudness_spin.setSingleStep(0.5)
-    true_peak_spin = QDoubleSpinBox()
-    true_peak_spin.setRange(-9.0, 0.0)
-    true_peak_spin.setDecimals(1)
-    true_peak_spin.setSingleStep(0.5)
-    lra_spin = QDoubleSpinBox()
-    lra_spin.setRange(1.0, 20.0)
-    lra_spin.setDecimals(1)
-    lra_spin.setSingleStep(0.5)
-    task_stack.addWidget(
-        _build_scroll_panel(
-            (
-                ("Target LUFS", loudness_spin),
-                ("True Peak", true_peak_spin),
-                ("Loudness Range", lra_spin),
-            )
-        )
-    )
-
-    convert_quality_combo = QComboBox()
-    convert_quality_combo.addItems(CONVERT_QUALITIES)
-    copy_metadata_check = QCheckBox("Copy metadata")
-    delete_original_check = QCheckBox("Delete original after conversion")
-    task_stack.addWidget(
-        _build_scroll_panel(
-            (("Quality", convert_quality_combo),),
-            extra_widgets=(copy_metadata_check, delete_original_check),
-        )
-    )
-
-    compress_level_combo = QComboBox()
-    compress_level_combo.addItems(COMPRESS_LEVELS)
-    task_stack.addWidget(_build_scroll_panel((("Compression", compress_level_combo),)))
-
-    enhance_profile_combo = QComboBox()
-    enhance_profile_combo.addItems(ENHANCE_PROFILES)
-    task_stack.addWidget(_build_scroll_panel((("Enhance", enhance_profile_combo),)))
-
     return AudioToolboxPanels(
         task_stack=task_stack,
         model_combo=model_combo,
         stem_mode_combo=stem_mode_combo,
         chunk_spin=chunk_spin,
-        loudness_spin=loudness_spin,
-        true_peak_spin=true_peak_spin,
-        lra_spin=lra_spin,
-        convert_quality_combo=convert_quality_combo,
-        copy_metadata_check=copy_metadata_check,
-        delete_original_check=delete_original_check,
-        compress_level_combo=compress_level_combo,
-        enhance_profile_combo=enhance_profile_combo,
     )
 
 

@@ -2,7 +2,7 @@
   "schema_version": "1.2",
   "id": "audio_toolbox",
   "name": "Audio Toolbox",
-  "description": "Advanced audio toolbox for stem separation, loudness normalization, and format conversion in one compact Qt shell.",
+  "description": "AI stem separation: extract vocals or the backing track from audio files.",
   "author": "ContextHub",
   "version": "1.0.0",
   "icon": "icon.png",
