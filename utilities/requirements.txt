@@ -1,7 +1,3 @@
-customtkinter
-deep-translator
-google-generativeai
-ollama
 Pillow
 PySide6
 yt-dlp

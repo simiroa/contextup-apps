@@ -1,6 +1,3 @@
-google-generativeai
-openai
 requests
 pillow
-customtkinter
 PySide6

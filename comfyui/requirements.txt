@@ -1,5 +1,3 @@
 customtkinter
 Pillow
-pygame
 PySide6
-requests
