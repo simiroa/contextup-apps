@@ -29,6 +29,7 @@ from features.audio.audio_toolbox_tasks import (
     TASK_EXTRACT_ALL_AUDIO,
     TASK_EXTRACT_BGM,
     TASK_EXTRACT_VOICE,
+    TASK_LABELS,
     TASK_NORMALIZE_VOLUME,
 )
 from features.audio.normalize_service import AudioNormalizeService

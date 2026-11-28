@@ -6,7 +6,6 @@ from pathlib import Path
 from contexthub.ui.qt.shell import (
     HeaderSurface,
     attach_size_grip,
-    apply_rounded_window_mask,
     build_shell_stylesheet,
     get_shell_metrics,
     qt_t,
@@ -91,7 +90,6 @@ class AudioToolboxWindow(BaseAppWindow):
         self._bind_actions()
         self._sync_controls_from_state()
         self._refresh_all()
-        apply_rounded_window_mask(self, get_shell_metrics().window_radius)
 
     def _build_ui(self) -> None:
         m = get_shell_metrics()
@@ -531,9 +529,6 @@ class AudioToolboxWindow(BaseAppWindow):
             return f"{hours}:{minutes:02d}:{seconds:02d}"
         return f"{minutes}:{seconds:02d}"
 
-    def resizeEvent(self, event) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        apply_rounded_window_mask(self, get_shell_metrics().window_radius)
 
 
 def start_app(targets: list[Path] | None, app_root: str | Path) -> int:
