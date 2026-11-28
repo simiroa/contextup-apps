@@ -117,6 +117,15 @@
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/split_exr.zip"
     },
     {
+        "id": "local_servers",
+        "name": "Local Servers",
+        "description": "See the web servers running on this PC, open them in one click, and start or stop the ones you pin (ComfyUI included).",
+        "version": "1.0.0",
+        "category": "utilities",
+        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/local_servers/icon.png",
+        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/local_servers.zip"
+    },
+    {
         "id": "youtube_downloader",
         "name": "Video Downloader",
         "description": "GUI downloader for capturing videos, playlists, audio-only exports, and subtitles with yt-dlp.",

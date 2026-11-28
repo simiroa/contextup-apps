@@ -1,0 +1,785 @@
+"""Local Servers window: pinned entries on top, running web servers below."""
+from __future__ import annotations
+
+import os
+import threading
+import webbrowser
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QTimer, Qt, Signal
+from PySide6.QtGui import QAction, QGuiApplication, QTextCursor
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .controller import Controller, StartPlan
+from .entries import Entry, entry_from_process, new_entry_id
+from .launcher import tail
+from .model import EntryView, ServerView, Snapshot
+
+try:
+    from contextup.ui.qt.shell import (
+        HeaderSurface, apply_app_icon, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
+        get_shell_palette, qt_t, set_button_role,
+    )
+except ImportError:  # hubs released before the contexthub -> contextup rename
+    from contexthub.ui.qt.shell import (  # type: ignore[no-redef]
+        HeaderSurface, apply_app_icon, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
+        get_shell_palette, qt_t, set_button_role,
+    )
+
+APP_TITLE = qt_t("local_servers.title", "Local Servers")
+APP_SUBTITLE = qt_t("local_servers.subtitle", "Web servers running on this PC. Click to open.")
+REFRESH_MS = 2000
+MAX_VISIBLE_ROWS = 3
+STATE_TEXT = {
+    "running": "Running",
+    "starting": "Starting…",
+    "stopped": "Stopped",
+    "failed": "Failed to start",
+    "unconfigured": "Not set up",
+}
+
+
+class Bridge(QObject):
+    snapshot = Signal(object)
+    probe_done = Signal()
+    stopped = Signal(object, object)  # (label, pids still alive)
+    start_entry = Signal(object, object)  # (entry, port) once the port holder has stopped
+
+
+# --------------------------------------------------------------------------- dialogs
+class EntryDialog(QDialog):
+    def __init__(self, parent: QWidget, entry: Entry, title: str) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(560)
+        self.entry = entry
+        form = QFormLayout()
+        self.name_edit = QLineEdit(entry.name)
+        self.command_edit = QLineEdit(entry.command)
+        self.command_edit.setPlaceholderText('e.g. npm run dev -- --port {port}')
+        self.cwd_edit = QLineEdit(entry.cwd)
+        browse = QPushButton("Browse…")
+        browse.clicked.connect(self._browse)
+        cwd_row = QHBoxLayout()
+        cwd_row.addWidget(self.cwd_edit, 1)
+        cwd_row.addWidget(browse)
+        self.port_spin = QSpinBox()
+        self.port_spin.setRange(0, 65535)
+        self.port_spin.setSpecialValueText("Any")
+        self.port_spin.setValue(entry.port)
+        self.match_edit = QLineEdit("; ".join(entry.match))
+        self.match_edit.setPlaceholderText("Empty: recognise by working folder")
+        form.addRow("Name", self.name_edit)
+        form.addRow("Start command", self.command_edit)
+        form.addRow("", self._hint("{port} is replaced by the port when the app starts it, so it can "
+                                   "move to a free port if this one is taken."))
+        form.addRow("Working folder", cwd_row)
+        form.addRow("Port", self.port_spin)
+        form.addRow("Recognise by", self.match_edit)
+        form.addRow("", self._hint("Text that must appear in the server's folder, program path or "
+                                   "command line (separate several with ;). This is how a server "
+                                   "started elsewhere is still matched to this entry."))
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(self._accept)
+        buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+
+    @staticmethod
+    def _hint(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setObjectName("mutedSmall")
+        return label
+
+    def _browse(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Working folder", self.cwd_edit.text())
+        if folder:
+            self.cwd_edit.setText(os.path.normpath(folder))
+
+    def _accept(self) -> None:
+        if not self.name_edit.text().strip():
+            QMessageBox.warning(self, self.windowTitle(), "Give the entry a name.")
+            return
+        cwd = self.cwd_edit.text().strip()
+        if cwd and not Path(cwd).is_dir():
+            QMessageBox.warning(self, self.windowTitle(), f"Folder not found:\n{cwd}")
+            return
+        self.entry.name = self.name_edit.text().strip()
+        self.entry.command = self.command_edit.text().strip()
+        self.entry.cwd = cwd
+        self.entry.port = self.port_spin.value()
+        self.entry.match = [t.strip() for t in self.match_edit.text().split(";") if t.strip()]
+        if self.entry.preset:
+            self.entry.customized = True
+        self.accept()
+
+
+class LogDialog(QDialog):
+    def __init__(self, parent: QWidget, title: str, path: Path) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(760, 420)
+        self.path = path
+        text = QPlainTextEdit(tail(path, 200) or "(empty)")
+        text.setReadOnly(True)
+        text.moveCursor(QTextCursor.End)
+        open_btn = QPushButton("Open log file")
+        open_btn.clicked.connect(lambda: _open_path(path))
+        close_btn = QPushButton("Close")
+        close_btn.clicked.connect(self.accept)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(open_btn)
+        row.addWidget(close_btn)
+        layout = QVBoxLayout(self)
+        layout.addWidget(text, 1)
+        layout.addLayout(row)
+
+
+def _extra_stylesheet() -> str:
+    """The shared shell styles no item views or menus; match them to its palette."""
+    p = get_shell_palette()
+    return f"""
+        QTreeWidget {{
+            background: {p.field_bg};
+            color: {p.text};
+            border: 1px solid {p.control_border};
+            border-radius: 8px;
+            outline: 0;
+        }}
+        QTreeWidget::item {{ padding: 5px 4px; border: none; }}
+        QTreeWidget::item:hover {{ background: {p.button_hover}; }}
+        QTreeWidget::item:selected {{ background: {p.accent_soft}; color: {p.text}; }}
+        QHeaderView::section {{
+            background: {p.control_bg};
+            color: {p.text_muted};
+            border: none;
+            border-bottom: 1px solid {p.border};
+            padding: 5px 6px;
+        }}
+        QMenu {{
+            background: {p.card_bg};
+            color: {p.text};
+            border: 1px solid {p.border};
+            padding: 4px;
+        }}
+        QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
+        QMenu::item:selected {{ background: {p.accent_soft}; }}
+        QMenu::item:disabled {{ color: {p.text_muted}; }}
+        QMenu::separator {{ height: 1px; background: {p.border}; margin: 4px 6px; }}
+        QPushButton#moreBtn::menu-indicator {{ image: none; width: 0; }}
+        QCheckBox {{ color: {p.text}; spacing: 6px; }}
+        QCheckBox::indicator {{
+            width: 14px; height: 14px; border-radius: 3px;
+            border: 1px solid {p.control_border}; background: {p.field_bg};
+        }}
+        QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent}; }}
+        QDialog {{ background: {p.window_shell_bg}; color: {p.text}; }}
+        QDialog QLabel {{ color: {p.text}; }}
+    """
+
+
+def _open_path(path: Path | str) -> None:
+    try:
+        os.startfile(str(path))  # noqa: S606 - opening a folder or log the user asked for
+    except OSError:
+        pass
+
+
+def _copy(text: str) -> None:
+    QGuiApplication.clipboard().setText(text)
+
+
+def _process_line(view: ServerView) -> str:
+    proc = view.proc
+    parts = [proc.name or "unknown", f"PID {view.server.pid}"]
+    if proc.exe:
+        parts.append(proc.exe)
+    return " · ".join(parts)
+
+
+# --------------------------------------------------------------------------- entry row
+class EntryRow(QFrame):
+    def __init__(self, window: "MainWindow", entry_id: str) -> None:
+        super().__init__()
+        self.window_ref = window
+        self.entry_id = entry_id
+        self.view: EntryView | None = None
+        self.setObjectName("subtlePanel")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 8, 8, 8)
+        layout.setSpacing(8)
+        text_col = QVBoxLayout()
+        text_col.setSpacing(2)
+        self.name_label = QLabel()
+        self.name_label.setObjectName("sectionTitle")
+        self.detail_label = QLabel()
+        self.detail_label.setObjectName("mutedSmall")
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        text_col.addWidget(self.name_label)
+        text_col.addWidget(self.detail_label)
+        layout.addLayout(text_col, 1)
+        self.log_btn = QPushButton("Log")
+        set_button_role(self.log_btn, "secondary")
+        self.main_btn = QPushButton("Start")
+        set_button_role(self.main_btn, "primary")
+        self.stop_btn = QPushButton("Stop")
+        set_button_role(self.stop_btn, "secondary")
+        self.more_btn = QPushButton("⋯")
+        self.more_btn.setObjectName("moreBtn")
+        self.more_btn.setToolTip("More")
+        set_button_role(self.more_btn, "secondary")
+        self.more_menu = QMenu(self)
+        self.more_btn.setMenu(self.more_menu)
+        for btn in (self.log_btn, self.main_btn, self.stop_btn, self.more_btn):
+            btn.setMinimumHeight(30)
+            layout.addWidget(btn)
+        self.more_btn.setFixedWidth(38)
+        self.main_btn.clicked.connect(lambda: self.window_ref.on_entry_main(self.entry_id))
+        self.stop_btn.clicked.connect(lambda: self.window_ref.on_entry_stop(self.entry_id))
+        self.log_btn.clicked.connect(lambda: self.window_ref.show_log(self.entry_id))
+        self.more_menu.aboutToShow.connect(self._fill_menu)
+
+    def update_view(self, view: EntryView, lan_ip: str | None) -> None:
+        self.view = view
+        entry = view.entry
+        self.name_label.setText(entry.name)
+        state = STATE_TEXT.get(view.state, view.state)
+        primary = view.primary
+        if view.state == "running" and primary is not None:
+            ports = ", ".join(str(p) for p in sorted({s.server.port for s in view.servers}))
+            moved = f" (expected {entry.port})" if entry.port and entry.port not in {s.server.port for s in view.servers} else ""
+            where = "started here" if any(s.launched for s in view.servers) else "started elsewhere"
+            detail = f"{state} on port {ports}{moved} · {where} · {primary.url}"
+        else:
+            detail = state + (f" · {view.message}" if view.message else "")
+        self.detail_label.setText(detail)
+        self.main_btn.setText("Open" if view.state == "running" else "Start")
+        self.main_btn.setEnabled(view.state in ("running", "stopped", "failed"))
+        self.stop_btn.setVisible(view.state in ("running", "starting"))
+        self.log_btn.setVisible(self.window_ref.controller.log_path(entry.id).exists())
+
+    def _fill_menu(self) -> None:
+        menu = self.more_menu
+        menu.clear()
+        view = self.view
+        if view is None:
+            return
+        primary = view.primary
+        lan = primary.lan_url(self.window_ref.controller.lan_ip) if primary else None
+        if primary is not None:
+            menu.addAction("Copy URL", lambda: _copy(primary.url))
+            if lan:
+                menu.addAction("Copy LAN URL", lambda: _copy(lan))
+        folder = view.entry.cwd or (primary.proc.cwd if primary else "")
+        if folder:
+            menu.addAction("Open folder", lambda: _open_path(folder))
+        menu.addSeparator()
+        menu.addAction("Edit…", lambda: self.window_ref.edit_entry(self.entry_id))
+        if view.entry.preset and view.entry.customized:
+            menu.addAction("Reset to hub settings", lambda: self.window_ref.reset_preset(self.entry_id))
+        menu.addAction("Remove", lambda: self.window_ref.remove_entry(self.entry_id))
+
+
+# --------------------------------------------------------------------------- window
+class MainWindow(QMainWindow):
+    def __init__(self, app_root: Path, controller: Controller, first: Snapshot | None = None) -> None:
+        super().__init__()
+        self.app_root = app_root
+        self.controller = controller
+        self.bridge = Bridge()
+        self.bridge.snapshot.connect(self._apply_snapshot)
+        self.bridge.probe_done.connect(self._schedule_rescan)
+        self.bridge.stopped.connect(self._after_stop)
+        self.bridge.start_entry.connect(self._start)
+        self._scanning = False
+        self._rescan_pending = False
+        self._rows: dict[str, EntryRow] = {}
+        self._snapshot: Snapshot | None = None
+        self._open_when_running: set[str] = set()
+
+        self.setWindowTitle(APP_TITLE)
+        self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.resize(780, 660)
+        self.setMinimumSize(560, 420)
+        apply_app_icon(self, app_root)
+        self.setStyleSheet(build_shell_stylesheet() + _extra_stylesheet())
+        self._build_ui()
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(REFRESH_MS)
+        self.timer.timeout.connect(self.rescan)
+        self.timer.start()
+        if first is not None:
+            self._apply_snapshot(first)
+        else:
+            self.rescan()
+
+    # ----- layout -----
+    def _build_ui(self) -> None:
+        m = get_shell_metrics()
+        central = QWidget()
+        central.setObjectName("centralHost")
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        shell = QFrame()
+        shell.setObjectName("windowShell")
+        shell.setAttribute(Qt.WA_StyledBackground, True)
+        shell_layout = QVBoxLayout(shell)
+        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
+        shell_layout.setSpacing(m.section_gap)
+        self.header = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.header.asset_count_badge.show()
+        self.header.runtime_status_badge.hide()
+        shell_layout.addWidget(self.header)
+
+        pinned_card = QFrame()
+        pinned_card.setObjectName("card")
+        pinned_layout = QVBoxLayout(pinned_card)
+        pinned_layout.setContentsMargins(m.card_padding, m.card_padding, m.card_padding, m.card_padding)
+        pinned_layout.setSpacing(6)
+        head = QHBoxLayout()
+        title = QLabel("Pinned")
+        title.setObjectName("sectionTitle")
+        head.addWidget(title)
+        head.addStretch(1)
+        add_btn = QPushButton("Add…")
+        set_button_role(add_btn, "secondary")
+        add_btn.clicked.connect(self.add_entry)
+        head.addWidget(add_btn)
+        pinned_layout.addLayout(head)
+        # Rows scroll once there are more than a few, so the server list keeps its room.
+        rows_host = QWidget()
+        self.rows_layout = QVBoxLayout(rows_host)
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows_layout.setSpacing(6)
+        self.rows_scroll = QScrollArea()
+        self.rows_scroll.setWidgetResizable(True)
+        self.rows_scroll.setFrameShape(QFrame.NoFrame)
+        self.rows_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.rows_scroll.setWidget(rows_host)
+        pinned_layout.addWidget(self.rows_scroll)
+        self.no_entries = QLabel("Nothing pinned. Right-click a server below and choose Pin, or use Add.")
+        self.no_entries.setObjectName("mutedSmall")
+        self.no_entries.setWordWrap(True)
+        pinned_layout.addWidget(self.no_entries)
+        shell_layout.addWidget(pinned_card)
+
+        list_card = QFrame()
+        list_card.setObjectName("card")
+        list_layout = QVBoxLayout(list_card)
+        list_layout.setContentsMargins(m.card_padding, m.card_padding, m.card_padding, m.card_padding)
+        list_layout.setSpacing(6)
+        head = QHBoxLayout()
+        self.list_title = QLabel("Running")
+        self.list_title.setObjectName("sectionTitle")
+        head.addWidget(self.list_title)
+        head.addStretch(1)
+        self.all_ports = QCheckBox("All ports")
+        self.all_ports.setToolTip("Also show background programs and ports that are not web pages.")
+        self.all_ports.toggled.connect(lambda _: self._render_list())
+        head.addWidget(self.all_ports)
+        refresh = QPushButton("Refresh")
+        set_button_role(refresh, "secondary")
+        refresh.clicked.connect(self.full_refresh)
+        head.addWidget(refresh)
+        list_layout.addLayout(head)
+        self.tree = QTreeWidget()
+        self.tree.setColumnCount(3)
+        self.tree.setHeaderLabels(["Name", "Port", "Process"])
+        self.tree.setRootIsDecorated(False)
+        self.tree.setUniformRowHeights(True)
+        self.tree.setAlternatingRowColors(False)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.tree.header().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._tree_menu)
+        self.tree.itemDoubleClicked.connect(lambda item, _col: self._open_item(item))
+        self.tree.itemActivated.connect(lambda item, _col: self._open_item(item))
+        list_layout.addWidget(self.tree, 1)
+        self.empty_label = QLabel("No local web pages right now. Turn on All ports to see everything that is listening.")
+        self.empty_label.setObjectName("mutedSmall")
+        self.empty_label.setWordWrap(True)
+        list_layout.addWidget(self.empty_label)
+        shell_layout.addWidget(list_card, 1)
+
+        self.status = QLabel("")
+        self.status.setObjectName("mutedSmall")
+        self.status.setWordWrap(True)
+        shell_layout.addWidget(self.status)
+        attach_size_grip(shell_layout, shell)
+        root.addWidget(shell)
+
+    # ----- scanning -----
+    def rescan(self) -> None:
+        if self._scanning or self.isMinimized():
+            return
+        self._scanning = True
+
+        def work() -> None:
+            try:
+                snap = self.controller.scan(on_probe_done=self.bridge.probe_done.emit)
+            except Exception as exc:  # keep the window alive; show why the scan failed
+                snap = exc
+            self.bridge.snapshot.emit(snap)
+
+        threading.Thread(target=work, name="scan", daemon=True).start()
+
+    def full_refresh(self) -> None:
+        self.controller.forget_probes()
+        self.controller.refresh_presets()
+        self.rescan()
+
+    def _schedule_rescan(self) -> None:
+        if not self._rescan_pending:
+            self._rescan_pending = True
+            QTimer.singleShot(150, self._run_pending_rescan)
+
+    def _run_pending_rescan(self) -> None:
+        self._rescan_pending = False
+        if self._scanning:
+            self._schedule_rescan()
+            return
+        self.rescan()
+
+    def _apply_snapshot(self, snap) -> None:
+        self._scanning = False
+        if isinstance(snap, Exception):
+            self.status.setText(f"Could not read the port list: {snap}")
+            return
+        self._snapshot = snap
+        self._render_entries()
+        self._render_list()
+        for view in snap.entries:
+            if view.entry.id in self._open_when_running and view.state == "running" and view.primary:
+                if view.primary.is_web:
+                    self._open_when_running.discard(view.entry.id)
+                    webbrowser.open(view.primary.url)
+                    self.status.setText(f"{view.entry.name} is running at {view.primary.url}")
+            elif view.entry.id in self._open_when_running and view.state == "failed":
+                self._open_when_running.discard(view.entry.id)
+                self.status.setText(f"{view.entry.name} failed to start. {view.message} See Log.")
+
+    def _render_entries(self) -> None:
+        snap = self._snapshot
+        if snap is None:
+            return
+        wanted = [v.entry.id for v in snap.entries]
+        for entry_id in list(self._rows):
+            if entry_id not in wanted:
+                row = self._rows.pop(entry_id)
+                row.setParent(None)
+                row.deleteLater()
+        for index, view in enumerate(snap.entries):
+            row = self._rows.get(view.entry.id)
+            if row is None:
+                row = EntryRow(self, view.entry.id)
+                self._rows[view.entry.id] = row
+            if self.rows_layout.indexOf(row) != index:
+                self.rows_layout.insertWidget(index, row)
+            row.update_view(view, self.controller.lan_ip)
+        self.no_entries.setVisible(not snap.entries)
+        self.rows_scroll.setVisible(bool(snap.entries))
+        rows = list(self._rows.values())
+        if rows:
+            row_h = max(r.sizeHint().height() for r in rows)
+            shown = min(len(rows), MAX_VISIBLE_ROWS)
+            self.rows_scroll.setFixedHeight(shown * row_h + (shown - 1) * self.rows_layout.spacing() + 2)
+
+    def _visible_servers(self) -> list[ServerView]:
+        snap = self._snapshot
+        if snap is None:
+            return []
+        if self.all_ports.isChecked():
+            # Pages first, then anything else answering HTTP, then the rest, each by port.
+            return sorted(snap.servers, key=lambda v: (not v.is_page, not v.is_web, v.server.port))
+        return [v for v in snap.servers if v.is_page]
+
+    def _render_list(self) -> None:
+        servers = self._visible_servers()
+        selected = self._selected_key()
+        scroll = self.tree.verticalScrollBar().value()
+        self.tree.setUpdatesEnabled(False)
+        self.tree.clear()
+        for view in servers:
+            name = view.label if (view.probe is not None or not self.all_ports.isChecked()) else f"{view.label} …"
+            item = QTreeWidgetItem([name, str(view.server.port), _process_line(view)])
+            item.setData(0, Qt.UserRole, view.server.key)
+            item.setToolTip(0, view.url if view.is_web else "Not a web page")
+            item.setToolTip(2, " ".join(view.proc.cmdline) or view.proc.exe or "")
+            if not view.is_web:
+                for col in range(3):
+                    item.setForeground(col, self.palette().placeholderText())
+            self.tree.addTopLevelItem(item)
+            if view.server.key == selected:
+                item.setSelected(True)
+                self.tree.setCurrentItem(item)
+        self.tree.setUpdatesEnabled(True)
+        self.tree.verticalScrollBar().setValue(scroll)
+        self.empty_label.setVisible(not servers)
+        total = len(self._snapshot.servers) if self._snapshot else 0
+        pages = len([v for v in (self._snapshot.servers if self._snapshot else []) if v.is_page])
+        self.header.asset_count_badge.setText(f"{pages} pages · {total} ports")
+
+    def _selected_key(self):
+        item = self.tree.currentItem()
+        return item.data(0, Qt.UserRole) if item is not None else None
+
+    def _view_for(self, item: QTreeWidgetItem | None) -> ServerView | None:
+        if item is None or self._snapshot is None:
+            return None
+        key = item.data(0, Qt.UserRole)
+        return next((v for v in self._snapshot.servers if v.server.key == key), None)
+
+    def _entry_view(self, entry_id: str) -> EntryView | None:
+        if self._snapshot is None:
+            return None
+        return next((v for v in self._snapshot.entries if v.entry.id == entry_id), None)
+
+    # ----- list actions -----
+    def _open_item(self, item: QTreeWidgetItem) -> None:
+        view = self._view_for(item)
+        if view is None:
+            return
+        if not view.is_web:
+            self.status.setText(f"Port {view.server.port} did not answer as a web page.")
+            return
+        webbrowser.open(view.url)
+
+    def _tree_menu(self, pos) -> None:
+        item = self.tree.itemAt(pos)
+        view = self._view_for(item)
+        if view is None:
+            return
+        menu = QMenu(self)
+        open_action = QAction("Open in browser", menu)
+        open_action.setEnabled(view.is_web)
+        open_action.triggered.connect(lambda: webbrowser.open(view.url))
+        menu.addAction(open_action)
+        menu.addAction("Copy URL", lambda: _copy(view.url))
+        lan = view.lan_url(self.controller.lan_ip)
+        if lan:
+            menu.addAction("Copy LAN URL", lambda: _copy(lan))
+        folder = view.proc.cwd or (os.path.dirname(view.proc.exe) if view.proc.exe else "")
+        if folder:
+            menu.addAction("Open folder", lambda: _open_path(folder))
+        if view.proc.cmdline:
+            menu.addAction("Copy command line", lambda: _copy(view.proc.command_text))
+        menu.addSeparator()
+        pin = QAction("Pin…", menu)
+        pin.setEnabled(bool(view.proc.cmdline))
+        pin.triggered.connect(lambda: self.pin_server(view))
+        menu.addAction(pin)
+        menu.addAction("Stop process…", lambda: self.stop_server(view))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def pin_server(self, view: ServerView) -> None:
+        entry = entry_from_process(view.proc, view.label, view.server.port)
+        if EntryDialog(self, entry, "Pin server").exec() == QDialog.Accepted:
+            self.controller.save_entry(entry)
+            self.rescan()
+
+    def stop_server(self, view: ServerView) -> None:
+        if not self._confirm_stop([view]):
+            return
+        label = view.label
+
+        def work() -> None:
+            ok = self.controller.stop_server(view)
+            self.bridge.stopped.emit(label, [] if ok else [view.server.pid])
+
+        threading.Thread(target=work, name="stop", daemon=True).start()
+        self.status.setText(f"Stopping {label}…")
+
+    def _confirm_stop(self, views: list[ServerView]) -> bool:
+        lines = "\n".join(f"• {_process_line(v)}" for v in views)
+        answer = QMessageBox.question(
+            self, APP_TITLE,
+            "This server was not started from Local Servers. Stop this process?\n\n"
+            f"{lines}\n\nOnly this process is stopped. Unsaved work in it is lost.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        return answer == QMessageBox.Yes
+
+    def _after_stop(self, label, survivors) -> None:
+        if survivors:
+            self.status.setText(f"Could not stop {label} (PID {', '.join(map(str, survivors))}). "
+                                "It may need administrator rights.")
+        else:
+            self.status.setText(f"Stopped {label}.")
+        self.rescan()
+
+    # ----- entry actions -----
+    def on_entry_main(self, entry_id: str) -> None:
+        view = self._entry_view(entry_id)
+        if view is None:
+            return
+        if view.state == "running":
+            if view.primary is not None:
+                webbrowser.open(view.primary.url)
+            return
+        self.controller.dismiss_failure(entry_id)
+        plan = self.controller.plan_start(view)
+        self._carry_out(view, plan)
+
+    def _carry_out(self, view: EntryView, plan: StartPlan) -> None:
+        entry = view.entry
+        if plan.action == "open":
+            if view.primary is not None:
+                webbrowser.open(view.primary.url)
+            return
+        if plan.action == "cannot":
+            QMessageBox.information(self, entry.name, plan.message)
+            return
+        if plan.action == "start":
+            self._start(entry, plan.port)
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(entry.name)
+        box.setIcon(QMessageBox.Warning)
+        alt_btn = stop_btn = None
+        if plan.action == "conflict":
+            holder = plan.holder
+            who = _process_line(holder) if holder is not None else "another program"
+            box.setText(f"Port {plan.port} is already in use by:\n{who}")
+            if holder is not None:
+                stop_btn = box.addButton(f"Stop it and start {entry.name}", QMessageBox.DestructiveRole)
+        else:
+            box.setText(plan.message)
+        if plan.alternative:
+            alt_btn = box.addButton(f"Start on port {plan.alternative}", QMessageBox.AcceptRole)
+        elif not entry.has_port_placeholder:
+            box.setInformativeText("Add {port} to the start command (Edit) to let it move to a free port.")
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is not None and clicked is alt_btn:
+            self._start(entry, plan.alternative)
+        elif clicked is not None and clicked is stop_btn and plan.holder is not None:
+            if not plan.holder.launched and not self._confirm_stop([plan.holder]):
+                return
+            holder = plan.holder
+
+            def work() -> None:
+                ok = self.controller.stop_server(holder)
+                self.bridge.stopped.emit(holder.label, [] if ok else [holder.server.pid])
+                if ok:
+                    self.bridge.start_entry.emit(entry, plan.port)
+
+            threading.Thread(target=work, name="stop", daemon=True).start()
+
+    def _start(self, entry: Entry, port: int | None) -> None:
+        try:
+            self.controller.start(entry, port)
+        except Exception as exc:
+            QMessageBox.warning(self, entry.name, f"Could not start:\n{exc}")
+            return
+        self._open_when_running.add(entry.id)
+        self.status.setText(f"Starting {entry.name}" + (f" on port {port}…" if port else "…"))
+        self.rescan()
+
+    def on_entry_stop(self, entry_id: str) -> None:
+        view = self._entry_view(entry_id)
+        if view is None:
+            return
+        outside = [s for s in view.servers if not s.launched]
+        if outside and not self._confirm_stop(outside):
+            return
+        self._open_when_running.discard(entry_id)
+
+        def work() -> None:
+            survivors = self.controller.stop_entry(view)
+            self.bridge.stopped.emit(view.entry.name, survivors)
+
+        threading.Thread(target=work, name="stop", daemon=True).start()
+        self.status.setText(f"Stopping {view.entry.name}…")
+
+    def show_log(self, entry_id: str) -> None:
+        entry = self.controller.store.get(entry_id)
+        if entry is not None:
+            LogDialog(self, f"{entry.name} log", self.controller.log_path(entry_id)).exec()
+
+    def add_entry(self) -> None:
+        entry = Entry(id=new_entry_id(), name="")
+        if EntryDialog(self, entry, "Add server").exec() == QDialog.Accepted:
+            self.controller.save_entry(entry)
+            self.rescan()
+
+    def edit_entry(self, entry_id: str) -> None:
+        entry = self.controller.store.get(entry_id)
+        if entry is None:
+            return
+        draft = Entry(**{**entry.__dict__, "match": list(entry.match)})
+        if EntryDialog(self, draft, f"Edit {entry.name}").exec() == QDialog.Accepted:
+            self.controller.save_entry(draft)
+            self.rescan()
+
+    def reset_preset(self, entry_id: str) -> None:
+        entry = self.controller.store.get(entry_id)
+        if entry is None:
+            return
+        entry.customized = False
+        self.controller.refresh_presets()
+        self.controller.store.save()
+        self.rescan()
+
+    def remove_entry(self, entry_id: str) -> None:
+        entry = self.controller.store.get(entry_id)
+        if entry is None:
+            return
+        answer = QMessageBox.question(self, APP_TITLE, f"Remove {entry.name} from Pinned? "
+                                      "A running server keeps running.", QMessageBox.Yes | QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            self.controller.remove_entry(entry_id)
+            self.rescan()
+
+    def closeEvent(self, event) -> None:
+        self.timer.stop()
+        self.controller.close()
+        super().closeEvent(event)
+
+
+def run(app_root: Path, store_path: Path, log_dir: Path, hub_root: Path | None) -> int:
+    app = QApplication.instance() or QApplication([])
+    controller = Controller(store_path, log_dir, hub_root)
+    # One scan before the window is shown, so it opens with the list already filled.
+    try:
+        controller.scan()
+        controller.wait_for_probes(0.7)
+        first = controller.scan()
+    except Exception:
+        first = None
+    window = MainWindow(app_root, controller, first)
+    if controller.store.load_error:
+        window.status.setText(controller.store.load_error)
+    window.show()
+    return app.exec()

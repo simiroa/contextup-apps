@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.2",
+  "id": "local_servers",
+  "name": "Local Servers",
+  "description": "See the web servers running on this PC, open them in one click, and start or stop the ones you pin (ComfyUI included).",
+  "author": "ContextHub",
+  "version": "1.0.0",
+  "icon": null,
+  "runtime": {
+    "category": "utilities",
+    "environment_id": null,
+    "python_version": "3.11",
+    "required_binaries": []
+  },
+  "execution": {
+    "entry_point": "main.py",
+    "arguments": "",
+    "mode": "gui",
+    "working_directory": "./",
+    "auto_start": false,
+    "run_as_admin": false,
+    "single_instance": true,
+    "env_vars": {}
+  },
+  "monitoring": {
+    "enabled": false,
+    "type": "process",
+    "target": "local_servers",
+    "interval": 5000,
+    "on_active": null,
+    "on_inactive": null,
+    "on_error": null
+  },
+  "triggers": {
+    "tray": true,
+    "quick_launcher": true,
+    "context_menu": {
+      "enabled": false,
+      "extensions": [],
+      "scopes": []
+    },
+    "sidebar_widget": null
+  },
+  "ui": {
+    "enabled": true,
+    "framework": "pyside6",
+    "shared_theme": "contexthub"
+  }
+}
