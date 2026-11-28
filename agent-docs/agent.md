@@ -27,6 +27,7 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 4. 대상 앱의 `main.py`
 5. 대상 앱의 `manual.md`
 
+- 앱을 어디에 둘지(내장 / 마켓 / 외부 네이티브 / 삭제): `agent-docs/app-placement.md`
 - 앱/카테고리 목적: `agent-docs/app-overview.md`
 - 운영 방식과 코드 위치: `agent-docs/architecture.md`
 - 새 앱 추가 지침: `agent-docs/new-app-guidelines.md`
@@ -37,9 +38,10 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 
 ## 4. 빠른 구조 요약
 
-- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `comfyui`, `document`, `image`, `utilities`, `video`
+- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `comfyui`, `document`, `image`, `utilities`, `external_apps`
 - `ai_lite`: 텍스트 유틸리티처럼 상대적으로 가벼운 AI 도구
-- 현재 확인된 앱 수: 총 29개
+- `external_apps`: 소스와 빌드가 다른 저장소에 있고 `external_zip_url`로 배포하는 앱
+- 현재 앱 수: 14개 (이 레포 소스 13개 + 외부 1개, 2026-11-28)
 - 앱 기본 단위: `{category}/{app_id}/`
 - 공통 엔진: `{category}/_engine/`
 - 배포 스크립트: `.github/scripts/package_apps.py`

@@ -15,6 +15,7 @@ Qt GUI 작업이면 시작 문서는 `agent-docs/gui-runtime-contract.md`, 다�
 세부 문서:
 
 - `agent-docs/agent.md`
+- `agent-docs/app-placement.md`
 - `agent-docs/app-overview.md`
 - `agent-docs/architecture.md`
 - `agent-docs/new-app-guidelines.md`
