@@ -1,3 +1,2 @@
 Pillow
 PySide6
-yt-dlp

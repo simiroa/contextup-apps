@@ -3,21 +3,18 @@ from __future__ import annotations
 import base64
 import json
 import os
+import subprocess
 import threading
-import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Optional
 
 from utils.i18n import t
+from features.video import ytdlp_runtime
 from features.video.youtube_downloader_state import DownloadItem, YoutubeDownloaderState
 
-# ── yt-dlp dependency gating ──
-try:
-    import yt_dlp
-    HAS_YTDLP = True
-except ImportError:
-    yt_dlp = None
-    HAS_YTDLP = False
+# Progress lines are printed with this prefix so they can be told apart from yt-dlp's
+# other output on the same stream.
+PROGRESS_PREFIX = "[ctxprogress]"
 
 # ── quality mapping ──
 QUALITY_MAP = {
@@ -31,8 +28,9 @@ QUALITY_MAP = {
 
 
 class YoutubeDownloaderService:
-    def __init__(self) -> None:
+    def __init__(self, engine: ytdlp_runtime.Engine | None = None) -> None:
         self.state = YoutubeDownloaderState()
+        self.engine = engine or ytdlp_runtime.Engine()
         self._history_lock = threading.Lock()
         self._load_initial_settings()
         self._workflow_names = list(QUALITY_MAP.keys())
@@ -85,19 +83,31 @@ class YoutubeDownloaderService:
         self.state.output_options.open_folder_after_run = open_folder_after_run
         self.state.output_options.export_session_json = export_session_json
 
-    def analyze_url(self, url: str) -> dict:
-        if not HAS_YTDLP:
-            raise ImportError("yt-dlp is not installed.")
+    # ── yt-dlp process ──
+    def _base_args(self) -> list[str]:
+        engine = self.engine.ensure()
+        args = [str(engine.ytdlp), "--ignore-config", "--no-warnings"]
+        if engine.deno is not None:
+            args += ["--js-runtimes", f"deno:{engine.deno}"]
+        ffmpeg = ytdlp_runtime.ffmpeg_location()
+        if ffmpeg:
+            args += ["--ffmpeg-location", ffmpeg]
+        return args
 
-        ydl_opts = {
-            "quiet": True,
-            "no_warnings": True,
-            "legacyserver_connect": True,
-            "extractor_args": {"youtube": {"player_client": ["web", "android"]}},
-        }
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
-        
+    def analyze_url(self, url: str) -> dict:
+        # --flat-playlist keeps a playlist link quick to inspect; downloading the same link
+        # still fetches every entry.
+        args = self._base_args() + ["--dump-single-json", "--flat-playlist", "--", url]
+        result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                timeout=180, creationflags=ytdlp_runtime.CREATE_NO_WINDOW,
+                                env=ytdlp_runtime.child_environment())
+        if result.returncode != 0:
+            raise RuntimeError(_error_line(result.stderr) or f"yt-dlp exited with {result.returncode}")
+        try:
+            info = json.loads(result.stdout)
+        except ValueError as exc:
+            raise RuntimeError("yt-dlp returned output that is not JSON.") from exc
+
         self.state.video_info = info
         self.state.url = url
         return info
@@ -151,44 +161,42 @@ class YoutubeDownloaderService:
 
         return True, "Starting downloads...", None
 
-    def build_ydl_opts(
-        self,
-        item: DownloadItem,
-        progress_hook: Optional[Callable] = None,
-    ) -> dict:
-        opts: Dict = {
-            "outtmpl": f"{item.path}/%(title)s.%(ext)s",
-            "quiet": True,
-            "legacyserver_connect": True,
-            "extractor_args": {"youtube": {"player_client": ["web", "android"]}},
-        }
-        if progress_hook:
-            opts["progress_hooks"] = [progress_hook]
-
+    def build_download_args(self, item: DownloadItem) -> list[str]:
+        """yt-dlp options for one queue item (without the executable and shared options)."""
+        args = [
+            "--newline",
+            "--progress-template", f"download:{PROGRESS_PREFIX}%(progress._percent_str)s",
+            "-o", str(Path(item.path) / "%(title)s.%(ext)s"),
+        ]
         fmt = QUALITY_MAP.get(item.quality, "bestvideo+bestaudio/best")
-
         if fmt == "__audio_mp3__":
-            opts["format"] = "bestaudio/best"
-            opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}]
+            args += ["-f", "bestaudio/best", "-x", "--audio-format", "mp3"]
         elif fmt == "__audio_m4a__":
-            opts["format"] = "bestaudio/best"
-            opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}]
+            args += ["-f", "bestaudio/best", "-x", "--audio-format", "m4a"]
         else:
-            opts["format"] = fmt
-
+            args += ["-f", fmt]
         if item.subs:
-            opts["writesubtitles"] = True
-            opts["subtitleslangs"] = ["en", "ko", "auto"]
-
-        return opts
+            # Uploaded subtitles first; auto-generated ones when there are none.
+            args += ["--write-subs", "--write-auto-subs", "--sub-langs", "en.*,ko.*"]
+        return args
 
     def download_item(self, item: DownloadItem, progress_hook: Callable) -> bool:
-        if not HAS_YTDLP:
-            return False
-            
-        opts = self.build_ydl_opts(item, progress_hook)
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([item.webpage_url])
+        args = self._base_args() + self.build_download_args(item) + ["--", item.webpage_url]
+        proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                text=True, encoding="utf-8", errors="replace",
+                                creationflags=ytdlp_runtime.CREATE_NO_WINDOW,
+                                env=ytdlp_runtime.child_environment())
+        errors: list[str] = []
+        assert proc.stdout is not None
+        for raw in proc.stdout:
+            line = raw.strip()
+            if line.startswith(PROGRESS_PREFIX):
+                progress_hook({"status": "downloading", "_percent_str": line[len(PROGRESS_PREFIX):].strip()})
+            elif line.startswith("ERROR:"):
+                errors.append(line)
+        code = proc.wait()
+        if code != 0:
+            raise RuntimeError(errors[-1] if errors else f"yt-dlp exited with {code}")
         return True
 
     def reveal_output_dir(self) -> None:
@@ -197,15 +205,12 @@ class YoutubeDownloaderService:
         if os.name == "nt":
             os.startfile(path)
             
-    def update_engine(self) -> str:
-        import subprocess
-        import sys
-        try:
-            subprocess.run(
-                [sys.executable, "-m", "pip", "install", "-U", "yt-dlp"],
-                check=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            return "OK"
-        except Exception as e:
-            raise RuntimeError(f"Update failed: {e}")
+    def prepare_engine(self, progress: Optional[Callable[[str], None]] = None) -> ytdlp_runtime.EngineState:
+        """Install yt-dlp and Deno if missing, and let yt-dlp update itself once a day."""
+        return self.engine.prepare(progress)
+
+
+def _error_line(stderr: str) -> str:
+    lines = [l.strip() for l in (stderr or "").splitlines() if l.strip()]
+    errors = [l for l in lines if l.startswith("ERROR:")]
+    return (errors or lines or [""])[-1]

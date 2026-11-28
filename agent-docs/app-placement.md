@@ -77,7 +77,7 @@
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
 | `auto_lod`, `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
 | `versus_up` | 2 | 파일 중심이 아님 |
-| `youtube_downloader` | 2 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. pip 자기 업데이트를 `Externals`의 `yt-dlp.exe`와 Deno로 바꿀 것 |
+| `youtube_downloader` | 2 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno로 전환함(1.1.0) |
 | `doc_convert` | 1 | 내장으로 옮긴다. Convert Anything은 PDF 래스터화만 하므로 겹치지 않는다. 포맷 범위는 넓힌다 |
 | `image_compare` | 1 | 네 조건을 모두 만족함. EXR 바인딩이 생긴 뒤에 옮긴다 |
 | `merge_to_exr`, `split_exr` | 1 | Texture Toolkit에 흡수한다. 압축 방식과 비트 깊이 범위를 넓힌다 |

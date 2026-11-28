@@ -56,7 +56,8 @@ class WorkerSignals(QObject):
     finished = Signal(int, bool, str)
     analyzed = Signal(bool, str)
     thumb_ready = Signal(str)
-    engine_updated = Signal(bool, str)
+    engine_progress = Signal(str)
+    engine_ready = Signal(bool, str)
 
 
 class YoutubeDownloaderWindow(BaseAppWindow):
@@ -67,14 +68,15 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.service = service
         self._default_window_size = QSize(650, 920)
         self._queue_widgets: dict[int, dict[str, QWidget]] = {}
-        self._engine_update_started = False
+        self._engine_prepare_started = False
 
         self.signals = WorkerSignals()
         self.signals.progress.connect(self._on_download_progress)
         self.signals.finished.connect(self._on_download_finished)
         self.signals.analyzed.connect(self._on_analysis_finished)
         self.signals.thumb_ready.connect(self._on_thumb_ready)
-        self.signals.engine_updated.connect(self._on_engine_updated)
+        self.signals.engine_progress.connect(self._set_download_status)
+        self.signals.engine_ready.connect(self._on_engine_ready)
 
         self.setWindowTitle(APP_TITLE)
         self.resize(self._default_window_size)
@@ -88,7 +90,7 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self._sync_output_panel()
         self._restore_preview_placeholder()
         self._runtime_timer.start()
-        QTimer.singleShot(0, self._on_update_engine_clicked)
+        QTimer.singleShot(0, self._prepare_engine)
 
         if targets:
             initial_url = next((str(target).strip() for target in targets if str(target).strip()), "")
@@ -473,25 +475,34 @@ class YoutubeDownloaderWindow(BaseAppWindow):
     def _update_queue_summary(self) -> None:
         self.queue_count_label.setText(str(len(self._queue_widgets)))
 
-    def _on_update_engine_clicked(self) -> None:
-        if self._engine_update_started:
+    def _prepare_engine(self) -> None:
+        """Install yt-dlp/Deno on first use and let yt-dlp update itself once a day, in the
+        background. Analyze and Download wait for this if they are pressed meanwhile."""
+        if self._engine_prepare_started:
             return
-        self._engine_update_started = True
-        self.analysis_status_label.setText(qt_t("youtube_downloader.updating", "Updating downloader engine in background..."))
-        self._set_download_status(qt_t("youtube_downloader.updating", "Updating downloader engine in background..."))
+        self._engine_prepare_started = True
+        self._set_download_status(qt_t("youtube_downloader.engine_checking", "Preparing the downloader…"))
 
         def worker() -> None:
-            try:
-                self.service.update_engine()
-                self.signals.engine_updated.emit(True, qt_t("youtube_downloader.update_ok", "Engine updated"))
-            except Exception as exc:
-                self.signals.engine_updated.emit(False, str(exc))
+            state = self.service.prepare_engine(self.signals.engine_progress.emit)
+            if state.error:
+                self.signals.engine_ready.emit(False, state.error)
+                return
+            ready = qt_t("youtube_downloader.engine_ready", "Ready")
+            detail = f"yt-dlp {state.version}" if state.version else ""
+            message = " · ".join(part for part in (ready, detail) if part)
+            # Show only messages the user can act on: an update check that failed, or no Deno.
+            if state.message and ("skipped" in state.message.lower() or state.deno is None):
+                message = f"{message} · {state.message}"
+            self.signals.engine_ready.emit(True, message)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_engine_updated(self, success: bool, message: str) -> None:
+    def _on_engine_ready(self, success: bool, message: str) -> None:
         self._set_download_status(message)
-        self.analysis_status_label.setText(message if success else qt_t("youtube_downloader.update_failed", "Engine update failed"))
+        if not success:
+            self.analysis_status_label.setText(qt_t("youtube_downloader.engine_failed",
+                                                    "The downloader could not be installed. Check the connection and reopen."))
 
     def _set_download_status(self, text: str) -> None:
         self.download_status_label.setText(text)

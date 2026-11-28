@@ -1,37 +1,27 @@
 # Video Downloader (영상 다운로드)
 
 ## 소개
-YouTube, Vimeo, Twitter 등 다양한 웹사이트의 영상을 URL만으로 간편하게 다운로드합니다.
-
-## 지원 사이트
-- YouTube (동영상, 플레이리스트)
-- Vimeo
-- Twitter/X
-- Instagram
-- TikTok
-- 기타 1000+ 사이트 (yt-dlp 지원)
+YouTube, Vimeo, X(Twitter) 등 yt-dlp가 지원하는 사이트의 영상과 오디오를 URL로 내려받습니다.
 
 ## 사용법
 
 1. 트레이/메뉴에서 **Video Downloader** 실행
-2. 영상 URL 입력 (붙여넣기)
-3. 옵션 설정:
-   - **해상도**: 4K, 1080p, 720p, 480p 등
-   - **포맷**: MP4, WebM, MP3 (오디오만)
-   - **자막**: 자막 포함 여부
-4. **Download** 버튼 클릭
-5. 저장 폴더 확인
+2. 영상 URL을 붙여넣고 **Analyze**
+3. 옵션 선택:
+   - **Format**: Best Video+Audio, 4K, 1080p, 720p, Audio Only (MP3), Audio Only (M4A)
+   - **Download subtitles**: 영어·한국어 자막(올린 자막이 없으면 자동 생성 자막)
+4. **Download** 클릭. 여러 개를 연달아 넣으면 큐에서 차례로 받습니다.
 
-## 고급 기능
-- **플레이리스트 다운로드**: 전체 목록 일괄 다운로드
-- **오디오만 추출**: MP3로 음악만 저장
-- **자막 다운로드**: 영상과 함께 자막 파일 저장
-- **썸네일 저장**: 영상 썸네일 이미지 저장
+플레이리스트 링크는 분석은 빠르게 끝나고, 다운로드하면 목록 전체를 받습니다.
 
 ## 저장 위치
-- 기본: `Downloads/ContextUp/` 폴더
-- Settings에서 변경 가능
+- 기본: 사용자 `Downloads` 폴더
+- 창의 **Output** 칸에서 바꿀 수 있습니다.
+
+## 다운로드 엔진
+- 처음 열 때 공식 릴리즈에서 **yt-dlp.exe**와 **Deno**를 받아 ContextUp `Externals\yt-dlp`, `Externals\deno`에 둡니다. 둘 다 같은 릴리즈에 공개된 SHA-256 값과 맞을 때만 설치합니다.
+- yt-dlp는 하루에 한 번까지 스스로 업데이트합니다(`yt-dlp -U`). 오프라인이면 건너뛰고 기존 버전으로 받습니다.
+- Deno는 YouTube가 요구하는 JavaScript 실행기입니다. 설치에 실패하면 다른 사이트는 그대로 되고 YouTube만 실패할 수 있습니다.
 
 ## 의존성
-- yt-dlp (영상 다운로드)
-- FFmpeg (후처리)
+- FFmpeg: 영상·음성 합치기, MP3/M4A 변환. ContextUp에 설정된 FFmpeg를 쓰고, 없으면 PATH에서 찾습니다.
