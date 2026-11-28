@@ -635,8 +635,11 @@ class VersusUpService:
     def select_cell(self, row: int, column: int) -> None:
         if 0 <= row < len(self.state.criteria):
             self.state.selected_criterion_id = self.state.criteria[row].id
-        if 0 <= column < len(self.state.products):
-            self.state.selected_product_id = self.state.products[column].id
+        # Matrix columns follow sorted_products() (favourites first, then score),
+        # so the column index must be read against that order, not insertion order.
+        products = self.sorted_products()
+        if 0 <= column < len(products):
+            self.state.selected_product_id = products[column].id
 
     def recalculate_scores(self) -> None:
         self._scoring_service.recalculate_scores(self.state, self.cell_value)
