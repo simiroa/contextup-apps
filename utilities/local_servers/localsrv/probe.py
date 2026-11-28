@@ -23,9 +23,13 @@ class ProbeResult:
     scheme: str = "http"
     status: int = 0
     title: str = ""
+    # Connected, but no answer in time: a dev server compiling its first page looks like
+    # this. Asked again with a longer wait instead of being written off as "not web".
+    slow: bool = False
 
 
 NOT_WEB = ProbeResult(False)
+SLOW = ProbeResult(False, slow=True)
 
 
 def connect_host(server: Server) -> str:
@@ -54,15 +58,17 @@ def is_lan_reachable(server: Server) -> bool:
 def probe(host: str, port: int, timeout: float = TIMEOUT) -> ProbeResult:
     """Any HTTP response at all (404 and 401 included) counts as a web server."""
     plain = _request(host, port, timeout, use_tls=False)
-    if plain is not None:
+    if isinstance(plain, tuple):
         # A plain request to a TLS port often comes back as "400, use https".
         if not (plain[0] == 400 and HTTPS_HINT_RE.search(plain[2] or b"")):
             return _result("http", plain)
     secure = _request(host, port, timeout, use_tls=True)
-    if secure is not None:
+    if isinstance(secure, tuple):
         return _result("https", secure)
-    if plain is not None:
+    if isinstance(plain, tuple):
         return _result("http", plain)
+    if plain == _TIMED_OUT:
+        return SLOW
     return NOT_WEB
 
 
@@ -71,7 +77,11 @@ def _result(scheme: str, response: tuple[int, str, bytes]) -> ProbeResult:
     return ProbeResult(True, scheme, status, extract_title(body, content_type))
 
 
-def _request(host: str, port: int, timeout: float, use_tls: bool) -> tuple[int, str, bytes] | None:
+_TIMED_OUT = "timeout"
+_FAILED = "failed"
+
+
+def _request(host: str, port: int, timeout: float, use_tls: bool) -> tuple[int, str, bytes] | str:
     conn: http.client.HTTPConnection
     if use_tls:
         context = ssl.create_default_context()
@@ -92,8 +102,10 @@ def _request(host: str, port: int, timeout: float, use_tls: bool) -> tuple[int, 
         if "html" in content_type.lower() or resp.status == 400 or not content_type:
             body = resp.read(MAX_BODY)
         return resp.status, content_type, body
-    except (OSError, http.client.HTTPException, ssl.SSLError, socket.timeout, ValueError):
-        return None
+    except (socket.timeout, TimeoutError):
+        return _TIMED_OUT
+    except (OSError, http.client.HTTPException, ssl.SSLError, ValueError):
+        return _FAILED
     finally:
         conn.close()
 

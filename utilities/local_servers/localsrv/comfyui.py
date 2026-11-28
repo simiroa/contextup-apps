@@ -97,7 +97,9 @@ def resolve(hub_root: Path | None = None) -> ComfySetup:
         return setup
     path = Path(os.path.expandvars(raw))
     if path.is_file():
-        if path.suffix.lower() in (".bat", ".cmd"):
+        # Like the old dashboard: a .bat runs only when the hub's COMFYUI_USE_LAUNCHER is
+        # on. Otherwise its folder is used and ComfyUI is started with the GPU options.
+        if path.suffix.lower() in (".bat", ".cmd") and settings.get("COMFYUI_USE_LAUNCHER"):
             setup.launcher = path
         base = path.parent
     elif path.is_dir():
@@ -129,11 +131,16 @@ def build_entry(setup: ComfySetup, entry_id: str = PRESET_ID) -> Entry:
         return entry
     comfy_dir = setup.comfy_dir
     # Recognise ComfyUI however it was started (this app, its .bat launcher, or a
-    # terminal): python running main.py from this install.
-    entry.match = ["main.py", str(comfy_dir.parent)]
+    # terminal): python running main.py from this install. The portable build runs from
+    # the folder above ComfyUI with a relative path, so only it widens the match to that
+    # folder; for other installs the parent may hold unrelated tools.
+    portable = (comfy_dir.parent / "python_embeded" / "python.exe").is_file()
+    entry.match = ["main.py", str(comfy_dir.parent if portable else comfy_dir)]
     if setup.launcher is not None:
         entry.command = f'"{setup.launcher}"'
         entry.cwd = str(setup.launcher.parent)
+        # The .bat chooses its own port; the real one is found from the process tree.
+        entry.port = 0
         return entry
     if setup.python is None:
         entry.cwd = str(comfy_dir)
@@ -154,8 +161,6 @@ def refresh_preset(entry: Entry, hub_root: Path | None = None) -> tuple[Entry, s
         return entry, ""
     fresh = build_entry(setup, entry.id)
     fresh.name = entry.name or fresh.name
-    if entry.port:
-        fresh.port = entry.port
     return fresh, setup.problem
 
 

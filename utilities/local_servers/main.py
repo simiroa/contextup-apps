@@ -28,15 +28,31 @@ def _data_paths() -> tuple[Path, Path, Path | None]:
         return base / "local_servers.json", base / "logs", None
 
 
+def _report_startup_error(exc: Exception) -> None:
+    """The hub starts GUI apps with pythonw, where stderr goes nowhere: show a dialog too."""
+    try:
+        from contextup.utils.startup_errors import format_startup_error
+    except ImportError:
+        try:
+            from contexthub.utils.startup_errors import format_startup_error
+        except ImportError:
+            def format_startup_error(error):  # type: ignore[misc]
+                return f"Local Servers could not start: {error}"
+    message = format_startup_error(exc)
+    print(message, file=sys.stderr)
+    try:
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        app = QApplication.instance() or QApplication([])
+        QMessageBox.critical(None, "Local Servers", message)
+    except Exception:
+        pass
+
+
 def main() -> int:
     try:
         from localsrv.window import run
     except ImportError as exc:
-        try:
-            from contextup.utils.startup_errors import format_startup_error
-        except ImportError:
-            from contexthub.utils.startup_errors import format_startup_error
-        print(format_startup_error(exc), file=sys.stderr)
+        _report_startup_error(exc)
         return 1
     store_path, log_dir, hub_root = _data_paths()
     return run(APP_ROOT, store_path, log_dir, hub_root)

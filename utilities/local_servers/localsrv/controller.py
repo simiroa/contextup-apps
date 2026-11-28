@@ -3,6 +3,7 @@ No Qt here, so it can be driven from tests."""
 from __future__ import annotations
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,8 +13,14 @@ from . import comfyui, launcher, winports
 from .entries import Entry, EntryStore
 from .launcher import Launch
 from .model import EntryView, ServerView, Snapshot, build, is_dev_runtime, is_system_process
+from .probe import TIMEOUT as PROBE_TIMEOUT
 from .probe import ProbeResult, connect_host, probe
 from .scan import Listener, ProcessCache, group_servers, lan_ipv4, scan_listeners
+
+# A port that accepted the connection but did not answer in time is asked again with
+# longer waits while it is new; dev servers compile their first page on that request.
+RETRY_TIMEOUTS = (1.5, 3.0, 6.0)
+RETRY_WINDOW = 90.0
 
 
 @dataclass
@@ -36,6 +43,8 @@ class Controller:
         self.problems: dict[str, str] = {}
         self._probes: dict[tuple[int, int, float], ProbeResult] = {}
         self._probing: set[tuple[int, int, float]] = set()
+        # (attempts so far, when the port was first seen) for ports that answered slowly.
+        self._probe_meta: dict[tuple[int, int, float], tuple[int, float]] = {}
         self._lock = threading.Lock()
         self._executor = ThreadPoolExecutor(max_workers=16, thread_name_prefix="probe")
         self.last_listeners: list[Listener] = []
@@ -91,25 +100,37 @@ class Controller:
         probes: dict[tuple[int, int], ProbeResult] = {}
         # Dev runtimes first: they are what the default view is for.
         ordered = sorted(servers, key=lambda s: not is_dev_runtime(procs[s.pid]))
+        now = time.monotonic()
         with self._lock:
             for server in ordered:
                 key = (server.pid, server.port, procs[server.pid].create_time)
                 if key in self._probes:
-                    probes[server.key] = self._probes[key]
+                    result = self._probes[key]
+                    probes[server.key] = result
+                    if result.slow and key not in self._probing:
+                        attempts, first_seen = self._probe_meta.get(key, (1, now))
+                        if attempts <= len(RETRY_TIMEOUTS) and now - first_seen < RETRY_WINDOW:
+                            self._probe_meta[key] = (attempts + 1, first_seen)
+                            self._probing.add(key)
+                            self._executor.submit(self._probe_one, key, connect_host(server), server.port,
+                                                  on_probe_done, RETRY_TIMEOUTS[attempts - 1])
                 elif is_system_process(procs[server.pid]):
                     self._probes[key] = probes[server.key] = ProbeResult(False)
                 elif key not in self._probing:
                     self._probing.add(key)
+                    self._probe_meta[key] = (1, now)
                     self._executor.submit(self._probe_one, key, connect_host(server), server.port, on_probe_done)
             live = {(s.pid, s.port, procs[s.pid].create_time) for s in servers}
-            for key in list(self._probes):
-                if key not in live:
-                    del self._probes[key]
+            for store in (self._probes, self._probe_meta):
+                for key in list(store):
+                    if key not in live:
+                        del store[key]
         return build(servers, procs, probes, self.entries, self.launches, trees, self.problems)
 
-    def _probe_one(self, key, host: str, port: int, on_done: Callable[[], None] | None) -> None:
+    def _probe_one(self, key, host: str, port: int, on_done: Callable[[], None] | None,
+                   timeout: float = PROBE_TIMEOUT) -> None:
         try:
-            result = probe(host, port)
+            result = probe(host, port, timeout)
         except Exception:
             result = ProbeResult(False)
         with self._lock:
@@ -131,6 +152,7 @@ class Controller:
     def forget_probes(self) -> None:
         with self._lock:
             self._probes.clear()
+            self._probe_meta.clear()
 
     # ----- starting -----
     def plan_start(self, view: EntryView) -> StartPlan:

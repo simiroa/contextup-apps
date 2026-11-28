@@ -148,10 +148,17 @@ def build(servers: list[Server], procs: dict[int, ProcInfo], probes: dict[tuple[
                     launch.seen_listening = True
 
     # 2. Servers started elsewhere: recognise them by process (folder, exe, command line).
+    # An entry known only by its folder would also claim a debugger or language server
+    # started in that folder, so it takes a listener only if it is a web page or sits on
+    # the entry's own port.
     for entry in entries:
+        by_folder_only = not entry.match_tokens()
         for view in views:
-            if view.entry_id is None and entry.matches(view.proc):
-                view.entry_id = entry.id
+            if view.entry_id is not None or not entry.matches(view.proc):
+                continue
+            if by_folder_only and not (view.is_web or (entry.port and view.server.port == entry.port)):
+                continue
+            view.entry_id = entry.id
 
     # 3. Last resort for the ComfyUI preset: a page titled "ComfyUI".
     claimed = {v.entry_id for v in views if v.entry_id}

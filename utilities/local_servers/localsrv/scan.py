@@ -42,8 +42,28 @@ class ProcInfo:
         are added both as reported and resolved, so a token written either way matches."""
         if self._haystack is None:
             parts = [self.cwd, canonical_path(self.cwd), self.exe, canonical_path(self.exe), self.command_text]
+            parts += self._resolved_relative_args()
             self._haystack = normalize_text(" ".join(p for p in parts if p))
         return self._haystack
+
+    def _resolved_relative_args(self) -> list[str]:
+        """Relative paths in the command line, resolved against the working folder:
+        `python ComfyUI\\main.py` run from the install root also mentions the full path.
+        (A Windows venv's python.exe re-launches the base interpreter, so the exe path
+        alone does not point into the project.)"""
+        if not self.cwd:
+            return []
+        resolved = []
+        for arg in self.cmdline[1:]:
+            if not arg or arg.startswith("-") or os.path.isabs(arg) or not ("\\" in arg or "/" in arg or "." in arg):
+                continue
+            candidate = os.path.join(self.cwd, arg)
+            try:
+                if os.path.exists(candidate):
+                    resolved.append(canonical_path(candidate))
+            except (OSError, ValueError):
+                continue
+        return resolved
 
 
 def normalize_text(text: str) -> str:
@@ -181,7 +201,21 @@ def is_alive(pid: int, create_time: float | None = None) -> bool:
 
 
 def lan_ipv4() -> str | None:
-    """First private-looking IPv4 address of an up interface, for the "copy LAN URL" action."""
+    """This PC's address on the network it reaches the internet through, for "Copy LAN URL".
+    Connecting a UDP socket sends nothing; it only asks Windows which interface the default
+    route uses, which skips Hyper-V, WSL and VPN adapters that are listed first."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("192.0.2.1", 9))  # TEST-NET-1: never routed anywhere
+            ip = sock.getsockname()[0]
+            if ip and not ip.startswith(("127.", "0.", "169.254.")):
+                return ip
+    except OSError:
+        pass
+    return _first_interface_ipv4()
+
+
+def _first_interface_ipv4() -> str | None:
     try:
         stats = psutil.net_if_stats()
         for name, addrs in psutil.net_if_addrs().items():
