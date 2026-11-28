@@ -26,16 +26,8 @@ function Test-PythonHasPySide6 {
 }
 
 if ([string]::IsNullOrWhiteSpace($PythonExe)) {
-    $candidates = @(
-        "python",
-        "C:\Users\HG\Documents\HG_context_v2\ContextUp\tools\python\python.exe"
-    )
-
-    foreach ($candidate in $candidates) {
-        if (Test-PythonHasPySide6 -Exe $candidate) {
-            $PythonExe = $candidate
-            break
-        }
+    if (Test-PythonHasPySide6 -Exe "python") {
+        $PythonExe = "python"
     }
 }
 

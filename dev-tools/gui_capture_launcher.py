@@ -27,7 +27,7 @@ except ImportError as exc:  # pragma: no cover
 
 ROOT = Path(__file__).resolve().parent.parent
 CAPTURE_SCRIPT = ROOT / "dev-tools" / "capture-python-gui-apps.ps1"
-DEFAULT_CATEGORIES = ["3d", "ai", "ai_lite", "audio", "document", "image", "native", "utilities"]
+DEFAULT_CATEGORIES = ["3d", "ai", "ai_lite", "audio", "document", "image", "utilities"]
 ALL_TEMPLATES = {"full", "compact", "mini", "special", "unknown"}
 
 

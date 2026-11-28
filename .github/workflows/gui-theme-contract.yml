@@ -6,13 +6,11 @@ on:
       - main
     paths:
       - '**/*.py'
-      - 'dev-tools/runtime/Shared/**'
       - 'dev-tools/check-gui-theme-contract.py'
       - '**/manifest.json'
   pull_request:
     paths:
       - '**/*.py'
-      - 'dev-tools/runtime/Shared/**'
       - 'dev-tools/check-gui-theme-contract.py'
       - '**/manifest.json'
 

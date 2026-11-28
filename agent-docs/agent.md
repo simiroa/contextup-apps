@@ -1,4 +1,4 @@
-# Contexthub-Apps AI Agent Manual
+# contextup-apps AI Agent Manual
 
 ## 1. 이 저장소의 목적
 
@@ -85,9 +85,9 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 
 1. **Product Shared runtime original** = `Hub Runtimes/Shared`
    - 실제 서비스 환경에서 구동되는 프로덕션 런타임 소스의 원본(Original)이다.
-2. **Dev Shared mirror original** = Apps `dev-tools/runtime/Shared`
-   - 앱 개발 환경 및 패키징 시 검증에 사용되는 개발용 미러 원본(Mirror Original)이다.
+2. **Local dev** = 허브 체크아웃의 `Runtimes/Shared`
+   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../Contexthub/Runtimes/Shared`를 찾는다.
 3. **Market ZIP never contains Shared runtime code.**
    - 배포 마켓에 업로드되는 각 개별 앱의 ZIP 파일은 어떠한 경우에도 Shared runtime 코드를 내장하거나 포함해서는 안 된다. Shared runtime은 플랫폼 서비스(Hub)에서 공통으로 로드하고 제공한다.
 4. **Release Gate (K13) requirement:**
-   - 임의로 `dev-tools/runtime/Shared` 코드를 수정하여 배포해서는 안 된다. Shared runtime의 동작이나 코드를 변경할 때는 반드시 **연관된 Hub의 커밋/PR을 명시하거나 동기화(sync) 계획**을 함께 릴리즈 게이트 문서에 기재해야 한다.
+   - Shared runtime 코드는 이 저장소에서 수정하지 않는다. Shared runtime의 동작이나 코드를 변경할 때는 반드시 **연관된 Hub의 커밋/PR을 명시하거나 동기화(sync) 계획**을 함께 릴리즈 게이트 문서에 기재해야 한다.

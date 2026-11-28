@@ -13,8 +13,6 @@
 - ZIP 내부에서 `manifest.json`을 찾기 어려운 깊은 중첩 구조를 만들지 않는다.
 - 카테고리별 `_engine` 내부 경로를 바꿀 때는 이를 참조하는 앱 `main.py` 전부를 함께 검토한다.
 - `manifest.json`의 `id`, 카테고리 폴더명, ZIP 파일명, `market.json` 엔트리는 서로 정합해야 한다.
-- `legacyapp/ai/qwen3_tts`, `legacyapp/ai/whisper_subtitle`는 레거시 보관 대상이지만 현재도 활성 manifest 루트로 취급한다. 별도 이관 계획 없이 삭제하거나 경로를 옮기지 않는다.
-- `dev-tools/Runtimes`는 공식 개발 기준 경로다. `dev-tools/runtime_Old`는 레거시 수동 미러이므로, 참조가 0이 되기 전까지는 제거 후보로만 둔다.
 
 ## 코드 수정 시 제약
 
@@ -34,10 +32,8 @@
 ## 레거시 및 제거 후보 운영 규칙
 
 - 즉시 제거 가능: `__pycache__/`, `*.pyc`, GUI 캡처 lock 파일, 임시 빌드 산출물처럼 재생성 가능한 파일
-- 검증 후 제거: `dev-tools/runtime_Old`
-- 보관 유지: `legacyapp/ai/*` 앱 루트와 해당 `_engine`, `agent-docs/templates/*`
-- `market.json` 갱신과 ZIP 패키징 기준은 `.github/scripts/package_apps.py`를 따른다. 이 스크립트는 루트 카테고리를 순회하므로, `legacyapp` 아래 manifest도 로컬 패키징 대상이 될 수 있다.
-- 다만 GitHub Actions 자동 릴리즈 경로 필터는 `legacyapp/**`를 포함하지 않으므로, 레거시 앱 변경이 곧바로 배포 트리거가 되지는 않는다.
+- 보관 유지: `agent-docs/templates/*`
+- `market.json` 갱신과 ZIP 패키징 기준은 `.github/scripts/package_apps.py`를 따른다.
 
 ## 변경 전에 확인할 항목
 

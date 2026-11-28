@@ -22,16 +22,16 @@ GUI 앱은 이 폴더의 정적 템플릿보다, 가장 가까운 기존 앱과 
 - 템플릿은 실제 앱이 아니다. 그대로 배포 대상에 넣지 않는다.
 - 복제 후 앱 ID, 카테고리명, 스크립트 경로, 트리거, 확장자를 반드시 바꾼다.
 - 아이콘 파일은 템플릿에 바이너리로 넣지 않았으므로 복제 후 `icon.png` 또는 `icon.ico`를 직접 추가한다.
-- **주의**: 앱을 만들 때 `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`와 같은 존재하지 않는 가상의 컴포넌트(phantom Cards)를 사용하거나 복제하지 않는다.
+- **주의**: `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`는 허브 `contextup/ui/qt`에 있지만 이 저장소 앱은 쓰지 않는다. `dev-tools/check-gui-theme-contract.py`가 사용을 오류로 잡는다.
 
 ## 권장 순서
 
 1. 가장 가까운 기존 앱과 계약 문서를 비교해 시작점 결정
    - **Market Golden Recipes**:
-     - `mini`: `extract_textures`, `extract_bgm`, `cad_to_obj`
-     - `compact`: `auto_lod`, `doc_convert` (`auto_lod_qt_window.py` 등)
-     - `full`: `audio_toolbox`, `doc_scan`, `merge_to_exr`, `image_compare` (`upscale_qt_app.py`, `bg_removal_qt_app.py` 등)
-     - `special`: `versus_up`, `qwen3_tts`
+     - `mini`: 현재 해당 앱 없음
+     - `compact`: `auto_lod`, `doc_convert`, `split_exr` (`3d/_engine/features/mesh/auto_lod_qt_window.py` 등)
+     - `full`: `audio_toolbox`, `doc_scan`, `merge_to_exr`, `image_compare` (`image/_engine/features/image/merge_to_exr_qt_app.py` 등)
+     - `special`: `versus_up`, `subtitle_qc`, `local_servers`
 2. Qt면 skill을 먼저, non-Qt legacy wrapper면 이 폴더 템플릿을 검토
 3. `manifest.json`, `main.py`, `manual.md` 수정
 4. 필요 시 카테고리 `_engine`에 공통 기능 추가

@@ -37,21 +37,9 @@ temp/
 _tmp_*
 debug_output.txt
 dev-tools/Runtimes
-dev-tools/runtime_Old/
-image/image_resizer/Diagnostics/
 
 # Editor / tooling
 .claude/
-
-# Test scratch
-test_images/
-test_phase5/
-test_phase5_launch.py
-**/test_phase5/
-
-# Loose audio/session artifacts at repo root (narrow to _tmp_* prefix above
-# so we don't ignore legitimate fixtures like
-# audio/_engine/manuals/headless_inputs/sample.wav)
 
 # Logs
 logs/
@@ -103,5 +91,7 @@ weights/
 # Bootstrap junk dirs the host launcher may recreate at the repo root
 # (they only ever contain a .gitkeep; safe to delete, will reappear).
 /ai_light/
+/comfyui/
 /native/
 /system/
+/video/

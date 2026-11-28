@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static validation harness for the Contexthub-Apps market repo.
+"""Static validation harness for the contextup-apps market repo.
 
 Mirrors the category/app discovery algorithm used by package_apps.py
 (top-level folders == categories, minus EXCLUDE_DIRS; an app is any
@@ -249,7 +249,7 @@ def validate(root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate Contexthub-Apps market repo manifests/structure")
+    parser = argparse.ArgumentParser(description="Validate contextup-apps market repo manifests/structure")
     parser.add_argument("--strict", action="store_true", help="Promote warnings to errors (not used in CI yet)")
     parser.add_argument("--root", default=".", help="Repo root to scan (default: current directory)")
     args = parser.parse_args()

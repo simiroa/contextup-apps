@@ -2,13 +2,12 @@
 
 ## Scope
 
-This document tracks the current Qt GUI cleanup state across the exactly 29 active apps in `Contexthub-Apps`.
+This document tracks the current Qt GUI cleanup state across the 14 apps in `contextup-apps` (13 Python Qt apps + 1 external native app).
 It is a working inventory, not a final release checklist.
 
 Use it together with:
 
 - `agent-docs/gui-runtime-contract.md`
-- `agent-docs/gui-cleanup-backlog.md`
 - `Diagnostics/gui_capture_log.md`
 - `Diagnostics/gui_captures/`
 
@@ -17,19 +16,15 @@ Use it together with:
 `ui.template`가 manifest에 있으면 이를 우선 사용한다.
 일반적으로 `ui.template`는 메타데이터 태그이며, 런타임 클래스 로더가 아닌 분류/스윕용 식별자로 사용된다.
 
-### Full GUI (10 Apps)
+### Full GUI (6 Apps)
 
 Apps that use the shared Qt shell plus dense panels, previews, and long-form parameter blocks.
 
 Manifested apps:
 
-- `ai_upscaler`
 - `audio_toolbox`
-- `creative_studio_advanced`
-- `creative_studio_z`
 - `doc_scan`
 - `image_compare`
-- `image_enhancer`
 - `marigold_pbr`
 - `merge_to_exr`
 - `rigreader_vectorizer`
@@ -52,22 +47,24 @@ Manifested apps: none left. `cad_to_obj`, `extract_textures`, `mesh_convert` and
 `open_with_mayo` were removed in 2026-11 (stubs or duplicates), and `comfyui_dashboard`
 was replaced by `utilities/local_servers`.
 
-### Special GUI (5 Apps)
+### Special GUI (4 Apps)
 
 Apps that are still Qt-based but should be treated as their own interaction class.
 
 Manifested apps:
 
-- `inpainting`
 - `subtitle_qc`
-- `texture_packer_orm`
 - `versus_up`
 - `youtube_downloader`
+- `local_servers` (Qt shell app with its own `localsrv/window.py`; placed here as a dashboard-type app, a judgment call)
+
+Only `auto_lod` declares `ui.template` in its manifest; the other buckets are inferred.
 
 ### Out of Scope
 
 These are not part of the generic Qt template pass.
 
+- `external_apps/monitor_widget` — native exe shipped via `external_zip_url`, not a Python Qt app
 - hub built-in SystemC apps (`leave_manager`, `pdf_toolkit`, `av_toolbox`, `media_converter`, …) — not market Python payloads
 
 ## Low-Risk Cleanup Order
@@ -84,7 +81,7 @@ These are not part of the generic Qt template pass.
 - Some apps use `field_bg`, `surface_subtle`, or `preview_min_height` directly, so removing those names too early will break them.
 - `special` apps should not be forced into a single generic template before their panel model is understood.
 - `ui.template` should be filled on the apps we consider structurally special so the bucket is declared in manifest, not inferred from file names.
-- **BaseAppWindow alignment**: Remote commits have migrated 17 apps to `BaseAppWindow` to consolidate boilerplate window logic, which is now accepted and standardized in the design documents.
+- **BaseAppWindow alignment**: 7 of the 13 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, versus_up, audio_toolbox, doc_convert, rigreader_vectorizer, youtube_downloader).
 
 ## Theme Drift
 
@@ -94,7 +91,7 @@ These are not part of the generic Qt template pass.
 - Qt 앱의 `ui.shared_theme`는 현재 모두 `contexthub` 공용 계약으로 맞추는 것이 기준이다.
 - 과거 `creative_studio_*`, `comfyui_dashboard`처럼 다른 `shared_theme` 이름을 쓰던 앱도 실제 구현은 `contexthub.ui.qt.shell`을 사용하고 있었다.
 - 하지만 shared shell의 `ShellPalette`와 실제 `build_shell_stylesheet()` 사이에 하드코딩 색이 섞여 있었다.
-- `qwen3_tts`, `whisper_subtitle`, `ai_text_lab`, `video_convert`, `versus_up` 같은 앱은 app-local `setStyleSheet()`가 많아 shared 색을 다시 덮는다.
+- `subtitle_qc`, `versus_up`는 app-local `setStyleSheet()`가 많아 shared 색을 다시 덮는다 (`check-gui-theme-contract.py`의 승인 예외).
 
 따라서 색상 정리는 JSON 병합보다 먼저, shared runtime stylesheet 정리와 app-local override 축소 순으로 가는 편이 안전하다.
 

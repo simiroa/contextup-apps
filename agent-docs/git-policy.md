@@ -24,8 +24,8 @@
 ## 릴리즈 정책
 
 - 릴리즈 ZIP 파일명은 `{id}.zip`
-- 릴리즈 태그는 `marketplace-latest`
-- `market.json` 공개보다 ZIP 업로드/검증이 먼저라는 원칙을 지킨다.
+- 릴리즈 태그는 실행마다 새로 만드는 `assets-<run_number>` (최신 5개 유지). `zip_url`은 `/releases/latest/download/{id}.zip`
+- `market.json` 공개보다 ZIP 업로드가 먼저다. `market-release.yml`은 릴리즈를 만든 뒤에 `market.json`을 push한다.
 - `id` 또는 `category` 변경 시 ZIP 이름, URL, 아이콘 경로, 매뉴얼 경로를 함께 검토한다.
 
 ## 하지 말아야 할 Git 작업

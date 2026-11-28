@@ -12,8 +12,9 @@ GUI Capture Tool은 저장소 내의 모든 Python GUI 앱을 자동으로 실�
 2.  **환경 설정**: 앱 실행 전 다음 환경 변수를 설정합니다.
     - `CTX_CAPTURE_MODE=1`: 앱이 캡처 모드로 동작하도록 지시합니다. (UI 배치 최적화 등)
     - `CTX_HEADLESS=1`: 일부 앱에서 불필요한 팝업을 차단하거나 초기화 후 대기하도록 합니다.
-    - `PYTHONPATH`: 공유 런타임(`dev-tools/Runtimes/Shared`)을 포함하도록 설정합니다.
-3.  **앱 실행**: 각 앱의 카테고리에 맞는 Python 가상 환경(Conda)을 찾아 실행합니다.
+    - `PYTHONPATH`: 공유 런타임(기본값: 허브 체크아웃의 `..\Contexthub\Runtimes\Shared`, `-SharedRoot`로 변경)을 가리킵니다.
+    - `CTX_SHARED_ROOT`: `<SharedRoot>\contextup`
+3.  **앱 실행**: 허브의 `Runtimes\Envs\<category>\Scripts\python.exe`가 있으면 그것을, 없으면 `-PythonExe`(기본 `python`)로 실행합니다.
 4.  **창 감지 및 캡처**:
     - Win32 API를 사용하여 해당 프로세스의 가시적인 창 핸들(`HWND`)을 찾습니다.
     - 창을 최상단(`HWND_TOPMOST`)으로 가져온 후 `Graphics.CopyFromScreen`으로 영역을 캡처합니다.
@@ -28,7 +29,12 @@ GUI Capture Tool은 저장소 내의 모든 Python GUI 앱을 자동으로 실�
 
 ### 특정 앱만 캡처 (테스트용)
 ```powershell
-.\dev-tools\capture-python-gui-apps.ps1 -OnlyApps @("image_resizer") -WaitSeconds 15
+.\dev-tools\capture-python-gui-apps.ps1 -OnlyApps @("merge_to_exr") -WaitSeconds 15
+```
+
+### 대상만 확인 (실행하지 않음)
+```powershell
+.\dev-tools\capture-python-gui-apps.ps1 -DryRun
 ```
 
 ### 파라미터 설명
@@ -37,16 +43,10 @@ GUI Capture Tool은 저장소 내의 모든 Python GUI 앱을 자동으로 실�
 - `-Categories`: 검색할 카테고리 리스트
 - `-Clean`: 실행 전 이전 캡처 결과와 로그를 모두 삭제
 
-## 4. 작동 테스트 결과 (2026-04-27)
-`image/image_resizer` 앱을 대상으로 테스트를 진행한 결과, 정상적으로 작동함을 확인했습니다.
-
+## 4. 결과 위치
 - **로그 기록**: `Diagnostics/gui_capture_log.md`
-- **캡처 이미지**: `Diagnostics/gui_captures/image/image_resizer.png`
-
-```
-[2026-04-27T14:13:14] OK image/image_resizer | title=Image Resizer | class=Qt6110QWindowIcon | bounds=2535,690,3010,1703
-```
+- **캡처 이미지**: `Diagnostics/gui_captures/<category>/<app_id>.png`
 
 ## 5. 주의 사항
-- **공유 런타임**: `dev-tools/Runtimes/Shared` 경로에 공유 런타임이 올바르게 연결되어 있어야 합니다.
+- **공유 런타임**: 허브 체크아웃이 저장소 옆에 있거나 `-SharedRoot`로 `Runtimes\Shared` 경로를 넘겨야 합니다.
 - **창 포커스**: 캡처 시 창을 강제로 앞으로 가져오므로, 실행 중에는 마우스나 키보드 조작을 삼가야 정확한 캡처가 가능합니다.

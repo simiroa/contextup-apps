@@ -47,7 +47,7 @@
 
 Qt shared runtime의 공통 계약과 템플릿 분류는 `qt-app-builder-contexthub` 스킬을 기준으로 본다.
 
-현재 shared Qt runtime 구현은 `dev-tools/Runtimes/Shared/contexthub/ui/qt/` 아래에서 토픽별로 분리되어 있다.
+현재 shared Qt runtime 구현은 허브 저장소의 `Runtimes/Shared/contextup/ui/qt/` 아래에서 토픽별로 분리되어 있다.
 
 - `theme*`: palette, metrics, tone, stylesheet
 - `support.py`: app icon/manual path, runtime preference helpers
@@ -92,12 +92,11 @@ Qt shared runtime의 공통 계약과 템플릿 분류는 `qt-app-builder-contex
 2. Python 설정
 3. `package_apps.py`로 `dist/*.zip`과 `market.json` 생성
 4. 변경된 `market.json` 커밋/푸시
-5. `marketplace-assets` 릴리즈가 이미 있으면 → `gh release upload --clobber` + `gh release edit`으로 에셋 갱신
-6. 없으면 → `gh release create marketplace-assets`로 신규 생성
+5. 실행마다 새 태그 `assets-<run_number>`로 릴리즈를 만들고 `--latest`로 표시
+6. `assets-*` 릴리즈는 최신 5개만 남긴다
 
-릴리즈를 삭제 후 같은 태그로 재생성하는 방식은 사용하지 않는다.  
-GitHub는 한번 사용된 태그 이름을 내부적으로 불변 레코드로 유지하여, 삭제 후 재생성 시 `pre_receive Repository rule violations` 오류가 발생한다.  
-자세한 경위는 `gitguide.md` 섹션 11 참고.
+`market.json`의 `zip_url`은 `/releases/latest/download/<id>.zip`이라 릴리즈가 바뀌어도 변하지 않는다.  
+릴리즈를 삭제 후 같은 태그로 재생성하는 방식은 사용하지 않는다(불변 릴리즈). 자세한 경위는 `gitguide.md` 섹션 9 참고.
 
 ## 7. 작업 시 위치별 책임
 
@@ -112,7 +111,7 @@ GitHub는 한번 사용된 태그 이름을 내부적으로 불변 레코드로 
 - `ai` 카테고리는 추가로 Conda 우선 실행 규칙을 가진다.
   - 공유 런처는 `AI_CONDA_EXE`, `AI_CONDA_ENV_NAME`, `AI_CONDA_ENV_PATH` 설정을 참조한다.
   - 기본 모드는 `prefer_conda`이며, Conda/env 미검출 시 경고 후 현재 Python으로 fallback 한다.
-  - 실제 AI 추론 스크립트 실행은 공유 `contexthub/utils/ai_runner.py` 쪽 해상도를 따른다.
+  - 실제 AI 추론 스크립트 실행은 공유 `contextup/utils/ai_runner.py` 쪽 해상도를 따른다.
 - 새 카테고리를 만들 경우 최소한 다음 파일들을 함께 설계해야 한다.
   - `{category}/requirements.txt`
   - `{category}/python_version.txt`

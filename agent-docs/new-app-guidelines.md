@@ -42,11 +42,11 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
 - 사용자 설정, 이력, 샘플 데이터가 공용이면 `_engine` 쪽에 둔다.
 - GUI 앱이면 먼저 `agent-docs/gui-runtime-contract.md`, `agent-docs/gui-runtime-status.md`를 보고 템플릿 버킷을 정한다.
   - **Market Golden Recipes (참조용 앱)**:
-    - **`mini`**: `extract_textures`, `extract_bgm`, `cad_to_obj` 참조.
-    - **`compact`**: `auto_lod`, `doc_convert` (구현 참조: `auto_lod_qt_window.py`).
-    - **`full`**: `audio_toolbox`, `doc_scan`, `merge_to_exr`, `image_compare` (구현 참조: `upscale_qt_app.py`, `bg_removal_qt_app.py`).
-    - **`special`**: `versus_up`, `qwen3_tts` 참조.
-- **주의**: 새 앱을 구축할 때 가상의 컴포넌트(phantom Cards: `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`)를 복제하거나 사용하도록 지시하지 않는다. 오직 실제로 존재하는 API surface만 사용해야 한다.
+    - **`mini`**: 현재 해당 앱 없음.
+    - **`compact`**: `auto_lod`, `doc_convert`, `split_exr` (구현 참조: `3d/_engine/features/mesh/auto_lod_qt_window.py`).
+    - **`full`**: `audio_toolbox`, `doc_scan`, `merge_to_exr`, `image_compare` (구현 참조: `image/_engine/features/image/merge_to_exr_qt_app.py`, `image_compare_qt_app.py`).
+    - **`special`**: `versus_up`, `subtitle_qc`, `local_servers` 참조.
+- **주의**: `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`는 허브 `contextup/ui/qt`에 있지만 이 저장소 앱은 쓰지 않는다. `dev-tools/check-gui-theme-contract.py`가 사용을 오류로 잡으므로 새 앱에도 쓰지 않는다.
 - 새 Qt 앱은 가능하면 기존 앱 복제보다 `qt-app-builder-contexthub`의 템플릿 자산과 위 골든 앱들을 시작점으로 삼는다.
 
 ## 4. main.py 권장 패턴
@@ -86,7 +86,7 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
   - Conda가 없거나 env를 찾지 못하면 경고 후 기존 Python으로 fallback
 - `image/requirements.txt`: 이미지/EXR/벡터라이즈 처리 의존성
 - `document/requirements.txt`: PDF, OCR, 문서 변환 의존성
-- `utilities/requirements.txt`: `Pillow`, `PySide6`, `yt-dlp` (앱별 `requirements.txt`가 합쳐져 설치됨)
+- `utilities/requirements.txt`: `Pillow`, `PySide6` (앱별 `requirements.txt`가 합쳐져 설치됨. `youtube_downloader`는 pip `yt-dlp` 대신 `Externals\yt-dlp\yt-dlp.exe`를 실행)
 
 새 앱이 기존 카테고리에 들어가면 이 공통 환경과 충돌하지 않는지 먼저 본다.
 

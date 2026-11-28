@@ -4,7 +4,7 @@ param(
     [string]$SharedRoot,
     [string]$OutputRoot = "Diagnostics\\gui_captures",
     [string]$CaptureFixturesRoot = "Diagnostics\\generated\\gui_capture_inputs",
-    [string[]]$Categories = @("3d", "ai", "ai_lite", "audio", "document", "image", "native", "utilities"),
+    [string[]]$Categories = @("3d", "ai", "ai_lite", "audio", "document", "image", "utilities"),
     [string[]]$OnlyApps = @(),
     [int]$WaitSeconds = 20,
     [int]$CooldownSeconds = 2,
@@ -33,18 +33,9 @@ $fixturesPath = Join-Path $RepoRoot $CaptureFixturesRoot
 $logPath = Join-Path $RepoRoot "Diagnostics\\gui_capture_log.md"
 $runTmpRoot = Join-Path $RepoRoot "Diagnostics\\gui_runs"
 
-$localSharedRoot = Join-Path $RepoRoot "dev-tools\Runtimes\Shared"
-$fallbackSharedRoot = $null
-if ($HubRoot) {
-    $fallbackSharedRoot = Join-Path $HubRoot "Runtimes\Shared"
-}
-if (-not $SharedRoot) {
-    if (Test-Path -LiteralPath $localSharedRoot) {
-        $SharedRoot = $localSharedRoot
-    }
-    elseif ($fallbackSharedRoot -and (Test-Path -LiteralPath $fallbackSharedRoot)) {
-        $SharedRoot = $fallbackSharedRoot
-    }
+# Default: the hub checkout next to this repo (..\Contexthub\Runtimes\Shared).
+if (-not $SharedRoot -and $HubRoot) {
+    $SharedRoot = Join-Path $HubRoot "Runtimes\Shared"
 }
 
 if ([string]::IsNullOrWhiteSpace($SharedRoot) -or -not (Test-Path -LiteralPath $SharedRoot)) {
@@ -148,13 +139,7 @@ function Resolve-UiTemplate {
 function Resolve-PythonForCategory {
     param([string]$Category)
 
-    $envCategory = switch ($Category) {
-        "ai_lite" { "ai_light" }
-        "3d" { "ai" }
-        default { $Category }
-    }
-
-    $categoryPython = Join-Path $HubRoot "Runtimes\Envs\$envCategory\Scripts\python.exe"
+    $categoryPython = Join-Path $HubRoot "Runtimes\Envs\$Category\Scripts\python.exe"
     if (Test-Path $categoryPython) {
         return $categoryPython
     }
@@ -253,10 +238,6 @@ function Resolve-CaptureTargets {
         [string]$AppId
     )
 
-    $key = "$Category/$AppId"
-    switch ($key) {
-}
-    }
     return @()
 }
 
@@ -624,7 +605,7 @@ foreach ($manifestPath in $manifests) {
         $oldTmp = $env:TMP
 
         $env:PYTHONPATH = $SharedRoot
-        $env:CTX_SHARED_ROOT = (Join-Path $SharedRoot "contexthub")
+        $env:CTX_SHARED_ROOT = (Join-Path $SharedRoot "contextup")
         $env:CTX_HEADLESS = "1"
         $env:CTX_CAPTURE_MODE = "1"
         $env:CTX_OUTPUT_ROOT = $tmpDir

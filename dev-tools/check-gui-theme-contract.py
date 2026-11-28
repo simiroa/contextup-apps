@@ -12,11 +12,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 HEX_COLOR_RE = re.compile(r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b")
 RGB_COLOR_RE = re.compile(r"\brgba?\s*\(")
 
-ALLOWED_COLOR_OWNERS = {
-    Path("dev-tools/runtime/Shared/contexthub/ui/qt/shell.py"),
-    Path("dev-tools/runtime/Shared/contexthub/ui/qt/theme_palette.py"),
-}
-
 BANNED_PANELS = [
     "ExportRunPanel",
     "PresetParameterPanel",
@@ -58,8 +53,7 @@ def _iter_python_paths() -> list[Path]:
     paths: list[Path] = []
     for path in REPO_ROOT.rglob("*.py"):
         rel = path.relative_to(REPO_ROOT)
-        is_shared_qt = len(rel.parts) >= 6 and rel.parts[:6] == ("dev-tools", "runtime", "Shared", "contexthub", "ui", "qt")
-        if not is_shared_qt and any(part in SKIP_PARTS for part in rel.parts):
+        if any(part in SKIP_PARTS for part in rel.parts):
             continue
         paths.append(path)
     return sorted(paths)
@@ -93,13 +87,8 @@ def check_raw_color_drift() -> list[CheckMessage]:
     messages: list[CheckMessage] = []
     for path in _iter_python_paths():
         rel = path.relative_to(REPO_ROOT)
-        if rel in ALLOWED_COLOR_OWNERS:
-            continue
-
         text = path.read_text(encoding="utf-8", errors="ignore")
-        is_shared_qt = len(rel.parts) >= 6 and rel.parts[:6] == ("dev-tools", "runtime", "Shared", "contexthub", "ui", "qt")
-        
-        if not is_shared_qt and "setStyleSheet(" not in text:
+        if "setStyleSheet(" not in text:
             continue
 
         exempt_reason = EXEMPT_COLOR_OWNERS.get(rel)
@@ -126,24 +115,22 @@ def check_raw_color_drift() -> list[CheckMessage]:
                 continue
             if HEX_COLOR_RE.search(line):
                 color = HEX_COLOR_RE.search(line).group(0)
-                level = "ERROR" if is_shared_qt else "WARN"
                 messages.append(
                     CheckMessage(
-                        level,
+                        "WARN",
                         rel,
                         line_no,
-                        f"raw hex color inside {'shared qt' if is_shared_qt else 'stylesheet-heavy'} file: {color}",
+                        f"raw hex color inside stylesheet-heavy file: {color}",
                     )
                 )
             if RGB_COLOR_RE.search(line):
                 token = RGB_COLOR_RE.search(line).group(0).strip()
-                level = "ERROR" if is_shared_qt else "WARN"
                 messages.append(
                     CheckMessage(
-                        level,
+                        "WARN",
                         rel,
                         line_no,
-                        f"raw rgb/rgba color inside {'shared qt' if is_shared_qt else 'stylesheet-heavy'} file: {token}",
+                        f"raw rgb/rgba color inside stylesheet-heavy file: {token}",
                     )
                 )
     return messages

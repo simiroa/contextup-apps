@@ -13,10 +13,9 @@ on:
       - "document/**"
       - "external_apps/**"
       - "image/**"
-      - "native/**"
-      - "system/**"
+      - "shared/**"
+      - "runtime_bootstrap.py"
       - "utilities/**"
-      - "video/**"
   workflow_dispatch: # Allow manual trigger
 
 permissions:
@@ -42,14 +41,8 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
 
-      - name: Commit Updated Registry
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add market.json
-          git commit -m "chore: update market.json registry [skip ci]" || echo "No changes to commit"
-          git push
-
+      # Publish the ZIPs before market.json: a registry that already lists a new
+      # version while /releases/latest still serves the old ZIP installs the wrong code.
       - name: Create Release (immutable-safe, unique tag)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -59,6 +52,14 @@ jobs:
             --title "Marketplace Assets ($TAG)" \
             --notes "Auto-generated marketplace bundles (run ${{ github.run_number }}, ${{ github.sha }})." \
             --latest
+
+      - name: Commit Updated Registry
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add market.json
+          git commit -m "chore: update market.json registry [skip ci]" || echo "No changes to commit"
+          git push
 
       - name: Prune old asset releases (keep newest 5)
         env:

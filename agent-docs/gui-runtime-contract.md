@@ -2,7 +2,7 @@
 
 ## 목적
 
-이 문서는 `Contexthub-Apps`에서 Qt 기반 앱을 정리할 때 기준이 되는 공통 계약을 정리한다.
+이 문서는 `contextup-apps`에서 Qt 기반 앱을 정리할 때 기준이 되는 공통 계약을 정리한다.
 핵심 목적은 다음과 같다.
 
 - 앱별 UI 모양 차이는 허용하되, 공통 컴포넌트 이름과 속성은 안정적으로 유지한다.
@@ -20,9 +20,8 @@ Qt 앱은 아래 4개 템플릿으로 본다.
 예시 성격:
 
 - 이미지 변환/비교/벡터화
-- 문서 변환/스캔/병합
-- 비디오 변환류
-- 일부 ComfyUI 전용 고밀도 UI
+- 문서 스캔
+- 오디오 스템 분리, 단일 이미지 PBR 생성
 
 ### 2. Compact GUI
 
@@ -90,7 +89,7 @@ Qt 앱들은 K14 디자인 문서에 나열된 아래 shared API를 공통으로
 
 - **Standardize on `BaseAppWindow` for Qt GUI application windows to consolidate settings persistence, frameless window flags, custom icon handling, and runtime preferences reload timing.**
 - 공통 `BaseAppWindow`를 표준으로 도입하여 창 상태/위치 복원(`QSettings`), 프레임리스 윈도우 플래그, 마우스 드롭 이벤트 처리, 테마/설정 핫 리로드 타이머 등 공통 보일러플레이트 로직을 통합 관리한다.
-- 개별 앱에서의 불필요한 보일러플레이트 중복 코드를 제거하고 강한 결합을 방지하기 위해 공용 런타임 내 표준 `BaseAppWindow`를 상속하여 구현하는 것을 권장한다. (이미 17개 앱이 `BaseAppWindow`를 상속받는 구조로 리팩토링 및 통합이 완료됨)
+- 개별 앱에서의 불필요한 보일러플레이트 중복 코드를 제거하고 강한 결합을 방지하기 위해 공용 런타임 내 표준 `BaseAppWindow`를 상속하여 구현하는 것을 권장한다. (앱별 사용 현황은 `gui-runtime-status.md`에 있다)
 
 ## Two-Plane SSOT Concept (단일 진실 공급원)
 
@@ -98,12 +97,12 @@ Qt 앱들은 K14 디자인 문서에 나열된 아래 shared API를 공통으로
 
 1. **Product Shared runtime original** = `Hub Runtimes/Shared`
    - 실제 서비스 환경에서 구동되는 프로덕션 런타임 소스의 원본(Original)이다.
-2. **Dev Shared mirror original** = Apps `dev-tools/runtime/Shared`
-   - 앱 개발 환경 및 패키징 시 검증에 사용되는 개발용 미러 원본(Mirror Original)이다.
+2. **Local dev** = 허브 체크아웃의 `Runtimes/Shared`
+   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../Contexthub/Runtimes/Shared`를 찾는다.
 3. **Market ZIP never contains Shared runtime code.**
    - 배포 마켓에 업로드되는 각 개별 앱의 ZIP 파일은 어떠한 경우에도 Shared runtime 코드를 내장하거나 포함해서는 안 된다. Shared runtime은 플랫폼 서비스(Hub)에서 공통으로 로드하고 제공한다.
 4. **Release Gate (K13) requirement:**
-   - 임의로 `dev-tools/runtime/Shared` 코드를 수정하여 배포해서는 안 된다.
+   - Shared runtime 코드는 이 저장소에서 수정하지 않는다.
    - Shared runtime의 동작이나 코드를 변경할 때는 반드시 **연관된 Hub의 커밋/PR을 명시하거나 동기화(sync) 계획**을 함께 릴리즈 게이트 문서에 기재해야 한다.
 
 ## Theme Contract
@@ -204,10 +203,10 @@ Qt GUI의 테마 계약은 이제 선택 사항이 아니라 고정 규칙으로
 
 현재 상태에서는 다음 해석이 가장 안전하다.
 
-- `full gui`: 이미지/문서/비디오의 고밀도 Qt 앱
+- `full gui`: 이미지/문서/오디오의 고밀도 Qt 앱
 - `compact gui`: 다중 입력 리스트 없이 바로 확인 가능한 1단 실행형 GUI
 - `mini gui`: 총량/선택 요약/확인 중심의 작은 confirm shell
-- `special gui`: ComfyUI/비교/리뷰형 앱
+- `special gui`: 리뷰/대시보드/다운로더처럼 상호작용 규칙이 강한 앱
 
 이 분류는 UI 스타일이 아니라, 유지보수 방식과 shared runtime 계약의 강도에 맞춘 분류다.
 

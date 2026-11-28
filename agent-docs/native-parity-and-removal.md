@@ -2,7 +2,7 @@
 
 기준: 2026-07-10  
 네이티브: `Contexthub/src/ContextHub.SystemC` + `Apps_system`  
-마켓: `Contexthub-Apps` only
+마켓: `contextup-apps` (구 `Contexthub-Apps`) only
 
 ## 1. 패리티 / 판정
 

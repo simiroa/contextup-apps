@@ -10,12 +10,10 @@ on:
       - "document/**"
       - "external_apps/**"
       - "image/**"
-      - "native/**"
-      - "system/**"
       - "utilities/**"
-      - "video/**"
       - "market.json"
       - ".github/scripts/package_apps.py"
+      - ".github/scripts/validate_apps.py"
 
 jobs:
   check-registry:

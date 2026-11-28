@@ -1,4 +1,4 @@
-# Contexthub-Apps Agent Guide
+# contextup-apps Agent Guide
 
 이 저장소에서 작업하는 AI 에이전트는 먼저 `agent-docs/agent.md`를 읽고, 필요한 세부 규칙을 같은 폴더의 문서에서 추가로 확인한다.
 

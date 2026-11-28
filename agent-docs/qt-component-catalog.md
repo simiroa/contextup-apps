@@ -1,6 +1,6 @@
 # Qt Component Catalog
 
-이 문서는 `Contexthub-Apps`의 Qt 앱을 앱 단위 템플릿만이 아니라 컴포넌트 조합 단위로 정리하기 위한 기준 카탈로그다.
+이 문서는 `contextup-apps`의 Qt 앱을 앱 단위 템플릿만이 아니라 컴포넌트 조합 단위로 정리하기 위한 기준 카탈로그다.
 
 ## Why
 

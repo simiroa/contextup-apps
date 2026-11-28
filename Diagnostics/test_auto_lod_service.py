@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import types
@@ -7,7 +8,10 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-for entry in (REPO_ROOT / "dev-tools" / "Runtimes" / "Shared", REPO_ROOT / "3d" / "_engine" / "features" / "mesh"):
+# Shared runtime: parent of CTX_SHARED_ROOT when set, else the hub checkout next to this repo.
+_env_shared = os.environ.get("CTX_SHARED_ROOT")
+SHARED = Path(_env_shared).parent if _env_shared else REPO_ROOT.parent / "Contexthub" / "Runtimes" / "Shared"
+for entry in (SHARED, REPO_ROOT / "3d" / "_engine" / "features" / "mesh"):
     sys.path.insert(0, str(entry))
 
 from auto_lod_service import AutoLodService
