@@ -1,4 +1,0 @@
-OpenEXR
-Pillow
-numpy
-opencv-python

@@ -259,7 +259,7 @@ hub runs the entry point with `CTX_SELF_TEST=1`; `main.py` then imports its
 feature module, opens no window and exits 0 through `os._exit(0)`: the hub
 pipes only stderr, so a normal exit that flushes buffered stdout fails with
 `OSError: [Errno 22]` and exit code 120 (seen with youtube_downloader and
-doc_convert). A failing import keeps the previous version active.
+the since-removed doc_convert). A failing import keeps the previous version active.
 
 - The hub still provides the shared runtime (`contextup`) on `PYTHONPATH`.
 - Engine API stability matters: a change to `contextup.ui.qt.shell` can

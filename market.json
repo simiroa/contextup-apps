@@ -45,15 +45,6 @@
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/audio_toolbox.zip"
     },
     {
-        "id": "doc_convert",
-        "name": "Convert Docs",
-        "description": "Compact Qt shell for converting selected documents into a target output format.",
-        "version": "1.0.2",
-        "category": "document",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/document/doc_convert/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/doc_convert.zip"
-    },
-    {
         "id": "doc_scan",
         "name": "Document Scanner",
         "description": "Scan and unwarp document images.",
@@ -72,24 +63,6 @@
         "zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip"
     },
     {
-        "id": "image_compare",
-        "name": "Compare Images",
-        "description": "Full Qt image comparison workspace for before-after review and difference inspection.",
-        "version": "1.0.2",
-        "category": "image",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/image_compare/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/image_compare.zip"
-    },
-    {
-        "id": "merge_to_exr",
-        "name": "Merge to EXR",
-        "description": "Full Qt workspace for combining image channels and exporting merged EXR outputs.",
-        "version": "1.0.2",
-        "category": "image",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/merge_to_exr/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/merge_to_exr.zip"
-    },
-    {
         "id": "rigreader_vectorizer",
         "name": "RigReady Vectorizer",
         "description": "Full Qt vectorization workspace for extracting clean line or mask shapes from source images.",
@@ -97,15 +70,6 @@
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/rigreader_vectorizer/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/rigreader_vectorizer.zip"
-    },
-    {
-        "id": "split_exr",
-        "name": "Split EXR",
-        "description": "Confirm selected EXR files in a compact Qt shell, then split layers in a console flow.",
-        "version": "1.1.2",
-        "category": "image",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/split_exr/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/split_exr.zip"
     },
     {
         "id": "local_servers",

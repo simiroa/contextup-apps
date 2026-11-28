@@ -35,7 +35,7 @@ NO_CATEGORY_REQ_EXEMPT = {"native", "system", "dev-tools", "shared", "external_a
 class Finding:
     def __init__(self, severity, location, message):
         # severity: "ERROR" or "WARN"
-        # location: a display string, e.g. "image/merge_to_exr" or "image"
+        # location: a display string, e.g. "image/rigreader_vectorizer" or "image"
         self.severity = severity
         self.location = location
         self.message = message

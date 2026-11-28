@@ -10,28 +10,6 @@
     "no_images_loaded": "이미지가 로드되지 않았습니다.",
     "images_loaded": "개의 이미지가 로드되었습니다."
   },
-  "image_compare_gui": {
-    "title": "ContextUp 이미지 비교",
-    "add_image": "+ 이미지 추가",
-    "mode_single": "단일 보기",
-    "mode_side": "나란히 보기",
-    "mode_slider": "슬라이더",
-    "mode_diff": "차이점 추출",
-    "mode_grid": "그리드 보기",
-    "channel_rgb": "RGB",
-    "slot_a": "슬롯 A",
-    "slot_b": "슬롯 B",
-    "diff_result": "차이점 추출 결과",
-    "ssim": "SSIM (유사도)",
-    "diff_pixels": "차이 픽셀 수",
-    "outside_image": "이미지 외부",
-    "pos": "위치",
-    "val": "값",
-    "help_text": "[클릭] A/B 전환 (단일) | [드래그] 이동 | [중앙 드래그] 슬라이더"
-  },
-  "image_split_exr": {
-    "title": "이미지 채널 분리"
-  },
   "image_simple_pbr": {
     "title": "간이 PBR 맵 생성기"
   },
@@ -46,23 +24,6 @@
     "desc": "DirectX/OpenGL 노멀맵 그린 채널을 반전합니다.",
     "ready": "실행 준비",
     "run_btn": "그린 채널 반전"
-  },
-  "merge_exr": {
-    "header": "EXR 채널 관리자",
-    "add_custom": "+ 커스텀 패스",
-    "col_use": "사용",
-    "col_source": "소스 파일",
-    "col_target": "대상 레이어 이름",
-    "col_mode": "모드",
-    "col_options": "옵션",
-    "col_del": "삭제",
-    "export_btn": "멀티레이어 EXR 내보내기",
-    "ready": "준비됨",
-    "loading": "참조 로드 중...",
-    "processing": "처지 중 {}...",
-    "saving": "저장 중 {}...",
-    "done": "완료",
-    "success_msg": "저장 완료:\n{}\n\n포함된 채널:\n{}"
   },
   "dialogs": {
     "confirm": "동작 확인",

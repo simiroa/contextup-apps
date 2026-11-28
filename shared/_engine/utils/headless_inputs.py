@@ -27,10 +27,7 @@ from pathlib import Path
 # 3d) should be moved into the right set here, not patched in a local
 # fork.
 IMAGE_IDS: set[str] = {
-    "merge_to_exr",
-    "split_exr",
     "texture_packer_orm",
-    "image_compare",
     "rigreader_vectorizer",
     "rmbg_background",
     "esrgan_upscale",
@@ -47,9 +44,7 @@ VIDEO_IDS: set[str] = {
     "sequence_to_video",
 }
 
-DOC_IDS: set[str] = {
-    "doc_convert",
-}
+DOC_IDS: set[str] = set()
 
 SEQUENCE_IDS: set[str] = {
     "sequence_analyze",

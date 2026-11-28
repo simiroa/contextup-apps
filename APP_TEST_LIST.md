@@ -1,6 +1,6 @@
 # contextup-apps 통합 테스트 리스트
 
-이 문서는 저장소(`contextup-apps`)에 있는 14개 앱의 리스트입니다. 각 앱의 작동 여부를 테스트하고 상태를 기록하기 위해 작성되었습니다. 이름·설명·모드의 기준은 각 앱의 `manifest.json`입니다.
+이 문서는 저장소(`contextup-apps`)에 있는 10개 앱의 리스트입니다. 각 앱의 작동 여부를 테스트하고 상태를 기록하기 위해 작성되었습니다. 이름·설명·모드의 기준은 각 앱의 `manifest.json`입니다.
 
 ## 📋 테스트 방법
 1. 허브(ContextUp)에서 앱을 실행하거나, 허브 체크아웃의 `Runtimes\Shared`를 잡은 상태로 앱 폴더의 `main.py`를 실행합니다.
@@ -33,7 +33,6 @@
 ## 📄 Document Tools (document)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
-| [Convert Docs](document/doc_convert) (`doc_convert`) | GUI | 선택한 문서를 대상 포맷으로 변환 | [ ] |
 | [Document Scanner](document/doc_scan) (`doc_scan`) | GUI | 문서 이미지 스캔 및 왜곡 보정 | [ ] |
 
 ## 🧩 External Apps (external_apps)
@@ -44,10 +43,7 @@
 ## 🖼️ Image Tools (image)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
-| [Compare Images](image/image_compare) (`image_compare`) | GUI | 이미지 전후 비교 및 차이점 검사 | [ ] |
-| [Merge to EXR](image/merge_to_exr) (`merge_to_exr`) | GUI | 이미지 채널 결합 및 EXR 내보내기 | [ ] |
 | [RigReady Vectorizer](image/rigreader_vectorizer) (`rigreader_vectorizer`) | GUI | 이미지에서 클린 라인/마스크 셰이프 추출(벡터화) | [ ] |
-| [Split EXR](image/split_exr) (`split_exr`) | GUI | 선택한 EXR 파일을 확인한 뒤 콘솔 흐름으로 레이어 분리 | [ ] |
 
 ## 🛠️ Utilities (utilities)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |

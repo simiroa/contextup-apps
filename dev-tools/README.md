@@ -27,7 +27,7 @@ python dev-tools/stage_hub_catalog.py ..\contextup youtube_downloader
 ## 앱 직접 실행
 
 ```powershell
-python .\image\merge_to_exr\main.py "C:\path\to\image.png"
+python .\image\rigreader_vectorizer\main.py "C:\path\to\image.png"
 ```
 
 ## 주의

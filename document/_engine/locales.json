@@ -1,22 +1,4 @@
 {
-  "doc_convert": {
-    "title": "문서 통합 변환기",
-    "target_format": "대상 형식:",
-    "create_subfolder": "'Converted' 하위 폴더 생성",
-    "files_count": "{count}개의 파일",
-    "select_files": "변환할 파일 선택",
-    "fmt_docx": "워드 문서 (DOCX)",
-    "fmt_xlsx": "엑셀 시트 (XLSX)",
-    "fmt_pptx": "파워포인트 (PPTX)",
-    "fmt_png": "이미지 (PNG)",
-    "fmt_jpg": "이미지 (JPG)",
-    "fmt_epub": "전자책 (EPUB)",
-    "fmt_html": "HTML 문서 (Styled)",
-    "fmt_html_web": "HTML 웹페이지",
-    "fmt_md": "마크다운 (MD)",
-    "fmt_images": "이미지 추출 (Embedded)",
-    "fmt_pdf": "PDF 문서"
-  },
   "doc_scan": {
     "title": "문서 스캐너",
     "header": "문서 다중 스크랩 및 스캔",

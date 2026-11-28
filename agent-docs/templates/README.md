@@ -29,8 +29,8 @@ GUI 앱은 이 폴더의 정적 템플릿보다, 가장 가까운 기존 앱과 
 1. 가장 가까운 기존 앱과 계약 문서를 비교해 시작점 결정
    - **Market Golden Recipes**:
      - `mini`: 현재 해당 앱 없음
-     - `compact`: `auto_lod`, `doc_convert`, `split_exr` (`3d/_engine/features/mesh/auto_lod_qt_window.py` 등)
-     - `full`: `audio_toolbox`, `doc_scan`, `merge_to_exr`, `image_compare` (`image/_engine/features/image/merge_to_exr_qt_app.py` 등)
+     - `compact`: `auto_lod` (`3d/_engine/features/mesh/auto_lod_qt_window.py`)
+     - `full`: `audio_toolbox`, `doc_scan`, `marigold_pbr`, `rigreader_vectorizer` (`document/_engine/features/document/doc_scan_qt_app.py` 등)
      - `special`: `versus_up`, `subtitle_qc`, `local_servers`
 2. Qt면 skill을 먼저, non-Qt legacy wrapper면 이 폴더 템플릿을 검토
 3. `manifest.json`, `main.py`, `manual.md` 수정
