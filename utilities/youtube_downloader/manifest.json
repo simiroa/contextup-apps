@@ -4,7 +4,7 @@
   "name": "Video Downloader",
   "description": "GUI downloader for capturing videos, playlists, audio-only exports, and subtitles with yt-dlp.",
   "author": "ContextHub Legacy",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": null,
   "runtime": {
     "category": "utilities",

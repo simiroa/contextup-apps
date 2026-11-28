@@ -4,7 +4,7 @@
   "name": "Marigold PBR",
   "description": "Generate PBR maps such as albedo, normal, and depth from a single image.",
   "author": "simiroa",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "icon": null,
   "runtime": {
     "category": "ai",

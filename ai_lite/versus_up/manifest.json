@@ -4,7 +4,7 @@
   "name": "VersusUp",
   "description": "Qt-based product decision support system with weighted scoring and Ollama Vision review.",
   "author": "Antigravity",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "icon": "icon.png",
   "runtime": {
     "category": "ai_lite",

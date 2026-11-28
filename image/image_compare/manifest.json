@@ -4,7 +4,7 @@
   "name": "Compare Images",
   "description": "Full Qt image comparison workspace for before-after review and difference inspection.",
   "author": "ContextHub Legacy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": null,
   "runtime": {
     "category": "image",

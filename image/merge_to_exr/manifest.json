@@ -4,7 +4,7 @@
   "name": "Merge to EXR",
   "description": "Full Qt workspace for combining image channels and exporting merged EXR outputs.",
   "author": "ContextHub Legacy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": null,
   "runtime": {
     "category": "image",

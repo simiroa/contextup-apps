@@ -4,7 +4,7 @@
   "name": "RigReady Vectorizer",
   "description": "Full Qt vectorization workspace for extracting clean line or mask shapes from source images.",
   "author": "ContextHub Legacy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": null,
   "runtime": {
     "category": "image",

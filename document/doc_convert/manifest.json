@@ -4,7 +4,7 @@
   "name": "Convert Docs",
   "description": "Compact Qt shell for converting selected documents into a target output format.",
   "author": "ContextHub Legacy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": null,
   "runtime": {
     "category": "document",

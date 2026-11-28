@@ -3,52 +3,16 @@
         "id": "auto_lod",
         "name": "Auto LOD",
         "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "3d",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/auto_lod/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/auto_lod.zip"
     },
     {
-        "id": "cad_to_obj",
-        "name": "CAD to OBJ",
-        "description": "Convert CAD files to OBJ in a mini confirm Qt shell.",
-        "version": "1.0.0",
-        "category": "3d",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/cad_to_obj/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/cad_to_obj.zip"
-    },
-    {
-        "id": "extract_textures",
-        "name": "Extract Textures",
-        "description": "Confirm selected 3D files in a mini Qt shell, then extract embedded textures.",
-        "version": "1.0.0",
-        "category": "3d",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/extract_textures/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/extract_textures.zip"
-    },
-    {
-        "id": "mesh_convert",
-        "name": "Mesh Convert",
-        "description": "Batch-convert mesh files in a full Qt shell backed by Blender.",
-        "version": "1.0.0",
-        "category": "3d",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/mesh_convert/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/mesh_convert.zip"
-    },
-    {
-        "id": "open_with_mayo",
-        "name": "Open with Mayo",
-        "description": "Confirm selected 3D files in a mini Qt shell, then open them in Mayo.",
-        "version": "1.0.0",
-        "category": "3d",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/open_with_mayo/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/open_with_mayo.zip"
-    },
-    {
         "id": "marigold_pbr",
         "name": "Marigold PBR",
         "description": "Generate PBR maps such as albedo, normal, and depth from a single image.",
-        "version": "2.1.0",
+        "version": "2.1.1",
         "category": "ai",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai/marigold_pbr/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/marigold_pbr.zip"
@@ -57,7 +21,7 @@
         "id": "subtitle_qc",
         "name": "Meeting Notes AI (Qt)",
         "description": "Transcribe meetings, review audio/video alongside the transcript, and organize summary, decisions, and action items.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "ai",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai/subtitle_qc/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/subtitle_qc.zip"
@@ -66,7 +30,7 @@
         "id": "versus_up",
         "name": "VersusUp",
         "description": "Qt-based product decision support system with weighted scoring and Ollama Vision review.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "ai_lite",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai_lite/versus_up/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/versus_up.zip"
@@ -74,71 +38,26 @@
     {
         "id": "audio_toolbox",
         "name": "Audio Toolbox",
-        "description": "Advanced audio toolbox for stem separation, loudness normalization, and format conversion in one compact Qt shell.",
-        "version": "1.0.0",
+        "description": "AI stem separation: extract vocals or the backing track from audio files.",
+        "version": "1.0.1",
         "category": "audio",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/audio/audio_toolbox/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/audio_toolbox.zip"
     },
     {
-        "id": "ai_upscaler",
-        "name": "AI Image Upscaler",
-        "description": "Upscale and restore images via ComfyUI workflows (Real-ESRGAN, DiffBIR-v2, SUPIR).",
-        "version": "1.0.0",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/ai_upscaler/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/ai_upscaler.zip"
-    },
-    {
         "id": "comfyui_dashboard",
         "name": "ComfyUI Dashboard",
         "description": "Mini Qt dashboard for starting, stopping, and opening ComfyUI.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "comfyui",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/comfyui_dashboard/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/comfyui_dashboard.zip"
     },
     {
-        "id": "creative_studio_advanced",
-        "name": "ComfyUI Creative Studio (Advanced)",
-        "description": "Professional workspace with Checkpoint, LoRA Stacking, FaceDetailer & SUPIR.",
-        "version": "1.0.0",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/creative_studio_advanced/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/creative_studio_advanced.zip"
-    },
-    {
-        "id": "creative_studio_z",
-        "name": "ComfyUI Creative Studio (Z)",
-        "description": "Unified workspace for prompt layers, icon generation, and asset creation (Z-Turbo).",
-        "version": "1.0.0",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/creative_studio_z/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/creative_studio_z.zip"
-    },
-    {
-        "id": "image_enhancer",
-        "name": "AI Image Enhancer",
-        "description": "Layered image enhancement with painting, repair passes, and ComfyUI workflows.",
-        "version": "0.1.0",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/image_enhancer/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/image_enhancer.zip"
-    },
-    {
-        "id": "inpainting",
-        "name": "ComfyUI Inpainting",
-        "description": "Brush-based inpainting with ComfyUI — load image, paint mask, regenerate.",
-        "version": "1.0.0",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/inpainting/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/inpainting.zip"
-    },
-    {
         "id": "doc_convert",
         "name": "Convert Docs",
         "description": "Compact Qt shell for converting selected documents into a target output format.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "document",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/document/doc_convert/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/doc_convert.zip"
@@ -147,7 +66,7 @@
         "id": "doc_scan",
         "name": "Document Scanner",
         "description": "Scan and unwarp document images.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "document",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/document/doc_scan/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/doc_scan.zip"
@@ -165,7 +84,7 @@
         "id": "image_compare",
         "name": "Compare Images",
         "description": "Full Qt image comparison workspace for before-after review and difference inspection.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/image_compare/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/image_compare.zip"
@@ -174,7 +93,7 @@
         "id": "merge_to_exr",
         "name": "Merge to EXR",
         "description": "Full Qt workspace for combining image channels and exporting merged EXR outputs.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/merge_to_exr/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/merge_to_exr.zip"
@@ -183,7 +102,7 @@
         "id": "rigreader_vectorizer",
         "name": "RigReady Vectorizer",
         "description": "Full Qt vectorization workspace for extracting clean line or mask shapes from source images.",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/rigreader_vectorizer/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/rigreader_vectorizer.zip"
@@ -192,25 +111,16 @@
         "id": "split_exr",
         "name": "Split EXR",
         "description": "Confirm selected EXR files in a compact Qt shell, then split layers in a console flow.",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/split_exr/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/split_exr.zip"
     },
     {
-        "id": "texture_packer_orm",
-        "name": "Texture Packer ORM",
-        "description": "Specialized texture packing tool for combining occlusion, roughness, and metallic maps into one output.",
-        "version": "1.0.0",
-        "category": "image",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/texture_packer_orm/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/texture_packer_orm.zip"
-    },
-    {
         "id": "youtube_downloader",
         "name": "Video Downloader",
         "description": "GUI downloader for capturing videos, playlists, audio-only exports, and subtitles with yt-dlp.",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "category": "utilities",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/youtube_downloader/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/youtube_downloader.zip"

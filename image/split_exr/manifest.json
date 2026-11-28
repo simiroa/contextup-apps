@@ -4,7 +4,7 @@
   "name": "Split EXR",
   "description": "Confirm selected EXR files in a compact Qt shell, then split layers in a console flow.",
   "author": "ContextHub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "icon": "icon.png",
   "runtime": {
     "category": "image",

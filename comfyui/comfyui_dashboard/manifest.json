@@ -4,7 +4,7 @@
   "name": "ComfyUI Dashboard",
   "description": "Mini Qt dashboard for starting, stopping, and opening ComfyUI.",
   "author": "ContextHub Legacy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": null,
   "runtime": {
     "category": "comfyui",
