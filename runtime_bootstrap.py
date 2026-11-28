@@ -36,9 +36,10 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
 
     Resolution order (see HUB_CONTRACT.md §2 for the variable contract):
 
-    1. **Hub fast path** — when the host (`ProcessRunner.cs`) launches us, it
-       sets `CTX_SHARED_ROOT` to the `contexthub` python package. Its parent
-       is the `Shared` runtime root. Zero filesystem probing.
+    1. **Hub fast path** — when the host launches us (or runs the install
+       self-test), it sets `CTX_SHARED_ROOT` to the `contextup` python package
+       (`contexthub` on hubs before 2.0). Its parent is the `Shared` runtime
+       root. Zero filesystem probing.
     2. **Session cache** — `CTX_RESOLVED_SHARED_ROOT` exported by a prior call
        within the same shell session (multi-app dev workflow).
     3. **Dev override** — `CTX_SHARED_RUNTIME_ROOT` / `CTX_DEV_RUNTIME_ROOT`
@@ -48,8 +49,8 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
     app_root = Path(app_root).resolve()
     os.environ.setdefault("CTX_APP_ROOT", str(app_root))
 
-    # (1) Hub fast path. CTX_SHARED_ROOT points at the `contexthub` package
-    # itself; the runtime "Shared" dir is its parent.
+    # (1) Hub fast path. CTX_SHARED_ROOT points at the shared package itself;
+    # the runtime "Shared" dir is its parent.
     hub_shared = os.environ.get("CTX_SHARED_ROOT")
     if hub_shared:
         try:
@@ -71,7 +72,7 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
         try:
             shared_root = Path(cached_shared)
             if shared_root.exists():
-                return shared_root, shared_root / "contexthub"
+                return shared_root, _package_root(shared_root)
         except Exception:
             pass
 
@@ -102,5 +103,10 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
     os.environ.setdefault("CTX_RESOLVED_RUNTIME_ROOT", str(runtime_root))
     os.environ.setdefault("CTX_RESOLVED_SHARED_ROOT", str(shared_root))
 
-    shared_package_root = shared_root / "contexthub"
-    return shared_root, shared_package_root
+    return shared_root, _package_root(shared_root)
+
+
+def _package_root(shared_root: Path) -> Path:
+    # Hubs from 2.0 ship `contextup` (plus a `contexthub` alias); older hubs only `contexthub`.
+    current = shared_root / "contextup"
+    return current if current.is_dir() else shared_root / "contexthub"

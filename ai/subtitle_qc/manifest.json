@@ -4,7 +4,7 @@
   "name": "Meeting Notes AI (Qt)",
   "description": "Transcribe meetings, review audio/video alongside the transcript, and organize summary, decisions, and action items.",
   "author": "ContextHub Legacy",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": null,
   "runtime": {
     "category": "ai",
@@ -20,6 +20,7 @@
     "auto_start": false,
     "run_as_admin": false,
     "single_instance": false,
+    "self_test": true,
     "env_vars": {}
   },
   "monitoring": {

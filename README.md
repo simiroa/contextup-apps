@@ -26,7 +26,7 @@ python .github/scripts/package_apps.py --check-only
 
 ## 릴리즈
 
-`main`에 앱 폴더 변경이 푸시되면 `.github/workflows/market-release.yml`이 돈다. `package_apps.py`가 앱마다 `dist/<id>.zip`을 만들고 `market.json`을 다시 생성해 커밋한다. 그다음 실행마다 새 `assets-<run_number>` 릴리즈를 `--latest`로 만들고, `assets-*` 릴리즈는 최신 5개만 남긴다. `market.json`의 `zip_url`은 `https://github.com/simiroa/contextup-apps/releases/latest/download/<id>.zip`로 고정이다. ZIP에는 앱 폴더와, 카테고리와 앱 requirements를 합친 `requirements.txt`가 들어간다. 앱에 `python_version.txt`가 없으면 카테고리 것을 넣는다. 카테고리 `_engine/`은 아직 들어가지 않는다(`agent-docs/app-placement.md` §2). `external_zip_url`이 있는 앱은 ZIP을 만들지 않고 그 URL을 `zip_url`로 쓴다.
+`main`에 앱 폴더 변경이 푸시되면 `.github/workflows/market-release.yml`이 돈다. `package_apps.py`가 앱마다 `dist/<id>.zip`을 만들고 `market.json`을 다시 생성해 커밋한다. 그다음 실행마다 새 `assets-<run_number>` 릴리즈를 `--latest`로 만들고, `assets-*` 릴리즈는 최신 5개만 남긴다. `market.json`의 `zip_url`은 `https://github.com/simiroa/contextup-apps/releases/latest/download/<id>.zip`로 고정이다. ZIP에는 앱 폴더와, 카테고리와 앱 requirements를 합친 `requirements.txt`가 들어간다. 앱에 `python_version.txt`가 없으면 카테고리 것을 넣는다. 일반 허브는 ZIP에 든 것만 배포하므로, 앱이 쓰는 카테고리 `_engine/`, `shared/_engine/`, `runtime_bootstrap.py`도 함께 넣는다(`HUB_CONTRACT.md` §5). 허브는 설치 때 각 앱의 self-test를 돌려 뜨지 않는 버전을 막는다. `external_zip_url`이 있는 앱은 ZIP을 만들지 않고 그 URL을 `zip_url`로 쓴다.
 
 ## 작업 문서
 

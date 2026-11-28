@@ -19,6 +19,7 @@
     "auto_start": false,
     "run_as_admin": false,
     "single_instance": false,
+    "self_test": true,
     "env_vars": {}
   },
   "monitoring": {

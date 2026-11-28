@@ -4,6 +4,8 @@ from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = APP_ROOT.parents[1]
+# A market ZIP carries the category _engine inside the app folder; the source tree keeps it beside the app.
+ENGINE_ROOT = APP_ROOT / "_engine" if (APP_ROOT / "_engine").is_dir() else APP_ROOT.parent / "_engine"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -11,7 +13,7 @@ from runtime_bootstrap import resolve_shared_runtime
 from contexthub.utils.startup_errors import format_startup_error
 
 SHARED_ROOT, SHARED_PACKAGE_ROOT = resolve_shared_runtime(APP_ROOT)
-for path in (SHARED_ROOT, SHARED_PACKAGE_ROOT):
+for path in (ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):
     if path.exists():
         path_str = str(path)
         if path_str not in sys.path:
@@ -42,4 +44,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Hub install check (manifest execution.self_test): import everything, open no window, exit 0.
+    if os.environ.get("CTX_SELF_TEST") == "1":
+        _load_app_entrypoint()
+        raise SystemExit(0)
     raise SystemExit(main())

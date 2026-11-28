@@ -52,15 +52,21 @@
 ## 5. ZIP 규칙
 
 - ZIP 파일명: `{id}.zip`
-- 내용: 앱 폴더 파일 + 카테고리와 앱 requirements를 합친 `requirements.txt` + 앱에 없으면 카테고리의 `python_version.txt`
-- 카테고리 `_engine/`은 들어가지 않는다. 미해결 문제다(`agent-docs/app-placement.md` §2).
-- 런타임 캐시/로그/가상환경을 넣지 않는다.
+- 내용(모두 ZIP 루트, `manifest.json` 옆):
+  - 앱 폴더 파일
+  - 카테고리와 앱 requirements를 합친 `requirements.txt`, 앱에 없으면 카테고리의 `python_version.txt`
+  - `main.py`가 `"_engine"`을 쓰면 카테고리 `_engine/`
+  - `shared/_engine/` (항상. 허브 `contextup/ui/qt`의 패널들도 이것을 import한다)
+  - `runtime_bootstrap.py`
+- 일반 허브는 ZIP에 든 것만 배포하므로 ZIP 하나로 실행돼야 한다. 앱은 `<app>/_engine`을 먼저 찾고, 앱 폴더가 `sys.path[0]`이라 `shared`와 `runtime_bootstrap`도 찾는다.
+- 압축률이 100배를 넘는 파일(무음 wav 등)은 압축하지 않고 넣는다. 허브는 250배를 넘는 항목이 있으면 ZIP 폭탄으로 보고 설치를 거부한다.
+- 런타임 캐시/로그/가상환경/`__pycache__`를 넣지 않는다.
 
 ## 6. GitHub Actions 흐름 (`.github/workflows/market-release.yml`)
 
 1. `package_apps.py`로 `dist/{id}.zip`과 `market.json` 생성
-2. 변경된 `market.json`을 `[skip ci]`로 커밋/푸시
-3. 실행마다 새 태그 `assets-<run_number>`로 릴리즈를 만들고 ZIP을 올린 뒤 `--latest`로 표시
+2. 실행마다 새 태그 `assets-<run_number>`로 릴리즈를 만들고 ZIP을 올린 뒤 `--latest`로 표시
+3. 변경된 `market.json`을 `[skip ci]`로 커밋/푸시 (ZIP이 먼저 올라가야 새 버전을 본 허브가 옛 ZIP을 받지 않는다)
 4. `assets-*` 릴리즈는 최신 5개만 남기고 나머지를 삭제
 
 `zip_url`은 `/releases/latest/download/`를 쓰므로 릴리즈가 바뀌어도 `market.json`은 바뀌지 않는다.

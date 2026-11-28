@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-15
 **Repo:** contextup-apps (renamed from Contexthub-Apps; pipeline changes only; host unchanged)
-**Status:** Implemented (goals 1, 2, 3, 5: unique `assets-<run_number>` tags, newest 5 kept, `/releases/latest/download/` zip URLs). Goal 4 (`_engine` in the zip): 미해결 — agent-docs/app-placement.md §2 참고. ZIPs carry the app folder plus a merged category+app `requirements.txt` and a `python_version.txt` fallback, but not `_engine/`.
+**Status:** Implemented (goals 1, 2, 3, 5: unique `assets-<run_number>` tags, newest 5 kept, `/releases/latest/download/` zip URLs). Goal 4 (self-contained zips): implemented 2026-11-29 — ZIPs also carry the category `_engine/`, `shared/_engine/` and `runtime_bootstrap.py` (HUB_CONTRACT.md §5).
 
 ## Problem
 
@@ -22,7 +22,7 @@ Separately discovered gap (independent of immutability):
 1. Release pipeline is **immutable-safe** — never mutates an existing release/tag; CI is green on every push.
 2. **Host contract unchanged** — host still consumes `market.json` + an opaque `.zip` URL per app. No `ContextHub` (host) code changes.
 3. **Stable download URLs** — `market.json` `zip_url` does not churn per release.
-4. **Self-contained app bundles** — a source-less end-user can install and run an app from its zip alone. (미해결 — agent-docs/app-placement.md §2 참고)
+4. **Self-contained app bundles** — a source-less end-user can install and run an app from its zip alone. (implemented 2026-11-29, see Status)
 5. Catalog **listing/refresh stays independent** of releases (already true; preserve it).
 
 ## Non-Goals

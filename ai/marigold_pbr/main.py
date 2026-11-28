@@ -7,7 +7,8 @@ LEGACY_ID = "marigold_pbr"
 LEGACY_SCOPE = "file"
 
 APP_ROOT = Path(__file__).resolve().parent
-LEGACY_ROOT = APP_ROOT.parent / "_engine"
+# A market ZIP carries the category _engine inside the app folder; the source tree keeps it beside the app.
+LEGACY_ROOT = APP_ROOT / "_engine" if (APP_ROOT / "_engine").is_dir() else APP_ROOT.parent / "_engine"
 REPO_ROOT = APP_ROOT.parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -65,4 +66,10 @@ def main():
 
 
 if __name__ == "__main__":
+    # Hub install check (execution.self_test): import everything, open no window, exit 0.
+    if os.environ.get("CTX_SELF_TEST") == "1":
+        import importlib
+
+        importlib.import_module("features.ai.marigold_pbr_qt_app")
+        raise SystemExit(0)
     main()

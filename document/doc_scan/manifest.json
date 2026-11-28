@@ -4,7 +4,7 @@
   "name": "Document Scanner",
   "description": "Scan and unwarp document images.",
   "author": "ContextHub",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": null,
   "runtime": {
     "category": "document",
@@ -20,6 +20,7 @@
     "auto_start": false,
     "run_as_admin": false,
     "single_instance": false,
+    "self_test": true,
     "env_vars": {}
   },
   "monitoring": {

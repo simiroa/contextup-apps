@@ -25,7 +25,9 @@ When the user invokes an app from hub:
    folder (native `.exe` apps run from their installed folder).
    The generation holds the app folder, the category root files
    (`requirements.txt`, `python_version.txt`, …), the category's `_*`
-   directories (e.g. `_engine/`) and the catalog-root `runtime_bootstrap.py`.
+   directories (e.g. `_engine/`) and the catalog-root `runtime_bootstrap.py`,
+   all taken from `Apps_market`. On a normal install that catalog is empty,
+   so only the ZIP contents reach the generation (§5).
 2. For a Python app, hub checks the category Python environment (creating or
    repairing it when needed) and takes the interpreter from the app's
    deployment snapshot. An entry point ending in `.exe` (or category
@@ -235,14 +237,29 @@ data.
 
 ## 5. Packaging contract
 
-`package_apps.py` zips each app folder. ZIPs currently carry only the app
-folder plus a merged category+app `requirements.txt` and, if the app has
-none, the category `python_version.txt`. They do **not** include
-`_engine/`, `shared/`, or `runtime_bootstrap.py`. This is an open issue
-(`agent-docs/app-placement.md` §2). Therefore:
+A normal hub deploys only what the ZIP holds: it snapshots category helpers
+from `Apps_market/<category>`, which is empty outside a developer checkout.
+So each ZIP is self-contained. `package_apps.py` puts at the ZIP root, beside
+`manifest.json`:
 
-- A zipped app cannot run standalone. Hub must provide the shared runtime
-  and engine.
+- the app folder, a merged category+app `requirements.txt` and, if the app
+  has none, the category `python_version.txt`;
+- the category `_engine/` when `main.py` uses `"_engine"`;
+- `shared/_engine/`, always: besides the apps, seven modules of the hub's own
+  `contextup/ui/qt` (export, preview, queue panels) import `shared._engine`;
+- `runtime_bootstrap.py`.
+
+`main.py` prefers `<app>/_engine` over `<category>/_engine`; the app folder is
+`sys.path[0]`, so the bundled `shared` and `runtime_bootstrap` resolve without
+import changes. Files that deflate more than 100x are stored uncompressed
+because the hub rejects entries above 250x (`PackageTransferLimits`).
+
+Every Python app sets `execution.self_test: true`. On install and repair the
+hub runs the entry point with `CTX_SELF_TEST=1`; `main.py` then imports its
+feature module, opens no window and exits 0. A failing import keeps the
+previous version active.
+
+- The hub still provides the shared runtime (`contextup`) on `PYTHONPATH`.
 - Engine API stability matters: a change to `contextup.ui.qt.shell` can
   break shipped apps if engine and apps drift apart. `compatibility.engine_min`
   is the planned guard.
@@ -275,6 +292,15 @@ Tracked so the hub team can pick these up.
 - [ ] Paint splash at click time (needs a ready signal; none is defined today).
 - [ ] Validate `manifest.compatibility` against current engine/hub before launch.
 - [ ] Validate `manifest.dependencies.external_binaries` (warn + prompt to install).
-- [ ] Ship category `_engine/` with market ZIPs (`agent-docs/app-placement.md` §2).
+- [ ] Developer mode: a generation lacks the catalog-root `shared/`, so apps staged as source
+      fail to import `shared._engine`. Copy it like `runtime_bootstrap.py`, or stage packages
+      with `dev-tools/stage_hub_catalog.py`.
+- [ ] `contextup/ui/qt` (`export_foldout_panel.py`, `export_panel_base.py`, `export_run_panel.py`,
+      `preview_list_panel.py`, `queue_manager_panel.py`, `video_preview_card.py`) imports this
+      repo's `shared._engine.components`. Move `icon_button`/`icon_utils` into `contextup`.
+- [ ] Model preload looks for `_engine/setup/download_models.py` beside the app (category
+      folder); a ZIP install has it at `<app>/_engine/setup/`.
+- [ ] Missing-tool warnings read `Apps_market/<category>/external_libraries.txt`, which a
+      normal install does not have; only `runtime.required_binaries` reaches users.
 - [ ] Per-app version release tags in addition to the per-run `assets-*` releases.
 - [ ] Optional: pre-warmed Python interpreter pool with PySide6 + `contextup` preloaded.

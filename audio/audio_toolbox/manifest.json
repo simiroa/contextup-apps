@@ -4,7 +4,7 @@
   "name": "Audio Toolbox",
   "description": "AI stem separation: extract vocals or the backing track from audio files.",
   "author": "ContextHub",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "icon.png",
   "runtime": {
     "category": "audio",
@@ -22,6 +22,7 @@
     "auto_start": false,
     "run_as_admin": false,
     "single_instance": false,
+    "self_test": true,
     "env_vars": {}
   },
   "monitoring": {

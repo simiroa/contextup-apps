@@ -4,7 +4,7 @@
   "name": "Auto LOD",
   "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
   "author": "ContextHub Legacy",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": null,
   "runtime": {
     "category": "3d",
@@ -20,6 +20,7 @@
     "auto_start": false,
     "run_as_admin": false,
     "single_instance": false,
+    "self_test": true,
     "env_vars": {}
   },
   "monitoring": {

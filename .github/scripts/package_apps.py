@@ -1,6 +1,7 @@
 import os
 import json
 import zipfile
+import zlib
 import argparse
 import sys
 
@@ -25,6 +26,41 @@ def _merged_requirements(category_path, app_path):
                 seen.add(key)
                 merged.append(line)
     return merged
+
+SKIP_DIRS = {"__pycache__", ".pytest_cache"}
+SKIP_SUFFIXES = (".pyc", ".pyo")
+# The hub refuses any entry whose expanded/compressed ratio exceeds 250 (zip-bomb guard,
+# SecureDownloadExtract.PackageTransferLimits). Store such files (e.g. a silent sample.wav) uncompressed.
+STORE_ABOVE_RATIO = 100
+
+
+def _write_file(zipf, full, arcname):
+    with open(full, "rb") as f:
+        data = f.read()
+    method = zipfile.ZIP_DEFLATED
+    if data and len(data) / max(len(zlib.compress(data, 6)), 1) > STORE_ABOVE_RATIO:
+        method = zipfile.ZIP_STORED
+    zipf.write(full, arcname, compress_type=method)
+
+
+def _write_tree(zipf, src_root, arc_root, skip_top_files=()):
+    """Add src_root to the zip under arc_root, without caches."""
+    for sub_root, sub_dirs, sub_files in os.walk(src_root):
+        sub_dirs[:] = sorted(d for d in sub_dirs if d not in SKIP_DIRS)
+        for file in sorted(sub_files):
+            if file.endswith(SKIP_SUFFIXES):
+                continue
+            if sub_root == src_root and file in skip_top_files:
+                continue
+            full = os.path.join(sub_root, file)
+            rel = os.path.relpath(full, src_root)
+            _write_file(zipf, full, os.path.join(arc_root, rel) if arc_root else rel)
+
+
+def _uses_engine(app_path):
+    with open(os.path.join(app_path, "main.py"), "r", encoding="utf-8", errors="ignore") as f:
+        return '"_engine"' in f.read()
+
 
 def package_apps(sync_registry_only=False, check_only=False):
     dist_dir = "dist"
@@ -113,15 +149,21 @@ def package_apps(sync_registry_only=False, check_only=False):
                 merged_reqs = _merged_requirements(category_path, app_path)
                 app_pyver = os.path.join(app_path, "python_version.txt")
                 cat_pyver = os.path.join(category_path, "python_version.txt")
+                engine_path = os.path.join(category_path, "_engine")
+                if not (os.path.isdir(engine_path) and _uses_engine(app_path)):
+                    engine_path = None
                 with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
-                    for sub_root, sub_dirs, sub_files in os.walk(app_path):
-                        for file in sub_files:
-                            # Skip the app's own requirements.txt; we write a merged one below.
-                            if sub_root == app_path and file == "requirements.txt":
-                                continue
-                            file_full_path = os.path.join(sub_root, file)
-                            arcname = os.path.relpath(file_full_path, app_path)
-                            zipf.write(file_full_path, arcname)
+                    # Skip the app's own requirements.txt; we write a merged one below.
+                    _write_tree(zipf, app_path, "", skip_top_files={"requirements.txt"})
+                    # The hub deploys only what the ZIP holds (its catalog copy of the category is
+                    # empty on a normal install), so the ZIP carries everything main.py imports from
+                    # outside the app folder: the category engine, the shared engine and the
+                    # launcher module. main.py prefers <app>/_engine; the app folder is sys.path[0].
+                    if engine_path:
+                        _write_tree(zipf, engine_path, "_engine")
+                    # Always: the hub's own contextup.ui.qt panels import shared._engine too.
+                    _write_tree(zipf, os.path.join("shared", "_engine"), os.path.join("shared", "_engine"))
+                    zipf.write("runtime_bootstrap.py", "runtime_bootstrap.py")
                     # Merged requirements (category + app) so source-less installs get category packages.
                     if merged_reqs:
                         zipf.writestr("requirements.txt", "\n".join(merged_reqs) + "\n")

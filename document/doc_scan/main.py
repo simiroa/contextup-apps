@@ -12,7 +12,8 @@ if str(REPO_ROOT) not in sys.path:
 
 from runtime_bootstrap import resolve_shared_runtime
 
-LEGACY_ROOT = APP_ROOT.parent / "_engine"
+# A market ZIP carries the category _engine inside the app folder; the source tree keeps it beside the app.
+LEGACY_ROOT = APP_ROOT / "_engine" if (APP_ROOT / "_engine").is_dir() else APP_ROOT.parent / "_engine"
 for path in (LEGACY_ROOT,):
     if path.exists():
         path_str = str(path)
@@ -66,4 +67,10 @@ def main():
     _run_qt(targets)
 
 if __name__ == "__main__":
+    # Hub install check (execution.self_test): import everything, open no window, exit 0.
+    if os.environ.get("CTX_SELF_TEST") == "1":
+        import importlib
+
+        importlib.import_module("features.document.doc_scan_qt_app")
+        raise SystemExit(0)
     main()

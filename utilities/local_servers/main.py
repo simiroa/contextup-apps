@@ -59,4 +59,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Hub install check (execution.self_test): import everything, open no window, exit 0.
+    if os.environ.get("CTX_SELF_TEST") == "1":
+        import importlib
+
+        importlib.import_module("localsrv.window")
+        raise SystemExit(0)
     sys.exit(main())
