@@ -29,9 +29,11 @@ def _pick_targets() -> list[str]:
 
 def _load_locales() -> None:
     try:
-        from features.mesh.mesh_qt_shared import load_mesh_locales
+        loc_file = ENGINE_ROOT / "locales.json"
+        if loc_file.exists():
+            from utils.i18n import load_extra_strings
 
-        load_mesh_locales(ENGINE_ROOT)
+            load_extra_strings(loc_file)
     except Exception:
         pass
 
