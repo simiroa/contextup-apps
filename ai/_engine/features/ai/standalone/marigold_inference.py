@@ -38,6 +38,7 @@ def main():
     parser.add_argument("--res", type=int, default=768, help="Processing resolution")
     parser.add_argument("--ensemble", type=int, default=1, help="Ensemble size")
     parser.add_argument("--flip_y", action="store_true", help="Flip Normal Y Channel (DirectX style)")
+    parser.add_argument("--invert_roughness", action="store_true", help="Write 1 - roughness (glossiness)")
     parser.add_argument("--steps", type=int, default=10, help="Inference steps")
     parser.add_argument("--model_version", type=str, default="v1-1", help="Model version")
     parser.add_argument("--fp16", action="store_true", help="Use Half Precision")
@@ -147,6 +148,9 @@ def main():
             # Index 1: Material Properties (R=Roughness, G=Metallicity)
             albedo_data = full_pred[0]
             material_data = full_pred[1]
+            roughness = material_data[..., 0]
+            if args.invert_roughness:
+                roughness = 1.0 - roughness
 
             if args.albedo:
                 alb_path = input_path.with_name(f"{input_path.stem}_albedo.png")
@@ -155,7 +159,7 @@ def main():
                 
             if args.roughness:
                 rough_path = input_path.with_name(f"{input_path.stem}_roughness.png")
-                if save_one_file(material_data[..., 0], rough_path, mode="pbr"):
+                if save_one_file(roughness, rough_path, mode="pbr"):
                     log_json("completed", "Saved Roughness Map", file=rough_path.name, task="roughness")
                 
             if args.metallicity:
@@ -165,14 +169,14 @@ def main():
 
             if args.orm:
                 orm_path = input_path.with_name(f"{input_path.stem}_orm.png")
-                r = material_data[..., 0]
-                m = material_data[..., 1]
-                o = np.ones_like(r) * 1.0 # Placeholder for Occlusion
-                
-                # Clip and pack
-                def norm(x): return (x - x.min()) / (x.max() - x.min() + 1e-8)
-                orm = np.stack([norm(o), norm(r), norm(m)], axis=-1)
-                Image.fromarray((orm * 255).astype(np.uint8)).save(orm_path)
+                r = np.asarray(roughness, dtype=np.float32)
+                m = np.asarray(material_data[..., 1], dtype=np.float32)
+                # Marigold predicts no occlusion: AO stays white (no darkening).
+                # R and M keep their absolute [0, 1] values; per-image min-max
+                # stretching would turn a uniformly rough surface into noise.
+                o = np.ones_like(r)
+                orm = np.clip(np.stack([o, r, m], axis=-1), 0.0, 1.0)
+                Image.fromarray((orm * 255).round().astype(np.uint8)).save(orm_path)
                 log_json("completed", "Saved Packed ORM Map", file=orm_path.name, task="orm")
 
             del pipe

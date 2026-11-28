@@ -14,6 +14,27 @@ from core.settings import load_settings
 from shared._engine.runtime.subprocess_runner import CREATE_NO_WINDOW
 
 
+MARIGOLD_REPOS = (
+    "prs-eth/marigold-depth-v1-1",
+    "prs-eth/marigold-normals-v1-1",
+    "prs-eth/marigold-iid-appearance-v1-1",
+)
+
+
+def _marigold_models_cached() -> bool:
+    """True when all three Marigold repos have a snapshot in the Hugging Face cache that
+    standalone/marigold_inference.py and setup/download_models.py use. That cache is set
+    by utils/paths.configure_caches (setdefault, so an existing env var wins). Checked by
+    path only, so the GUI never imports torch or huggingface_hub."""
+    engine_dir = Path(__file__).resolve().parents[2]
+    hub_cache = Path(os.environ.get("HUGGINGFACE_HUB_CACHE") or engine_dir / "resources" / "cache" / "hf" / "hub")
+    for repo in MARIGOLD_REPOS:
+        snapshots = hub_cache / ("models--" + repo.replace("/", "--")) / "snapshots"
+        if not snapshots.is_dir() or not any(snapshots.iterdir()):
+            return False
+    return True
+
+
 class MarigoldPBRService:
     def __init__(self) -> None:
         self.state = MarigoldPBRState()
@@ -112,22 +133,18 @@ class MarigoldPBRService:
         return self.state.input_assets[0].path.parent
 
     def probe_runtime(self) -> tuple[str, str]:
-        try:
-            from setup.download_models import check_marigold_exists
-            if check_marigold_exists():
-                return ("Marigold models ready.", "ready")
-            return ("Missing models. Click Run to download.", "warning")
-        except Exception:
-            return ("Ready to run.", "ready")
+        if _marigold_models_cached():
+            return ("Marigold models ready.", "ready")
+        return ("Models download on first run (several GB).", "warning")
 
     def download_models(self, progress_callback=None) -> tuple[bool, str]:
         if progress_callback:
             progress_callback("Starting model download process...")
         
-        setup_script = Path(__file__).resolve().parents[1] / "setup" / "download_models.py"
+        setup_script = Path(__file__).resolve().parents[2] / "setup" / "download_models.py"
         python_exe = self._resolve_python()
-        
-        args = [python_exe, str(setup_script)]
+
+        args = [python_exe, str(setup_script), "--marigold"]
         try:
             result = subprocess.run(args, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
             if result.returncode != 0:
