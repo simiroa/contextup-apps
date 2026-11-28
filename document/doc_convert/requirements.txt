@@ -2,3 +2,10 @@ Pillow
 numpy
 pdf2docx
 pymupdf4llm
+# Optional converter backends imported by core/converter.py.
+# Without them those conversions fail with "not installed".
+markdown
+xhtml2pdf
+EbookLib
+# Office -> PDF drives Word/Excel/PowerPoint over COM; needs Office installed.
+comtypes
