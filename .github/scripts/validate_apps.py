@@ -29,7 +29,7 @@ PYVER_RE = re.compile(r"^3\.\d+(\.\d+)?$")
 REQ_LINE_RE = re.compile(r"^[A-Za-z0-9._-]+(\[[A-Za-z0-9,._-]+\])?([<>=!~;@ ].*)?$")
 # Categories that are known to never carry apps needing shared deps, or that
 # are not Python-venv categories at all.
-NO_CATEGORY_REQ_EXEMPT = {"native", "system", "comfyui", "dev-tools", "shared"}
+NO_CATEGORY_REQ_EXEMPT = {"native", "system", "dev-tools", "shared"}
 
 
 class Finding:

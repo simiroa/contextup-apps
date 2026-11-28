@@ -38,10 +38,10 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 
 ## 4. 빠른 구조 요약
 
-- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `comfyui`, `document`, `image`, `utilities`, `external_apps`
+- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `document`, `image`, `utilities`, `external_apps`
 - `ai_lite`: 텍스트 유틸리티처럼 상대적으로 가벼운 AI 도구
 - `external_apps`: 소스와 빌드가 다른 저장소에 있고 `external_zip_url`로 배포하는 앱
-- 현재 앱 수: 14개 (이 레포 소스 13개 + 외부 1개, 2026-11-28)
+- 현재 앱 수: 14개 (이 레포 소스 13개 + 외부 1개, 2026-11-28; comfyui_dashboard를 local_servers로 교체)
 - 앱 기본 단위: `{category}/{app_id}/`
 - 공통 엔진: `{category}/_engine/`
 - 배포 스크립트: `.github/scripts/package_apps.py`

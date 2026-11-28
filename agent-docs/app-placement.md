@@ -81,8 +81,8 @@
 | `doc_convert` | 1 | 내장으로 옮긴다. Convert Anything은 PDF 래스터화만 하므로 겹치지 않는다. 포맷 범위는 넓힌다 |
 | `image_compare` | 1 | 네 조건을 모두 만족함. EXR 바인딩이 생긴 뒤에 옮긴다 |
 | `merge_to_exr`, `split_exr` | 1 | Texture Toolkit에 흡수한다. 압축 방식과 비트 깊이 범위를 넓힌다 |
-| `comfyui_dashboard` | 0 (대체 후) | 포트 앱의 고정 항목으로 대체한 뒤 `comfyui/` 카테고리와 함께 제거 |
-| 포트 앱 (신규) | 2 | 필요할 때 여는 도구. psutil 기반, 관리자 권한 없음 |
+| `comfyui_dashboard` | 0 (삭제됨) | `local_servers`의 ComfyUI 고정 항목으로 대체. `comfyui/` 카테고리와 함께 2026-11-28 제거 |
+| `local_servers` | 2 | 필요할 때 여는 도구. psutil 기반, 관리자 권한 없음 |
 | `monitor_widget` | 3 | 상주 위젯, 관리자 권한 필요 |
 
 ## 4. 결정 기록
@@ -94,9 +94,9 @@
   - 해법은 Magick.NET 대신 OpenEXR 자체 라이브러리(C API)를 허브에 직접 붙이는 것이다.
   - 이 바인딩은 `image_compare`의 EXR 채널 선택에도 함께 쓴다.
 
-## 5. 포트 앱 범위
+## 5. 포트 앱 범위 (`utilities/local_servers`)
 
-`comfyui_dashboard`를 대체할 새 마켓 파이썬 앱의 범위다.
+`comfyui_dashboard`를 대체한 마켓 파이썬 앱의 범위다.
 
 | 넣는다 | 뺀다 |
 |---|---|
@@ -112,4 +112,8 @@ ComfyUI는 고정 항목 하나가 된다: 시작 명령, 폴더, 8188 포트. �
 - GPU 사용량: `monitor_widget`이 보여 준다.
 - 로그 보기: 앱이 직접 띄운 프로세스라면 그 출력으로 보여 준다.
 
-`comfyui/_engine`을 지울 때 허브 쪽에서 함께 할 일이 있다. `Runtimes/Shared/contextup/utils/comfy_server.py`가 `ComfyUIService`를 참조한다. 이 파일을 import하는 곳은 없으니 허브에서 같이 지운다.
+`comfyui/` 카테고리는 지웠다. 허브 쪽에 남은 정리:
+
+- `Runtimes/Shared/contextup/utils/comfy_server.py`가 지워진 `ComfyUIService`를 import한다. 이 파일을 import하는 곳은 없으니 지운다.
+- `AppPayloadLayoutBootstrapper.cs`의 `BootstrapAppCategories`에 `comfyui`와 `video`가 남아 있어 빈 폴더를 만든다.
+- `ModelManagementService.cs`의 `comfyui` 카테고리 분기는 더 이상 쓰이지 않는다.

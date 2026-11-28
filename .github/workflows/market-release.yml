@@ -10,7 +10,6 @@ on:
       - "ai/**"
       - "ai_lite/**"
       - "audio/**"
-      - "comfyui/**"
       - "document/**"
       - "external_apps/**"
       - "image/**"

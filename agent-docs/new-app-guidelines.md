@@ -86,8 +86,7 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
   - Conda가 없거나 env를 찾지 못하면 경고 후 기존 Python으로 fallback
 - `image/requirements.txt`: 이미지/EXR/벡터라이즈 처리 의존성
 - `document/requirements.txt`: PDF, OCR, 문서 변환 의존성
-- `video/requirements.txt`: 현재는 `customtkinter` 중심의 가벼운 구성
-- `comfyui/requirements.txt`: `customtkinter`, `Pillow`, `pygame`, `requests`
+- `utilities/requirements.txt`: `Pillow`, `PySide6`, `yt-dlp` (앱별 `requirements.txt`가 합쳐져 설치됨)
 
 새 앱이 기존 카테고리에 들어가면 이 공통 환경과 충돌하지 않는지 먼저 본다.
 

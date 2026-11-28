@@ -4,7 +4,7 @@ param(
     [string]$SharedRoot,
     [string]$OutputRoot = "Diagnostics\\gui_captures",
     [string]$CaptureFixturesRoot = "Diagnostics\\generated\\gui_capture_inputs",
-    [string[]]$Categories = @("3d", "ai", "ai_lite", "audio", "comfyui", "document", "image", "native", "utilities", "video"),
+    [string[]]$Categories = @("3d", "ai", "ai_lite", "audio", "document", "image", "native", "utilities"),
     [string[]]$OnlyApps = @(),
     [int]$WaitSeconds = 20,
     [int]$CooldownSeconds = 2,

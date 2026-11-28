@@ -39,7 +39,6 @@
 | `youtube_downloader` | special | P1 | 다운로더 특화 상호작용형 앱으로 보고 compact 대신 special 축에서 정리한다. |
 | `auto_lod` | compact | P1 | 버튼 정리, 실행 영역 정리, 텍스트 압축이 필요하다. |
 | `cad_to_obj` | mini | Hold | 현재는 큰 구조 변경보다 유지 판단. |
-| `comfyui_dashboard` | mini | Hold | 현 상태 유지 가능. |
 | `creative_studio_advanced` | full | P2 | 헤더 정리. |
 | `creative_studio_z` | full | P2 | 헤더 정리, `Recent Files` 의미 재정의. |
 | `doc_convert` | compact | P1 | preview를 줄이고 1단 흐름으로 단순화한다. |

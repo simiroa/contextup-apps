@@ -44,17 +44,13 @@ Manifested apps:
 - `split_exr`
 - `auto_lod`
 
-### Mini GUI (7 Apps)
+### Mini GUI (0 Apps)
 
 Small confirm-shell windows with very few options and selection-summary style input.
 
-Manifested apps:
-
-- `cad_to_obj`
-- `comfyui_dashboard`
-- `extract_textures`
-- `mesh_convert`
-- `open_with_mayo`
+Manifested apps: none left. `cad_to_obj`, `extract_textures`, `mesh_convert` and
+`open_with_mayo` were removed in 2026-11 (stubs or duplicates), and `comfyui_dashboard`
+was replaced by `utilities/local_servers`.
 
 ### Special GUI (5 Apps)
 

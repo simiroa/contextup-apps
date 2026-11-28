@@ -45,15 +45,6 @@
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/audio_toolbox.zip"
     },
     {
-        "id": "comfyui_dashboard",
-        "name": "ComfyUI Dashboard",
-        "description": "Mini Qt dashboard for starting, stopping, and opening ComfyUI.",
-        "version": "1.0.1",
-        "category": "comfyui",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/comfyui/comfyui_dashboard/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/comfyui_dashboard.zip"
-    },
-    {
         "id": "doc_convert",
         "name": "Convert Docs",
         "description": "Compact Qt shell for converting selected documents into a target output format.",

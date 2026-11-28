@@ -10,11 +10,9 @@
 - `ai`: 배경 제거, 업스케일, 음성 분리, 자막 생성 등 무거운 AI 기반 도구
 - `ai_lite`: 텍스트 유틸리티처럼 상대적으로 가벼운 AI 도구
 - `audio`: AI 보컬/BGM 분리 및 오디오 툴박스 (정규화·트랙 조작은 SystemC `av_toolbox`)
-- `comfyui`: ComfyUI 연동 또는 관련 워크플로용 도구
 - `document`: 문서 변환/스캔 (PDF merge/split 은 SystemC `pdf_toolkit`)
 - `image`: EXR 채널/ORM/노멀 등 VFX·텍스처 전용 (범용 변환·Po2 는 SystemC `media_converter`)
 - `utilities`: 일반 생산성 (leave_manager 는 허브 빌트인)
-- `video`: 마켓 페이로드 없음 — 변환/AV 유틸은 SystemC `media_converter` / `av_toolbox`
 
 네이티브 흡수·제거 매트릭스는 `agent-docs/native-parity-and-removal.md` 를 본다.
 
