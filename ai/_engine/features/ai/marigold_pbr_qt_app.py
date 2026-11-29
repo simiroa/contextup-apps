@@ -5,6 +5,7 @@ from pathlib import Path
 
 from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
 from contexthub.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
+from shared._engine.components.output_button import OutputButton
 from features.ai.marigold_pbr_service import MarigoldPBRService
 from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
@@ -204,11 +205,16 @@ class MarigoldPBRWindow(BaseAppWindow):
         self.download_btn = QPushButton(qt_t("marigold_gui.download_models", "Check models"))
         set_button_role(self.download_btn, "secondary")
         self.download_btn.setToolTip(qt_t("marigold_gui.download_models_tip", "Download or check the Marigold models"))
-        self.open_output_btn = QPushButton(qt_t("marigold_gui.open_output", "Open output"))
-        set_button_role(self.open_output_btn, "secondary")
+        # Maps are always written next to the source image: one place, shown in the bottom row.
+        self.output_btn = OutputButton(
+            [("source_folder", "Next to source")],
+            place="source_folder",
+            custom_key=None,
+            reveal=self.service.reveal_output_dir,
+        )
         self.run_button = QPushButton(qt_t("marigold_gui.run", "Generate maps"))
         set_button_role(self.run_button, "primary")
-        frame.add_footer_buttons(self.download_btn, self.open_output_btn, self.run_button)
+        frame.add_footer_buttons(self.download_btn, self.output_btn, self.run_button)
 
     def _bind_actions(self) -> None:
         self.add_btn.clicked.connect(self._pick_inputs)
@@ -217,7 +223,6 @@ class MarigoldPBRWindow(BaseAppWindow):
         self.download_btn.clicked.connect(self._download_models)
         # The footer buttons drive the export panel's signals, so its wiring stays the single path.
         self.run_button.clicked.connect(self.export_panel.run_requested.emit)
-        self.open_output_btn.clicked.connect(self.export_panel.reveal_requested.emit)
         self.export_panel.run_requested.connect(self._run_workflow)
         self.export_panel.reveal_requested.connect(self.service.reveal_output_dir)
         self.export_panel.toggle_requested.connect(lambda: self.export_panel.set_expanded(not self.export_panel.details.isVisible()))
@@ -322,7 +327,6 @@ class MarigoldPBRWindow(BaseAppWindow):
         status, mode = self.service.probe_runtime()
         self.runtime_status_badge.setText(status)
         self._set_status(status)
-        self.open_output_btn.setEnabled(bool(state.input_assets))
         self.export_panel.refresh_summary()
 
     def _sync_preview(self) -> None:
