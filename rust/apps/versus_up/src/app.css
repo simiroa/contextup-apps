@@ -1,0 +1,213 @@
+/* Pieces the pages share. Global on purpose: the exported page takes these rules with it. */
+:root {
+  --ai-soft: #2b2440;
+  --ai-fore: #c4b5fd;
+  --card-bg: #1a1c1f;
+}
+
+.eyebrow {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.eyebrow.accent {
+  color: var(--accent-fore);
+}
+
+h1.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.panel {
+  background: var(--card-bg);
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+/* A usage score. */
+.score {
+  min-width: 44px;
+  height: 30px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.tone-none {
+  background: var(--field-bg);
+  color: var(--text-muted);
+}
+.tone-dim {
+  background: var(--field-bg);
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+.tone-great {
+  background: var(--success-soft);
+  color: var(--success-fore);
+}
+.tone-good {
+  background: var(--accent-soft);
+  color: var(--accent-fore);
+}
+.tone-fair {
+  background: var(--warning-soft);
+  color: var(--warning-fore);
+}
+.tone-poor {
+  background: var(--error-soft);
+  color: var(--error-fore);
+}
+
+/* A score bar: the fill takes the tone's text colour. */
+.bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--field-bg);
+  overflow: hidden;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+}
+.ink-none,
+.ink-dim {
+  color: var(--text-muted);
+}
+.ink-great {
+  color: var(--success-fore);
+}
+.ink-good {
+  color: var(--accent-fore);
+}
+.ink-fair {
+  color: var(--warning-fore);
+}
+.ink-poor {
+  color: var(--error-fore);
+}
+
+/* Where a value came from. */
+.chip-source {
+  height: 18px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  font-size: 10px;
+  white-space: nowrap;
+  background: var(--field-bg);
+  color: var(--text-secondary);
+}
+.chip-source.capture {
+  background: var(--accent-soft);
+  color: var(--accent-fore);
+}
+.chip-source.capture.sure {
+  background: var(--success-soft);
+  color: var(--success-fore);
+}
+.chip-source.ai {
+  background: var(--ai-soft);
+  color: var(--ai-fore);
+}
+.chip-source.missing {
+  background: var(--warning-soft);
+  color: var(--warning-fore);
+}
+
+/* A segmented choice. */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+}
+.seg button {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.seg button[aria-pressed='true'] {
+  background: var(--selected-bg);
+  color: var(--text);
+}
+.seg.small button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--text-caption);
+}
+
+.pill {
+  height: 28px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill:hover {
+  background: var(--surface-subtle);
+}
+.pill[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+  color: var(--text);
+}
+
+/* A button that looks like what it holds. */
+.plain {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-button {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  text-align: left;
+  background: var(--card-bg);
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.card-button:hover {
+  border-color: var(--selected-bg);
+  background: var(--surface-bg);
+}
+
+textarea.field {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 12px;
+  resize: vertical;
+}

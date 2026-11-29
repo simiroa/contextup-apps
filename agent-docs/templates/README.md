@@ -31,7 +31,7 @@ GUI 앱은 이 폴더의 정적 템플릿보다, 가장 가까운 기존 앱과 
      - `mini`: 현재 해당 앱 없음
      - `compact`: `auto_lod` (`3d/_engine/features/mesh/auto_lod_qt_window.py`)
      - `full`: `audio_toolbox`, `doc_scan`, `marigold_pbr`, `rigreader_vectorizer` (`document/_engine/features/document/doc_scan_qt_app.py` 등)
-     - `special`: `versus_up`, `subtitle_qc`, `local_servers`
+     - `special`: `subtitle_qc`, `local_servers`
 2. Qt면 skill을 먼저, non-Qt legacy wrapper면 이 폴더 템플릿을 검토
 3. `manifest.json`, `main.py`, `manual.md` 수정
 4. 필요 시 카테고리 `_engine`에 공통 기능 추가

@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "id": "phone",
+  "name": {
+    "en": "Phone",
+    "ko": "스마트폰"
+  },
+  "icon": "phone",
+  "price_spec": "price",
+  "my_specs": [
+    "price",
+    "weight",
+    "battery",
+    "storage",
+    "zoom"
+  ],
+  "groups": [
+    {
+      "id": "display",
+      "label": {
+        "en": "Display",
+        "ko": "화면"
+      }
+    },
+    {
+      "id": "perf",
+      "label": {
+        "en": "Performance",
+        "ko": "성능"
+      }
+    },
+    {
+      "id": "camera",
+      "label": {
+        "en": "Camera",
+        "ko": "카메라"
+      }
+    },
+    {
+      "id": "power",
+      "label": {
+        "en": "Battery",
+        "ko": "배터리"
+      }
+    },
+    {
+      "id": "body",
+      "label": {
+        "en": "Body",
+        "ko": "본체"
+      }
+    },
+    {
+      "id": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      }
+    }
+  ],
+  "specs": [
+    {
+      "id": "size",
+      "group": "display",
+      "label": {
+        "en": "Screen size",
+        "ko": "화면 크기"
+      },
+      "type": "number",
+      "unit": "in",
+      "scale": [
+        5.4,
+        6.9
+      ]
+    },
+    {
+      "id": "panel",
+      "group": "display",
+      "label": {
+        "en": "Panel",
+        "ko": "패널"
+      },
+      "type": "choice",
+      "options": [
+        "LCD",
+        "OLED",
+        "LTPO OLED"
+      ]
+    },
+    {
+      "id": "bright",
+      "group": "display",
+      "label": {
+        "en": "Peak brightness",
+        "ko": "최대 밝기"
+      },
+      "type": "number",
+      "unit": "nits",
+      "scale": [
+        600,
+        3000
+      ]
+    },
+    {
+      "id": "refresh",
+      "group": "display",
+      "label": {
+        "en": "Refresh rate",
+        "ko": "주사율"
+      },
+      "type": "number",
+      "unit": "Hz",
+      "scale": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "chip",
+      "group": "perf",
+      "label": {
+        "en": "Processor",
+        "ko": "프로세서"
+      },
+      "type": "text"
+    },
+    {
+      "id": "memory",
+      "group": "perf",
+      "label": {
+        "en": "Memory",
+        "ko": "메모리"
+      },
+      "type": "number",
+      "unit": "GB",
+      "scale": [
+        4,
+        16
+      ]
+    },
+    {
+      "id": "storage",
+      "group": "perf",
+      "label": {
+        "en": "Storage",
+        "ko": "저장 용량"
+      },
+      "type": "number",
+      "unit": "GB",
+      "scale": [
+        128,
+        1024
+      ]
+    },
+    {
+      "id": "main_mp",
+      "group": "camera",
+      "label": {
+        "en": "Main camera",
+        "ko": "메인 카메라"
+      },
+      "type": "number",
+      "unit": "MP",
+      "scale": [
+        12,
+        50
+      ]
+    },
+    {
+      "id": "zoom",
+      "group": "camera",
+      "label": {
+        "en": "Optical zoom",
+        "ko": "광학 줌"
+      },
+      "type": "number",
+      "unit": "x",
+      "scale": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "battery",
+      "group": "power",
+      "label": {
+        "en": "Battery",
+        "ko": "배터리 용량"
+      },
+      "type": "number",
+      "unit": "mAh",
+      "scale": [
+        3000,
+        5500
+      ]
+    },
+    {
+      "id": "charging",
+      "group": "power",
+      "label": {
+        "en": "Wired charging",
+        "ko": "유선 충전"
+      },
+      "type": "number",
+      "unit": "W",
+      "scale": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "wireless",
+      "group": "power",
+      "label": {
+        "en": "Wireless charging",
+        "ko": "무선 충전"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "weight",
+      "group": "body",
+      "label": {
+        "en": "Weight",
+        "ko": "무게"
+      },
+      "type": "number",
+      "unit": "g",
+      "scale": [
+        240,
+        150
+      ]
+    },
+    {
+      "id": "water",
+      "group": "body",
+      "label": {
+        "en": "Water resistance",
+        "ko": "방수"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "None",
+          "label": {
+            "en": "None",
+            "ko": "없음"
+          }
+        },
+        {
+          "value": "IP54",
+          "label": {
+            "en": "IP54",
+            "ko": "IP54"
+          }
+        },
+        {
+          "value": "IP67",
+          "label": {
+            "en": "IP67",
+            "ko": "IP67"
+          }
+        },
+        {
+          "value": "IP68",
+          "label": {
+            "en": "IP68",
+            "ko": "IP68"
+          }
+        }
+      ]
+    },
+    {
+      "id": "price",
+      "group": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      },
+      "type": "number",
+      "unit": "USD",
+      "scale": [
+        1400,
+        200
+      ]
+    }
+  ],
+  "usages": [
+    {
+      "id": "everyday",
+      "label": {
+        "en": "Everyday",
+        "ko": "일상용"
+      },
+      "weights": {
+        "price": 4,
+        "battery": 4,
+        "weight": 2,
+        "water": 2,
+        "bright": 2,
+        "storage": 1
+      }
+    },
+    {
+      "id": "photo",
+      "label": {
+        "en": "Photo",
+        "ko": "사진"
+      },
+      "weights": {
+        "main_mp": 4,
+        "zoom": 5,
+        "bright": 2,
+        "storage": 3
+      }
+    },
+    {
+      "id": "gaming",
+      "label": {
+        "en": "Gaming",
+        "ko": "게임"
+      },
+      "weights": {
+        "refresh": 5,
+        "memory": 4,
+        "size": 3,
+        "battery": 3,
+        "storage": 2
+      }
+    },
+    {
+      "id": "travel",
+      "label": {
+        "en": "Travel",
+        "ko": "여행"
+      },
+      "weights": {
+        "battery": 5,
+        "weight": 3,
+        "water": 3,
+        "bright": 3,
+        "charging": 2
+      }
+    }
+  ]
+}

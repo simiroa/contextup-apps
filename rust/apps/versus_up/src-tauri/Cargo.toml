@@ -1,0 +1,28 @@
+[package]
+name = "versus_up"
+version = "3.0.0"
+description = "VersusUp: a spec comparison page with usage scores for the ContextUp marketplace"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The library service (templates, scoring, storage, import) has no Tauri in it, so it can be
+# tested on its own and reused headless later.
+[lib]
+name = "versus_up_core"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+ctx-app = { path = "../../../crates/ctx-app" }
+dirs = "7.0.0"
+humantime = "2"
+log = "0.4"
+notify = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"

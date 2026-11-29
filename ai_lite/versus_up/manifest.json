@@ -2,24 +2,26 @@
   "schema_version": "1.2",
   "id": "versus_up",
   "name": "VersusUp",
-  "description": "Qt-based product decision support system with weighted scoring and Ollama Vision review.",
-  "author": "Antigravity",
-  "version": "2.0.3",
+  "description": "Review-site style spec pages and side-by-side comparisons with usage scores, a product library and HTML export.",
+  "author": "ContextUp",
+  "version": "3.0.0",
   "icon": "icon.png",
+  "native_build": {
+    "exe": "rust/target/release/versus_up.exe"
+  },
   "runtime": {
     "category": "ai_lite",
     "environment_id": null,
-    "python_version": "3.11",
     "required_binaries": []
   },
   "execution": {
-    "entry_point": "main.py",
+    "entry_point": "${APP_ROOT}/versus_up.exe",
     "arguments": "",
     "mode": "gui",
     "working_directory": "./",
     "auto_start": false,
     "run_as_admin": false,
-    "single_instance": true,
+    "single_instance": false,
     "self_test": true,
     "env_vars": {}
   },
@@ -44,7 +46,6 @@
   },
   "ui": {
     "enabled": true,
-    "framework": "pyside6",
-    "shared_theme": "contexthub"
+    "framework": "tauri"
   }
 }

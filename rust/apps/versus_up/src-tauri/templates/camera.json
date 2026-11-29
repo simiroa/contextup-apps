@@ -1,0 +1,379 @@
+{
+  "schema": 1,
+  "id": "camera",
+  "name": {
+    "en": "Camera",
+    "ko": "카메라"
+  },
+  "icon": "camera",
+  "price_spec": "price",
+  "my_specs": [
+    "price",
+    "weight",
+    "resolution",
+    "ibis",
+    "burst"
+  ],
+  "groups": [
+    {
+      "id": "sensor",
+      "label": {
+        "en": "Sensor",
+        "ko": "센서"
+      }
+    },
+    {
+      "id": "shoot",
+      "label": {
+        "en": "Shooting",
+        "ko": "촬영"
+      }
+    },
+    {
+      "id": "video",
+      "label": {
+        "en": "Video",
+        "ko": "영상"
+      }
+    },
+    {
+      "id": "body",
+      "label": {
+        "en": "Body",
+        "ko": "바디"
+      }
+    },
+    {
+      "id": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      }
+    }
+  ],
+  "specs": [
+    {
+      "id": "sensor_size",
+      "group": "sensor",
+      "label": {
+        "en": "Sensor size",
+        "ko": "센서 크기"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "1/2.3\"",
+          "label": {
+            "en": "1/2.3\"",
+            "ko": "1/2.3인치"
+          }
+        },
+        {
+          "value": "1\"",
+          "label": {
+            "en": "1\"",
+            "ko": "1인치"
+          }
+        },
+        {
+          "value": "MFT",
+          "label": {
+            "en": "Micro Four Thirds",
+            "ko": "마이크로 포서드"
+          }
+        },
+        {
+          "value": "APS-C",
+          "label": {
+            "en": "APS-C",
+            "ko": "APS-C"
+          }
+        },
+        {
+          "value": "Full frame",
+          "label": {
+            "en": "Full frame",
+            "ko": "풀프레임"
+          }
+        },
+        {
+          "value": "Medium format",
+          "label": {
+            "en": "Medium format",
+            "ko": "중형"
+          }
+        }
+      ]
+    },
+    {
+      "id": "resolution",
+      "group": "sensor",
+      "label": {
+        "en": "Resolution",
+        "ko": "화소 수"
+      },
+      "type": "number",
+      "unit": "MP",
+      "scale": [
+        12,
+        60
+      ]
+    },
+    {
+      "id": "iso",
+      "group": "sensor",
+      "label": {
+        "en": "Max native ISO",
+        "ko": "최대 기본 ISO"
+      },
+      "type": "number",
+      "unit": "",
+      "scale": [
+        6400,
+        51200
+      ]
+    },
+    {
+      "id": "burst",
+      "group": "shoot",
+      "label": {
+        "en": "Burst rate",
+        "ko": "연사 속도"
+      },
+      "type": "number",
+      "unit": "fps",
+      "scale": [
+        3,
+        30
+      ]
+    },
+    {
+      "id": "af_points",
+      "group": "shoot",
+      "label": {
+        "en": "AF points",
+        "ko": "AF 포인트"
+      },
+      "type": "number",
+      "unit": "",
+      "scale": [
+        50,
+        800
+      ]
+    },
+    {
+      "id": "ibis",
+      "group": "shoot",
+      "label": {
+        "en": "In-body stabilization",
+        "ko": "바디 손떨림 보정"
+      },
+      "type": "number",
+      "unit": "stops",
+      "scale": [
+        0,
+        8
+      ]
+    },
+    {
+      "id": "video_res",
+      "group": "video",
+      "label": {
+        "en": "Best video mode",
+        "ko": "최고 영상 모드"
+      },
+      "type": "choice",
+      "options": [
+        "1080p60",
+        "4K30",
+        "4K60",
+        "4K120",
+        "6K",
+        "8K"
+      ]
+    },
+    {
+      "id": "log",
+      "group": "video",
+      "label": {
+        "en": "Log profile",
+        "ko": "로그 촬영"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "weight",
+      "group": "body",
+      "label": {
+        "en": "Weight with battery",
+        "ko": "무게(배터리 포함)"
+      },
+      "type": "number",
+      "unit": "g",
+      "scale": [
+        900,
+        250
+      ]
+    },
+    {
+      "id": "battery",
+      "group": "body",
+      "label": {
+        "en": "Shots per charge",
+        "ko": "1회 충전 촬영 수"
+      },
+      "type": "number",
+      "unit": "shots",
+      "scale": [
+        200,
+        800
+      ]
+    },
+    {
+      "id": "weather",
+      "group": "body",
+      "label": {
+        "en": "Weather sealing",
+        "ko": "방진·방적"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "evf",
+      "group": "body",
+      "label": {
+        "en": "Viewfinder",
+        "ko": "뷰파인더"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "screen",
+      "group": "body",
+      "label": {
+        "en": "Screen",
+        "ko": "모니터"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "Fixed",
+          "label": {
+            "en": "Fixed",
+            "ko": "고정"
+          }
+        },
+        {
+          "value": "Tilting",
+          "label": {
+            "en": "Tilting",
+            "ko": "틸트"
+          }
+        },
+        {
+          "value": "Fully articulating",
+          "label": {
+            "en": "Fully articulating",
+            "ko": "회전"
+          }
+        }
+      ]
+    },
+    {
+      "id": "slots",
+      "group": "body",
+      "label": {
+        "en": "Card slots",
+        "ko": "카드 슬롯"
+      },
+      "type": "number",
+      "unit": "",
+      "scale": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "mount",
+      "group": "body",
+      "label": {
+        "en": "Lens mount",
+        "ko": "렌즈 마운트"
+      },
+      "type": "text"
+    },
+    {
+      "id": "price",
+      "group": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      },
+      "type": "number",
+      "unit": "USD",
+      "scale": [
+        4000,
+        400
+      ]
+    }
+  ],
+  "usages": [
+    {
+      "id": "travel",
+      "label": {
+        "en": "Travel",
+        "ko": "여행"
+      },
+      "weights": {
+        "weight": 5,
+        "price": 3,
+        "battery": 3,
+        "ibis": 3,
+        "weather": 2,
+        "screen": 1
+      }
+    },
+    {
+      "id": "portrait",
+      "label": {
+        "en": "Portrait",
+        "ko": "인물 사진"
+      },
+      "weights": {
+        "sensor_size": 5,
+        "resolution": 3,
+        "af_points": 3,
+        "evf": 2,
+        "ibis": 1
+      }
+    },
+    {
+      "id": "action",
+      "label": {
+        "en": "Sports and wildlife",
+        "ko": "스포츠·야생"
+      },
+      "weights": {
+        "burst": 5,
+        "af_points": 5,
+        "battery": 3,
+        "slots": 2,
+        "weather": 2
+      }
+    },
+    {
+      "id": "video",
+      "label": {
+        "en": "Video",
+        "ko": "영상 촬영"
+      },
+      "weights": {
+        "video_res": 5,
+        "ibis": 4,
+        "screen": 3,
+        "log": 3,
+        "slots": 1
+      }
+    }
+  ]
+}

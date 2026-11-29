@@ -69,3 +69,17 @@ rust/
 
 - `market-release.yml`: `native` 작업이 Windows에서 테스트·빌드·자가 테스트 후 exe를 넘기고, ubuntu `release` 작업이 그것을 받아 zip을 만든다.
 - `native-check.yml`: `rust/`를 바꾸는 PR에서 같은 테스트와 빌드를 돌린다.
+
+## VersusUp (`ai_lite/versus_up`, 3.0.0)
+
+- **데이터를 읽고 쓰는 곳은 하나다.** `rust/apps/versus_up/src-tauri/src/library/`가 창과 무관한 서비스(라이브러리 크레이트 `versus_up_core`)이고, 검증·단위 변환·원자적 쓰기·점수 계산·가져오기·내보내기가 모두 여기에 있다. `main.rs`의 명령은 얇은 전달자다. 화면은 파일을 직접 만지지 않는다.
+- 데이터는 `HubEnv::data_dir()`의 `library/`(제품 JSON + `images/`), `templates/`, `comparisons/`, `trash/`. 폴더를 감시하다가 밖에서 바뀌면 `library-changed` 이벤트로 화면을 새로 읽는다. 자기가 쓴 파일은 내용 해시로 걸러낸다.
+- 기본 템플릿 5개는 `src-tauri/templates/*.json`을 exe에 넣는다. 자가 테스트가 이들을 검증한다. 사용자 템플릿 형식은 `manual.md`에 있다.
+- 점수는 템플릿의 절대 기준으로만 계산한다. 용도의 스펙 중 값이 있는 **개수**가 70% 미만이면 "미완성"이다.
+- 화면 확인용: 환경 변수 `VERSUSUP_OPEN`(`library`, `product:<id>`, `product:<id>:edit`, `comparison:<id>`)으로 시작 화면을 정한다.
+- 실제 옛 프로젝트로 가져오기를 시험할 때(원본은 읽기만 함): `VERSUSUP_LEGACY=<폴더> cargo test -p versus_up -- --ignored`.
+
+### 남은 일
+
+- **TODO: 캡처 이미지에서 스펙 읽기(Ollama Vision).** 3.0.0에서 뺐다. 값에는 이미 `source: "capture"`와 `confidence`, 원문 자리가 있고 `Library::set_spec`이 이를 받으므로, 읽기 결과를 그 함수로 넣으면 된다. 2.x 구현은 git 기록의 `ai_lite/_engine/features/versus_up/versus_up_vision_service.py`.
+- **TODO: MCP.** 보류됐다. `versus_up_core`를 그대로 쓰는 헤드리스 서버로 만들면 된다.
