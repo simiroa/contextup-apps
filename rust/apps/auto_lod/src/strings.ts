@@ -1,0 +1,88 @@
+// UI text in the hub's language (CTX_LANG). Error details from the model readers stay English.
+const count = (n: number) => n.toLocaleString('en-US');
+
+const en = {
+  title: 'Auto LOD',
+  models: 'Models',
+  addFiles: 'Add model files',
+  removeFiles: 'Remove selected models',
+  pickTitle: 'Add Models',
+  filterName: '3D Models',
+  dropHint: 'Add files or drop them here.',
+  selected: (n: number) => `${n} model${n === 1 ? '' : 's'} selected`,
+  settings: 'LOD settings',
+  settingsHint: 'Each level is reduced from the previous level.',
+  scale: 'Decimation scale',
+  iterations: 'Iterations',
+  generate: 'Generate LODs',
+  processing: 'Processing…',
+  cancel: 'Cancel',
+  cancelling: 'Cancelling…',
+  progress: 'Progress',
+  ready: 'Ready',
+  current: (i: number, total: number, name: string) => `${i}/${total} · ${name}`,
+  completed: (done: number, total: number) => `${done}/${total} completed`,
+  completedWithIssues: (done: number, total: number) => `${done}/${total} completed with issues`,
+  cancelledRun: (done: number, total: number) => `Cancelled · ${done}/${total} completed`,
+  failedRun: 'Failed',
+  nextToSource: 'Next to source (_lod)',
+  chooseFolder: 'Choose folder…',
+  outputFolder: 'Output folder',
+  openFolder: 'Open output folder',
+  noFolder: 'There is no output folder to open yet.',
+  waiting: 'Waiting',
+  working: 'Processing…',
+  cancelled: 'Cancelled',
+  notRun: 'Not processed',
+  result: (levels: number, first: number, last: number) =>
+    levels === 1 ? `LOD0 only · ${count(first)} triangles` : `${levels} levels · ${count(first)} → ${count(last)} triangles`,
+  missingTexture: (name: string) => `Texture not found: ${name}`,
+  missingMtl: (name: string) => `Material file not found: ${name}`,
+  stalled: (level: number, triangles: number) => `From LOD${level} it could not be reduced further (${count(triangles)} triangles)`,
+};
+
+const ko: typeof en = {
+  title: '자동 LOD',
+  models: '모델',
+  addFiles: '모델 파일 추가',
+  removeFiles: '선택한 모델 빼기',
+  pickTitle: '모델 추가',
+  filterName: '3D 모델',
+  dropHint: '파일을 추가하거나 여기에 끌어 놓으세요.',
+  selected: (n: number) => `모델 ${n}개`,
+  settings: 'LOD 설정',
+  settingsHint: '각 단계는 바로 앞 단계를 줄여 만듭니다.',
+  scale: '감소 배율',
+  iterations: '단계 수',
+  generate: 'LOD 만들기',
+  processing: '처리 중…',
+  cancel: '취소',
+  cancelling: '취소하는 중…',
+  progress: '진행률',
+  ready: '준비',
+  current: (i: number, total: number, name: string) => `${i}/${total} · ${name}`,
+  completed: (done: number, total: number) => `${total}개 중 ${done}개 완료`,
+  completedWithIssues: (done: number, total: number) => `${total}개 중 ${done}개 완료, 일부 실패`,
+  cancelledRun: (done: number, total: number) => `취소됨 · ${total}개 중 ${done}개 완료`,
+  failedRun: '실패',
+  nextToSource: '원본 옆 (_lod 폴더)',
+  chooseFolder: '폴더 선택…',
+  outputFolder: '저장할 폴더',
+  openFolder: '저장 폴더 열기',
+  noFolder: '아직 열 저장 폴더가 없습니다.',
+  waiting: '대기 중',
+  working: '처리 중…',
+  cancelled: '취소됨',
+  notRun: '처리하지 않음',
+  result: (levels: number, first: number, last: number) =>
+    levels === 1 ? `LOD0만 · 삼각형 ${count(first)}개` : `${levels}단계 · 삼각형 ${count(first)} → ${count(last)}개`,
+  missingTexture: (name: string) => `텍스처를 찾지 못함: ${name}`,
+  missingMtl: (name: string) => `재질 파일을 찾지 못함: ${name}`,
+  stalled: (level: number, triangles: number) => `LOD${level}부터 더 줄이지 못했습니다 (삼각형 ${count(triangles)}개)`,
+};
+
+export type Strings = typeof en;
+
+export function stringsFor(lang: string | null | undefined): Strings {
+  return (lang ?? '').toLowerCase().startsWith('ko') ? ko : en;
+}

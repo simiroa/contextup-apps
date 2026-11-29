@@ -70,20 +70,21 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 - **모든 파이썬 앱은 `execution.self_test: true`를 둔다.** 허브는 설치와 복구 때 `CTX_SELF_TEST=1`로 진입점을 실행하고, 0으로 끝나지 않으면 새 버전을 적용하지 않는다. `main.py`는 이때 기능 모듈만 import하고 창 없이 끝난다. `ImportError`를 잡아 0으로 끝내는 일반 실행 경로를 타면 안 된다.
 - **개발 모드 허브에서 시험할 때는 빌드한 패키지를 넣는다.** 허브는 링크된 `Apps_market`을 거부하고, 세대에는 레포 루트의 `shared/`가 들어가지 않는다. `package_apps.py`로 빌드한 뒤 `dev-tools/stage_hub_catalog.py <허브 폴더>`로 `Apps_market`에 풀어 넣으면 사용자가 받는 것과 같은 것을 시험한다.
 
-## 3. 현재 판정 (2026-11-28)
+## 3. 현재 판정 (2026-11-30)
 
 | 앱 | 자리 | 근거 |
 |---|---|---|
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
-| `auto_lod`, `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
-| `versus_up` | 2 | 파일 중심이 아님. 3.0.0에서 Rust + Tauri로 다시 작성 |
+| `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
+| `auto_lod` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(meshoptimizer), 파이썬 불필요 |
+| `versus_up` | 3 | 파일 중심이 아닌 데이터·화면 위주 앱. 3.0.0에서 Rust + Tauri로 다시 작성 |
 | `youtube_downloader` | 3 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno를 실행만 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `doc_convert` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 `pdf_toolkit` Convert로 옮김. 2026-11-29 `apps-prune`에서 제거 |
 | `image_compare` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 내장 `image_compare`(같은 id)로 옮김. 2026-11-29 제거 |
 | `merge_to_exr`, `split_exr` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 Texture Toolkit EXR Pack/Split으로 흡수. 2026-11-29 제거 |
 | `comfyui_dashboard` | 0 (삭제됨) | `local_servers`의 ComfyUI 고정 항목으로 대체. `comfyui/` 카테고리와 함께 2026-11-28 제거 |
 | `local_servers` | 3 | 필요할 때 여는 도구. Windows TCP 표와 프로세스 정보만 읽고 관리자 권한 없음. 2.0.0에서 Rust + Tauri로 다시 작성 |
-| `monitor_widget` | 3 | 상주 위젯, 관리자 권한 필요 |
+| `monitor_widget` | 4 | 상주 위젯, 관리자 권한 필요. 이 레포의 Rust 앱으로 다시 작성할 계획 |
 
 ## 4. 결정 기록
 

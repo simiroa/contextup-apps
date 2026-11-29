@@ -5,6 +5,7 @@
 resolver = "2"
 members = [
     "crates/ctx-app",
+    "apps/auto_lod/src-tauri",
     "apps/youtube_downloader/src-tauri",
     "apps/versus_up/src-tauri",
     "apps/local_servers/src-tauri",

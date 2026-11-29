@@ -1,0 +1,44 @@
+[package]
+name = "auto_lod"
+version = "2.0.0"
+description = "Auto LOD: textured OBJ LOD chains for the ContextUp marketplace"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+ctx-app = { path = "../../../crates/ctx-app" }
+encoding_rs = "0.8"
+gltf = { version = "1.4", default-features = false, features = [
+    "names",
+    "utils",
+    "KHR_lights_punctual",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_ior",
+    "KHR_materials_pbrSpecularGlossiness",
+    "KHR_materials_specular",
+    "KHR_materials_transmission",
+    "KHR_materials_unlit",
+    "KHR_materials_variants",
+    "KHR_materials_volume",
+    "KHR_texture_transform",
+] }
+log = "0.4"
+meshopt = "0.7"
+ply-rs-bw = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+stl_io = "0.11"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tobj = { version = "4", features = ["use_f64"] }
+ufbx = "0.11"
+urlencoding = "2"
+
+[dev-dependencies]
+tempfile = "3"

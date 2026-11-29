@@ -2,6 +2,7 @@ export { default as AppFrame } from './AppFrame.svelte';
 export { default as Button } from './Button.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
 export { default as Field } from './Field.svelte';
+export { default as FileList } from './FileList.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as ManualDialog } from './ManualDialog.svelte';
 export { default as Modal } from './Modal.svelte';
