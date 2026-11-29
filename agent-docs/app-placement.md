@@ -76,7 +76,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 |---|---|---|
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
 | `auto_lod`, `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
-| `versus_up` | 2 | 파일 중심이 아님 |
+| `versus_up` | 2 | 파일 중심이 아님. 3.0.0에서 Rust + Tauri로 다시 작성 |
 | `youtube_downloader` | 3 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno를 실행만 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `doc_convert` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 `pdf_toolkit` Convert로 옮김. 2026-11-29 `apps-prune`에서 제거 |
 | `image_compare` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 내장 `image_compare`(같은 id)로 옮김. 2026-11-29 제거 |

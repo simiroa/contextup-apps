@@ -23,7 +23,7 @@
 ## ⚡ AI Lite (ai_lite)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
-| [VersusUp](ai_lite/versus_up) (`versus_up`) | GUI | 가중치 스코어링과 Ollama Vision 리뷰 기반 제품 비교 의사결정 지원 | [ ] |
+| [VersusUp](ai_lite/versus_up) (`versus_up`) | GUI | 리뷰 사이트 형식의 제품 스펙 페이지와 용도별 점수 비교 (Rust + Tauri) | [ ] |
 
 ## 🔊 Audio Tools (audio)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
