@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from contextup.ui.qt.shell import (
+    ElidedLabel,
     build_shell_stylesheet,
     get_shell_metrics,
     qt_t,
