@@ -13,7 +13,7 @@
   const title = $derived.by(() => {
     if (!stored) return t.missing;
     if (stored.value === null) return t.unreadable(stored.original);
-    return `${t.sourceText[stored.source]} · ${t.typedAs(stored.original)}`;
+    return `${t.sourceText[stored.source]} · ${stored.source === 'you' ? t.typedAs(stored.original) : t.readAs(stored.original)}`;
   });
 </script>
 

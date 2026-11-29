@@ -87,7 +87,7 @@
   {:else if editing && reading}
     <span class="note muted">{t.priceRead(reading[0], reading[1])}</span>
   {:else if editing && typedDiffers && stored}
-    <span class="note muted">{t.typedAs(stored.original)}</span>
+    <span class="note muted">{stored.source === 'you' ? t.typedAs(stored.original) : t.readAs(stored.original)}</span>
   {/if}
 </div>
 

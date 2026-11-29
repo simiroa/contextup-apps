@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { title, onclose, children, buttons }: { title: string; onclose: () => void; children: Snippet; buttons: Snippet } = $props();
+  // `wide` for a review with a picture beside it; `sticky` keeps a stray click outside from
+  // throwing away work.
+  let { title, onclose, children, buttons, wide = false, sticky = false }: { title: string; onclose: () => void; children: Snippet; buttons: Snippet; wide?: boolean; sticky?: boolean } = $props();
 
   /** Focus the first field, or the dialog itself, so Escape and typing work at once. */
   function focus(node: HTMLElement) {
@@ -11,8 +13,8 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<div class="backdrop" role="presentation" onmousedown={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" use:focus>
+<div class="backdrop" role="presentation" onmousedown={(e) => !sticky && e.target === e.currentTarget && onclose()}>
+  <div class="dialog" class:wide role="dialog" aria-modal="true" aria-label={title} tabindex="-1" use:focus>
     <h2>{title}</h2>
     <div class="body">{@render children()}</div>
     <div class="buttons">{@render buttons()}</div>
@@ -41,6 +43,9 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  }
+  .dialog.wide {
+    width: min(1040px, 100%);
   }
   h2 {
     margin: 0;

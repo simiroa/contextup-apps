@@ -6,6 +6,7 @@
   import { api, RATE_RANGE, type AppInfo, type ComparisonPageData, type Currency, type Home, type ProductPageData, type Settings } from './lib/api';
   import { snapshot } from './lib/export';
   import { errorText, label } from './lib/format';
+  import CaptureDialog from './lib/CaptureDialog.svelte';
   import ComparePage from './lib/ComparePage.svelte';
   import Dialog from './lib/Dialog.svelte';
   import Glyph from './lib/Glyph.svelte';
@@ -19,6 +20,7 @@
     | { kind: 'new-product'; template: string; name: string; addTo?: string }
     | { kind: 'rename'; name: string }
     | { kind: 'compare-menu' }
+    | { kind: 'capture' }
     | { kind: 'confirm'; title: string; text: string; run: () => Promise<void> }
     | { kind: 'prices'; currency: Currency; rate: string; error: string };
 
@@ -238,6 +240,7 @@
       if (typeof picked === 'string') await change(() => api.setImage(id, picked));
     },
     removeImage: () => change(() => api.removeImage(shownProduct!.product.id)),
+    readCapture: () => (dialog = { kind: 'capture' }),
     deleteProduct: () => {
       const { id, name } = shownProduct!.product;
       dialog = {
@@ -552,6 +555,18 @@
       <Button role="primary" label={t.newComparison} onclick={() => openNewComparison(shownProduct!.product.template, [id])} />
     {/snippet}
   </Dialog>
+{:else if dialog?.kind === 'capture' && shownProduct}
+  <CaptureDialog
+    page={shownProduct}
+    {t}
+    onclose={() => (dialog = null)}
+    reload={load}
+    onapplied={async (count) => {
+      dialog = null;
+      await load();
+      status = t.captureApplied(count);
+    }}
+  />
 {:else if dialog?.kind === 'rename'}
   {@const d = dialog}
   <Dialog title={t.renameComparison} onclose={() => (dialog = null)}>

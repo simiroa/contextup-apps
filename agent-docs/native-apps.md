@@ -70,7 +70,7 @@ rust/
 - `market-release.yml`: `native` 작업이 Windows에서 테스트·빌드·자가 테스트 후 exe를 넘기고, ubuntu `release` 작업이 그것을 받아 zip을 만든다.
 - `native-check.yml`: `rust/`를 바꾸는 PR에서 같은 테스트와 빌드를 돌린다.
 
-## VersusUp (`ai_lite/versus_up`, 3.0.0)
+## VersusUp (`ai_lite/versus_up`, 3.1.0)
 
 - **데이터를 읽고 쓰는 곳은 하나다.** `rust/apps/versus_up/src-tauri/src/library/`가 창과 무관한 서비스(라이브러리 크레이트 `versus_up_core`)이고, 검증·단위 변환·원자적 쓰기·점수 계산·가져오기·내보내기가 모두 여기에 있다. `main.rs`의 명령은 얇은 전달자다. 화면은 파일을 직접 만지지 않는다.
 - 데이터는 `HubEnv::data_dir()`의 `library/`(제품 JSON + `images/`), `templates/`, `comparisons/`, `trash/`. 폴더를 감시하다가 밖에서 바뀌면 `library-changed` 이벤트로 화면을 새로 읽는다. 자기가 쓴 파일은 내용 해시로 걸러낸다.
@@ -79,7 +79,15 @@ rust/
 - 화면 확인용: 환경 변수 `VERSUSUP_OPEN`(`library`, `product:<id>`, `product:<id>:edit`, `comparison:<id>`)으로 시작 화면을 정한다.
 - 실제 옛 프로젝트로 가져오기를 시험할 때(원본은 읽기만 함): `VERSUSUP_LEGACY=<폴더> cargo test -p versus_up -- --ignored`.
 
+### 캡처에서 스펙 읽기 (`library/capture.rs`)
+
+- **모델은 제안만 한다.** 실제 모델들은 단위를 떼고(`2.84 lb` → `2.84`), 멋대로 환산하고(`1.3 kg`, 원화를 달러로), 화면에 없는 제품을 확신도 1.0으로 지어냈다. 그래서 숫자는 모델의 답이 아니라 **모델이 인용한 문장**에서 단위와 함께 읽고, 원화·달러 가격은 `units::parse_price`로 읽고(원화 금액은 `amount`에 보관) 다른 통화는 거절하며, 확인이 안 되는 값에는 경고를 붙이고 확신도를 낮춘다. 검토 화면에서 아무것도 미리 고르지 않고, `Library::apply_capture`가 사용자가 고른 것만 한 번에 쓴다(그사이 값이 바뀌었으면 전부 거절).
+- 요청: `/api/chat`, `format`은 템플릿에서 만든 JSON 스키마(스펙마다 `quote` → `value` → `confidence` 순서, 있음/없음·선택형은 enum), `think: false`, 중단할 수 있게 `stream: true`. 속성 순서가 답의 질에 영향을 주므로 `serde_json::Value`로 바꾸지 말 것.
+- 네트워크는 Ollama 주소 하나뿐이다(프록시·리다이렉트 끔, http만). 기본 `http://127.0.0.1:11434`, `settings.json`의 `ollama_url`로 바꾼다. `localhost`를 기본으로 쓰지 않는 이유: `::1`을 먼저 시도해 Windows에서 요청마다 2초가 든다.
+- 이 PC의 실측(2026-11-30, 한국어 노트북 페이지): `qwen3.5:9b`와 `4b`는 정확(9~15초, 4200px 긴 캡처 46초), `translategemma:12b`는 대체로 맞고 느림, `gemma4:e2b`는 전부 지어냄.
+- 실제 Ollama로 시험: `VERSUSUP_CAPTURE=<그림> [VERSUSUP_MODEL=<이름>] cargo test -p versus_up real_capture -- --ignored --nocapture`.
+- 앱을 자동 조작할 때 **파일 선택 창**: `__TAURI_INTERNALS__.invoke`는 덮어쓸 수 없다. IPC가 호출 시점의 `window.fetch`를 쓰므로 거기서 `dialog` 명령에 답하고, 존재하지 않는 `plugin:dialog|probe`로 가로채기를 먼저 확인한 뒤에 버튼을 누른다(안 그러면 실제 창이 사용자 화면에 열린다).
+
 ### 남은 일
 
-- **TODO: 캡처 이미지에서 스펙 읽기(Ollama Vision).** 3.0.0에서 뺐다. 값에는 이미 `source: "capture"`와 `confidence`, 원문 자리가 있고 `Library::set_spec`이 이를 받으므로, 읽기 결과를 그 함수로 넣으면 된다. 2.x 구현은 git 기록의 `ai_lite/_engine/features/versus_up/versus_up_vision_service.py`.
 - **TODO: MCP.** 보류됐다. `versus_up_core`를 그대로 쓰는 헤드리스 서버로 만들면 된다.
