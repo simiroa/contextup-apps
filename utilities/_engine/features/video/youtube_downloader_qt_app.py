@@ -5,12 +5,10 @@ import threading
 import time
 from pathlib import Path
 
-from contexthub.ui.qt.shell import (
-    ElidedLabel,
+from contextup.ui.qt.shell import (
     build_shell_stylesheet,
     get_shell_metrics,
     qt_t,
-    set_surface_role,
 )
 from shared._engine.components.icon_button import build_icon_button
 from shared._engine.components.output_button import OutputButton
@@ -48,19 +46,11 @@ DEFAULT_PLACE = "downloads"
 CUSTOM_PLACE = "custom_folder"
 
 
-def _as_well(widget: QWidget) -> QWidget:
-    """A well on hubs that have the role; older hubs only know the "subtle" panel."""
-    if hasattr(get_shell_metrics(), "section_padding"):
-        return well(widget)
-    set_surface_role(widget, "subtle")
-    return widget
-
-
 def _rounded(pix: QPixmap) -> QPixmap:
     """The thumbnail clipped to the well's corner radius (less its 1px border)."""
     if pix.isNull():
         return pix
-    radius = max(0, int(getattr(get_shell_metrics(), "panel_radius", 8)) - 1)
+    radius = max(0, get_shell_metrics().panel_radius - 1)
     out = QPixmap(pix.size())
     out.fill(Qt.transparent)
     painter = QPainter(out)
@@ -106,12 +96,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
 
         self.setStyleSheet(build_shell_stylesheet())
         self._build_ui()
-        # Older hubs pad their cards more: never let the window be smaller than its content.
-        # sizeHint, measured after polishing, includes wrapped text; minimumSizeHint does not.
-        self.ensurePolished()
-        self.setMinimumSize(self.minimumSize().expandedTo(self.sizeHint()))
-        self._default_window_size = self._default_window_size.expandedTo(self.minimumSize())
-        self.resize(self._default_window_size)
         self._restore_window_state()
         self._bind_actions()
         self._refresh_form()
@@ -148,9 +132,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.download_progress.setTextVisible(False)
         frame.body.addWidget(self.download_progress)
         self.download_status_label = frame.status
-        if not isinstance(self.download_status_label, ElidedLabel):
-            # Older hubs give a plain label: wrap long yt-dlp messages instead of widening the window.
-            self.download_status_label.setWordWrap(True)
         self.download_status_label.setText(qt_t("youtube_downloader.status_ready", "Ready"))
         # Where downloads go, as one button beside the primary action.
         current = Path(self.service.state.output_options.output_dir)
@@ -182,7 +163,7 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.thumb_label.setObjectName("summaryText")
         self.thumb_label.setFixedSize(THUMB_SIZE)
         self.thumb_label.setAlignment(Qt.AlignCenter)
-        _as_well(self.thumb_label)
+        well(self.thumb_label)
         preview_row.addWidget(self.thumb_label, 0, Qt.AlignTop)
 
         info = QVBoxLayout()
@@ -237,10 +218,8 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.queue_scroll.setWidgetResizable(True)
         self.queue_scroll.setFrameShape(QFrame.NoFrame)
         self.queue_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        # Older hubs pad every section card more; one row keeps the window within a laptop screen.
-        new_shell = hasattr(get_shell_metrics(), "section_padding")
-        self.queue_scroll.setMinimumHeight(QUEUE_MIN_HEIGHT if new_shell else QUEUE_MIN_HEIGHT // 2)
-        _as_well(self.queue_scroll)
+        self.queue_scroll.setMinimumHeight(QUEUE_MIN_HEIGHT)
+        well(self.queue_scroll)
         self.queue_container = QWidget()
         self.queue_layout = QVBoxLayout(self.queue_container)
         pad = space("group_padding")

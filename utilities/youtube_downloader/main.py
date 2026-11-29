@@ -30,7 +30,7 @@ for path in (SHARED_PATH, SHARED_PACKAGE_ROOT):
             sys.path.insert(0, path_str)
 
 # Only importable once the shared runtime is on sys.path (a direct launch has no PYTHONPATH).
-from contexthub.utils.startup_errors import format_startup_error  # noqa: E402
+from contextup.utils.startup_errors import format_startup_error  # noqa: E402
 
 try:
     from utils.i18n import load_extra_strings

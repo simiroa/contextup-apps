@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contexthub.ui.qt.shell import get_shell_palette
+from contextup.ui.qt.shell import get_shell_palette
 from features.versus_up.versus_up_qt_widgets import DONUT_COLORS, CriterionMatrixCellWidget, EdgeAddButton, ProductMatrixCellWidget, matrix_tones
 from shared._engine.components.shell_layout import space
 

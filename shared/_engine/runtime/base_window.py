@@ -85,14 +85,14 @@ class BaseAppWindow(QMainWindow):
         # remains usable in dev environments where the shared shell is
         # still resolving.
         try:
-            from contexthub.ui.qt.shell import apply_app_icon  # noqa: PLC0415
+            from contextup.ui.qt.shell import apply_app_icon  # noqa: PLC0415
             apply_app_icon(self, self.app_root)
         except Exception:
             pass
 
         self._runtime_signature: Any = None
         try:
-            from contexthub.ui.qt.shell import runtime_settings_signature  # noqa: PLC0415
+            from contextup.ui.qt.shell import runtime_settings_signature  # noqa: PLC0415
             self._runtime_signature = runtime_settings_signature()
         except Exception:
             pass
@@ -126,7 +126,7 @@ class BaseAppWindow(QMainWindow):
     def _check_runtime_preferences(self) -> None:
         """Poll runtime settings; if changed, reapply theme + notify."""
         try:
-            from contexthub.ui.qt.shell import (  # noqa: PLC0415
+            from contextup.ui.qt.shell import (  # noqa: PLC0415
                 build_shell_stylesheet,
                 refresh_runtime_preferences,
                 runtime_settings_signature,

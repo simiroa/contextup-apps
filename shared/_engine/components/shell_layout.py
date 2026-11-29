@@ -1,53 +1,31 @@
-"""Layout helpers that follow the shared shell's design rules on any hub version.
+"""Layout helpers that follow the shared shell's design rules.
 
 The rules live in agent-docs/gui-runtime-contract.md ("레이아웃 권장 방향"):
 sections are flat (a title plus spacing), panels group controls, wells hold lists,
 canvases and previews, controls are 36 tall, and one primary button sits at the
 bottom right of the window.
 
-App ZIPs run against whatever hub is installed, so every newer shell name is read
-with a fallback here. Apps call these helpers instead of writing spacing numbers.
+Needs the hub shell with build_window_frame (hub branch qt-shell-csharp-tokens, the
+first release after v2.1.0). Apps call these helpers instead of writing spacing numbers.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from contexthub.ui.qt.shell import (
-    ElidedLabel,
+from contextup.ui.qt.shell import (
     HeaderSurface,
-    attach_size_grip,
+    build_window_frame,
     get_shell_metrics,
-    get_shell_palette,
     set_surface_role,
 )
-
-# Values used when the installed hub predates the named spacing slots.
-_SPACING_DEFAULTS = {
-    "window_padding": 20,
-    "header_body_gap": 12,
-    "section_gap": 16,
-    "group_padding": 12,
-    "label_gap": 6,
-    "row_gap": 12,
-    "inline_gap": 8,
-    "footer_gap": 16,
-    "control_height": 36,
-    "icon_button_size": 36,
-}
 
 
 def space(name: str) -> int:
     """A spacing or size slot from the shell (see ShellMetrics)."""
-    m = get_shell_metrics()
-    if name == "section_padding" and not hasattr(m, "section_padding"):
-        # Older hubs still draw cards with a fill and border, so keep content off the edge,
-        # but tighter than their 14 so stacked sections still fit a 1080p laptop screen.
-        return 10
-    return int(getattr(m, name, _SPACING_DEFAULTS.get(name, 0)))
+    return int(getattr(get_shell_metrics(), name))
 
 
 def section(title: str | None = None, description: str | None = None) -> tuple[QFrame, QVBoxLayout]:
@@ -87,9 +65,7 @@ def panel(tone: str | None = None) -> tuple[QFrame, QVBoxLayout]:
 
 def well(widget: QWidget) -> QWidget:
     """Marks a canvas, preview or placeholder as a well (darker, with a border)."""
-    # Older hubs have no "well" role; their "subtle" surface (fill + border) is the closest.
-    has_well = hasattr(get_shell_palette(), "inset_bg")
-    set_surface_role(widget, "well" if has_well else "subtle")
+    set_surface_role(widget, "well")
     return widget
 
 
@@ -148,51 +124,9 @@ def build_frame(
     show_webui: bool = False,
     show_footer: bool = True,
 ) -> AppFrame:
-    """Title bar, body, bottom row and resize grip. Uses the hub's build_window_frame when
-    the installed hub has it, and builds the same structure from older parts otherwise."""
-    try:
-        from contexthub.ui.qt.shell import build_window_frame
-    except ImportError:
-        build_window_frame = None
-    if build_window_frame is not None:
-        f = build_window_frame(window, title, subtitle, Path(app_root), show_webui=show_webui, show_footer=show_footer)
-        return AppFrame(shell=f.shell, header=f.header, body=f.body, footer=f.footer, status=f.status, size_grip=f.size_grip)
-
-    host = QWidget()
-    root = QVBoxLayout(host)
-    root.setContentsMargins(0, 0, 0, 0)
-    shell = QFrame()
-    shell.setObjectName("windowShell")
-    shell.setAttribute(Qt.WA_StyledBackground, True)
-    shell_layout = QVBoxLayout(shell)
-    pad = space("window_padding")
-    shell_layout.setContentsMargins(pad, pad, pad, pad)
-    shell_layout.setSpacing(0)
-    header = HeaderSurface(window, title, subtitle, Path(app_root), show_webui=show_webui)
-    shell_layout.addWidget(header)
-    shell_layout.addSpacing(space("header_body_gap"))
-    body = QVBoxLayout()
-    body.setContentsMargins(0, 0, 0, 0)
-    body.setSpacing(space("section_gap"))
-    shell_layout.addLayout(body, 1)
-    footer_host = QWidget()
-    footer = QHBoxLayout(footer_host)
-    footer.setContentsMargins(0, space("footer_gap"), 0, 0)
-    footer.setSpacing(space("inline_gap"))
-    status = ElidedLabel("")
-    status.setObjectName("summaryText")
-    footer.addWidget(status, 1)
-    footer_host.setVisible(show_footer)
-    shell_layout.addWidget(footer_host)
-    grip = attach_size_grip(shell_layout, shell)
-    root.addWidget(shell)
-    if isinstance(window, QMainWindow):
-        window.setCentralWidget(host)
-    else:
-        outer = QVBoxLayout(window)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(host)
-    return AppFrame(shell=shell, header=header, body=body, footer=footer, status=status, size_grip=grip)
+    """Title bar, body, bottom row and resize grip, from the hub's build_window_frame."""
+    f = build_window_frame(window, title, subtitle, Path(app_root), show_webui=show_webui, show_footer=show_footer)
+    return AppFrame(shell=f.shell, header=f.header, body=f.body, footer=f.footer, status=f.status, size_grip=f.size_grip)
 
 
 __all__ = ["AppFrame", "build_frame", "field", "panel", "row", "section", "space", "well"]

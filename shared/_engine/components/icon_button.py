@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QPushButton
 
-from contexthub.ui.qt.shell import get_shell_metrics, get_shell_palette, set_button_role
+from contextup.ui.qt.shell import get_shell_metrics, get_shell_palette, set_button_role
 from shared._engine.components.icon_utils import get_icon
 
 _FILLED_ROLES = ("primary",)
@@ -15,10 +15,10 @@ def _icon_color(role: str) -> str:
     if role in _FILLED_ROLES:
         return p.accent_text
     if role == "danger":
-        return getattr(p, "error_fore", p.error)
+        return p.error_fore
     if role == "success":
-        return getattr(p, "success_fore", p.success)
-    return getattr(p, "text_secondary", p.text_muted)
+        return p.success_fore
+    return p.text_secondary
 
 
 def build_icon_button(
@@ -52,7 +52,7 @@ def build_icon_button(
     # outrank the shell's state rules (a disabled primary stayed blue).
     set_button_role(button, role)
     if icon_only:
-        size = getattr(get_shell_metrics(), "icon_button_size", 36)
+        size = get_shell_metrics().icon_button_size
         button.setProperty("iconOnly", True)
         button.setFixedSize(size, size)
         button.style().unpolish(button)

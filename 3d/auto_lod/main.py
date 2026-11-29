@@ -20,7 +20,7 @@ for entry in (ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):
             sys.path.insert(0, path_str)
 
 # Only importable once the shared runtime is on sys.path (a direct launch has no PYTHONPATH).
-from contexthub.utils.startup_errors import format_startup_error  # noqa: E402
+from contextup.utils.startup_errors import format_startup_error  # noqa: E402
 
 if not os.environ.get("CTX_APP_ROOT"):
     os.environ["CTX_APP_ROOT"] = str(APP_ROOT)

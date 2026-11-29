@@ -16,7 +16,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QFontMetrics
 from PySide6.QtWidgets import QFileDialog, QMenu, QPushButton, QWidget
 
-from contexthub.ui.qt.shell import set_button_role
+from contextup.ui.qt.shell import set_button_role
 
 ARROW = "→"
 CHEVRON = "▾"

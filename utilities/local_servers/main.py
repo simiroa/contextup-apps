@@ -32,12 +32,9 @@ def _report_startup_error(exc: Exception) -> None:
     """The hub starts GUI apps with pythonw, where stderr goes nowhere: show a dialog too."""
     try:
         from contextup.utils.startup_errors import format_startup_error
-    except ImportError:
-        try:
-            from contexthub.utils.startup_errors import format_startup_error
-        except ImportError:
-            def format_startup_error(error):  # type: ignore[misc]
-                return f"Local Servers could not start: {error}"
+    except ImportError:  # the shared runtime itself is missing
+        def format_startup_error(error):  # type: ignore[misc]
+            return f"Local Servers could not start: {error}"
     message = format_startup_error(exc)
     print(message, file=sys.stderr)
     try:

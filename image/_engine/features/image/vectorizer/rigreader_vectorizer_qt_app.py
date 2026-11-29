@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import List, Optional, Dict, Callable
 
 from shared._engine.components.output_button import OutputButton
-from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel, ComparativePreviewWidget
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel, ComparativePreviewWidget
+from contextup.ui.qt.shell import (
     build_shell_stylesheet,
     get_shell_metrics,
     get_shell_palette,
@@ -87,12 +87,12 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
         height = metrics.height() + space("label_gap")
         x = self.width() - inset - width if right_aligned else inset
         box = QRect(x, inset, width, height)
-        radius = getattr(m, "inner_radius", 4)
+        radius = m.inner_radius
         painter.save()
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(getattr(p, "surface_subtle", p.surface_bg)))
+        painter.setBrush(QColor(p.surface_subtle))
         painter.drawRoundedRect(box, radius, radius)
-        painter.setPen(QColor(getattr(p, "text_secondary", p.text)))
+        painter.setPen(QColor(p.text_secondary))
         painter.drawText(box, Qt.AlignCenter, text)
         painter.restore()
 
@@ -100,7 +100,7 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
         p = get_shell_palette()
         if not self.pixmaps:
             painter = QPainter(self)
-            painter.setPen(QColor(getattr(p, "text_muted", p.muted)))
+            painter.setPen(QColor(p.text_muted))
             painter.drawText(self.rect(), Qt.AlignCenter, qt_t("vectorizer.no_image", "Drop artwork to begin"))
             painter.end()
             return
@@ -142,8 +142,8 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
         if self.mode == "split":
             m = get_shell_metrics()
             font = QFont(self.font())
-            font.setFamily(getattr(m, "font_family", font.family()))
-            font.setPixelSize(int(getattr(m, "font_size_caption", 11)))
+            font.setFamily(m.font_family)
+            font.setPixelSize(m.font_size_caption)
             font.setWeight(QFont.DemiBold)
             painter.setFont(font)
             self._draw_chip(painter, "Original", right_aligned=False)
@@ -160,7 +160,7 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
                 px = dr.x() + (self.anchor_data["x"] / pm.width()) * dr.width()
                 py = dr.y() + (self.anchor_data["y"] / pm.height()) * dr.height()
 
-                anchor = QColor(getattr(p, "accent_fore", p.accent))
+                anchor = QColor(p.accent_fore)
                 painter.setPen(QPen(anchor, 2))
                 painter.drawLine(int(px - _ANCHOR_ARM), int(py), int(px + _ANCHOR_ARM), int(py))
                 painter.drawLine(int(px), int(py - _ANCHOR_ARM), int(px), int(py + _ANCHOR_ARM))

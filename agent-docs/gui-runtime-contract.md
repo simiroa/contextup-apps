@@ -98,7 +98,7 @@ Qt 앱들은 K14 디자인 문서에 나열된 아래 shared API를 공통으로
 1. **Product Shared runtime original** = `Hub Runtimes/Shared`
    - 실제 서비스 환경에서 구동되는 프로덕션 런타임 소스의 원본(Original)이다.
 2. **Local dev** = 허브 체크아웃의 `Runtimes/Shared`
-   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../contextup/Runtimes/Shared`를 찾고, 없으면 예전 체크아웃 이름 `../Contexthub/Runtimes/Shared`를 찾는다.
+   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../contextup/Runtimes/Shared`를 찾는다.
 3. **Market ZIP never contains Shared runtime code.**
    - 배포 마켓에 업로드되는 각 개별 앱의 ZIP 파일은 어떠한 경우에도 Shared runtime 코드를 내장하거나 포함해서는 안 된다. Shared runtime은 플랫폼 서비스(Hub)에서 공통으로 로드하고 제공한다.
 4. **Release Gate (K13) requirement:**
@@ -132,7 +132,7 @@ Qt GUI의 테마 계약은 이제 선택 사항이 아니라 고정 규칙으로
 강제 규칙이 아니라 기본값이다. 앱의 성격상 맞지 않으면 따르지 않아도 되고, 그때는 이유를 한 줄 남긴다.
 기준은 허브의 SystemC 도구 대화상자(C# WPF)이고, 값은 모두 공용 셸 토큰(`contextup/ui/qt/theme_metrics.py`,
 `theme_palette.py`)에 있다. 앱은 숫자를 직접 쓰지 않고 `shared/_engine/components/shell_layout.py`의 도우미
-(`build_frame`, `section`, `panel`, `well`, `field`, `row`, `space`)를 쓴다. 이 도우미는 예전 허브에서도 동작한다.
+(`build_frame`, `section`, `panel`, `well`, `field`, `row`, `space`)를 쓴다.
 
 - **창 뼈대.** `build_frame()`으로 만든다: 제목줄(카드 없이 창 바탕 위, 창 버튼은 올렸을 때만 배경), 본문, 아래 버튼 줄
   (왼쪽 상태 글자, 오른쪽 버튼), 모서리 크기 손잡이. 부제목은 제목의 툴팁으로만 보인다.
@@ -158,7 +158,9 @@ Qt GUI의 테마 계약은 이제 선택 사항이 아니라 고정 규칙으로
 - **창 크기.** 좁은 창 460~560, 중간 660~880, 넓은 창 1100~1320(논리 px). 최소 크기는 기본보다 작게.
 - **행 높이를 일정하게.** 길이가 바뀌는 상태 글은 한 줄로 줄이고(`ElidedLabel`), 전체 내용은 툴팁으로 보인다.
 - **작업표시줄 아이콘.** `pythonw`로 실행되면 Windows가 창을 python으로 묶는다. 고유 `AppUserModelID`와 `QApplication.setWindowIcon`으로 앱 아이콘이 보이게 한다.
-- **호환.** 앱 ZIP은 설치된 허브 버전과 상관없이 돈다. 새 셸 이름은 `getattr(obj, "이름", 기본값)`이나 `shell_layout`으로 읽는다.
+- **허브 버전.** 앱은 `contextup` 패키지만 가져오고(`contexthub` 별칭은 쓰지 않는다), `build_window_frame`이 있는 허브 셸
+  (허브 브랜치 `qt-shell-csharp-tokens`, v2.1.0 다음 릴리즈)을 전제로 한다. 셸 이름은 `getattr` 기본값 없이 바로 읽고,
+  예전 허브용 분기는 두지 않는다. 그래서 셸 변경과 앱 변경은 함께 내보낸다.
 
 ### 가독성 점검표 (참고용)
 

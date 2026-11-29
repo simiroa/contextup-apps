@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from contexthub.utils.external_tools import get_ffmpeg
-from contexthub.utils.files import get_safe_path
+from contextup.utils.external_tools import get_ffmpeg
+from contextup.utils.files import get_safe_path
 from shared._engine.runtime.subprocess_runner import CREATE_NO_WINDOW
 
 

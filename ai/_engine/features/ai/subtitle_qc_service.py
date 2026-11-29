@@ -12,7 +12,7 @@ try:
 except Exception:
     ollama = None
 
-from contexthub.ui.qt.shell import qt_t
+from contextup.ui.qt.shell import qt_t
 
 from features.ai.subtitle_qc_state import (
     SUPPORTED_MEDIA_EXTS,

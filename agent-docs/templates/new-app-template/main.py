@@ -10,7 +10,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from runtime_bootstrap import resolve_shared_runtime
-from contexthub.utils.startup_errors import format_startup_error
+from contextup.utils.startup_errors import format_startup_error
 
 SHARED_ROOT, SHARED_PACKAGE_ROOT = resolve_shared_runtime(APP_ROOT)
 for path in (ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):

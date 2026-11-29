@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contexthub.ui.qt.shell import get_shell_metrics, get_shell_palette
+from contextup.ui.qt.shell import get_shell_metrics, get_shell_palette
 
 try:
     from PySide6.QtCore import QPoint
@@ -26,10 +26,10 @@ def refresh_palette_selection(window, selected_color: str | None) -> None:
     normalized = (selected_color or "").lower()
     palette = get_shell_palette()
     metrics = get_shell_metrics()
-    radius = int(getattr(metrics, "field_radius", 6))
+    radius = metrics.field_radius
     # The same 2px border in both states, and the size in the sheet itself: a polish re-applies the
     # icon role's min/max size, so a thicker ring would make the chosen swatch bigger than the rest.
-    inner = int(getattr(metrics, "icon_button_size", 36)) - 4
+    inner = metrics.icon_button_size - 4
     for button in window.detail_panel.product_color_buttons:
         color = str(button.property("swatchColor"))
         is_selected = color.lower() == normalized

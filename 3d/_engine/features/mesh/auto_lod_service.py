@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from contexthub.utils.files import get_safe_path
+from contextup.utils.files import get_safe_path
 
 
 class AutoLodService:

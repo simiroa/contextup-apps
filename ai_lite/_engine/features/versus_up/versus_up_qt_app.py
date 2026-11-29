@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     apply_app_icon,
     build_shell_stylesheet,
     get_shell_accent_cycle,

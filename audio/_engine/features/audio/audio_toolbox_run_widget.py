@@ -5,7 +5,7 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise ImportError("PySide6 is required for audio_toolbox run widget.") from exc
 
-from contexthub.ui.qt.shell import set_transparent_surface
+from contextup.ui.qt.shell import set_transparent_surface
 from shared._engine.components.shell_layout import space
 
 

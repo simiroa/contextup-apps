@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     ElidedLabel,
     apply_app_icon,
     build_shell_stylesheet,
@@ -373,7 +373,7 @@ class MeetingNotesWindow(BaseAppWindow):
         # The shell styles the preview well and both editors. Only one fix stays here: the
         # shell's secondary-role padding outranks its menu-button padding, so the Export
         # chevron would sit on the text. Keep room for it on this button only.
-        pad = int(getattr(get_shell_metrics(), "button_padding_x", 12)) * 2
+        pad = get_shell_metrics().button_padding_x * 2
         self.export_btn.setStyleSheet(f"QToolButton {{ padding-right: {pad}px; }}")
 
     def _bind_actions(self) -> None:

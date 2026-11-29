@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import List, Optional, Callable, Dict
 from PIL import Image
 
-from contexthub.core.logger import setup_logger
+from contextup.core.logger import setup_logger
 from .state import LayerStateEntry, VectorizerState
 from features.image.vectorizer.vectorizer_core import vectorize_image, DEFAULT_CONFIG
 from features.image.vectorizer.anchor_estimator import estimate_anchor_point

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from contexthub.ui.qt.shell import set_transparent_surface
+from contextup.ui.qt.shell import set_transparent_surface
 from features.audio.audio_toolbox_tasks import (
     SEPARATOR_MODELS,
     SEPARATOR_STEM_MODES,

@@ -4,15 +4,13 @@ import os
 from pathlib import Path
 
 
-# Hub checkouts looked for next to this repo, newest name first: the hub repository is
-# `contextup` now; `Contexthub` is the older checkout name and is kept as a fallback.
-HUB_CHECKOUT_NAMES = ("contextup", "Contexthub")
+# The hub checkout looked for next to this repo.
+HUB_CHECKOUT_NAME = "contextup"
 
 
 def _hub_checkouts(app_root: Path) -> list[Path]:
     repo_root = app_root.parents[1]
-    bases = (repo_root.parent, app_root.parent.parent)
-    return [base / name for name in HUB_CHECKOUT_NAMES for base in bases]
+    return [base / HUB_CHECKOUT_NAME for base in (repo_root.parent, app_root.parent.parent)]
 
 
 def _candidate_shared_roots(app_root: Path) -> list[Path | None]:
@@ -46,9 +44,8 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
     Resolution order (see HUB_CONTRACT.md §2 for the variable contract):
 
     1. **Hub fast path** — when the host launches us (or runs the install
-       self-test), it sets `CTX_SHARED_ROOT` to the `contextup` python package
-       (`contexthub` on hubs before 2.0). Its parent is the `Shared` runtime
-       root. Zero filesystem probing.
+       self-test), it sets `CTX_SHARED_ROOT` to the `contextup` python package.
+       Its parent is the `Shared` runtime root. Zero filesystem probing.
     2. **Session cache** — `CTX_RESOLVED_SHARED_ROOT` exported by a prior call
        within the same shell session (multi-app dev workflow).
     3. **Dev override** — `CTX_SHARED_RUNTIME_ROOT` / `CTX_DEV_RUNTIME_ROOT`
@@ -116,6 +113,4 @@ def resolve_shared_runtime(app_root: str | Path) -> tuple[Path, Path]:
 
 
 def _package_root(shared_root: Path) -> Path:
-    # Hubs from 2.0 ship `contextup` (plus a `contexthub` alias); older hubs only `contexthub`.
-    current = shared_root / "contextup"
-    return current if current.is_dir() else shared_root / "contexthub"
+    return shared_root / "contextup"

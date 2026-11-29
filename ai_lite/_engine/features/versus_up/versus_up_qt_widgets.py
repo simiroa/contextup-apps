@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     build_shell_stylesheet,
     get_shell_accent_cycle,
     get_shell_metrics,
     get_shell_palette,
+    set_badge_role,
     set_button_role,
 )
 from features.versus_up.versus_up_state import CriterionRecord, ProductRecord, VisionProposal
 from shared._engine.components.shell_layout import space
-
-try:
-    from contexthub.ui.qt.shell import set_badge_role
-except ImportError:  # hubs before badge roles
-    set_badge_role = None
 
 try:
     from PySide6.QtCore import QAbstractTableModel, QModelIndex, QObject, QPoint, QRectF, Qt, Signal
@@ -42,16 +38,11 @@ except ImportError as exc:  # pragma: no cover
 DIALOG_OBJECT_NAME = "versusDialog"
 
 
-def radius(name: str, fallback: int) -> int:
-    """A radius slot from the shell: panel_radius 8, field_radius 6, inner_radius 4."""
-    return int(getattr(get_shell_metrics(), name, fallback))
-
-
 def dialog_stylesheet() -> str:
     """The shell sheet plus the window surface for this app's dialogs (QDialog has no shell background).
     Re-apply this, not build_shell_stylesheet(), when runtime preferences change."""
     p = get_shell_palette()
-    return build_shell_stylesheet() + f"\nQDialog#{DIALOG_OBJECT_NAME} {{ background: {getattr(p, 'app_bg', p.window_shell_bg)}; }}\n"
+    return build_shell_stylesheet() + f"\nQDialog#{DIALOG_OBJECT_NAME} {{ background: {p.app_bg}; }}\n"
 
 
 def style_dialog(dialog: QDialog) -> None:
@@ -87,11 +78,6 @@ def role_button(text: str, role: str) -> QPushButton:
     return button
 
 
-def apply_badge(label: QLabel, tone: str) -> None:
-    if set_badge_role is not None:
-        set_badge_role(label, tone)
-
-
 def donut_colors() -> list[str]:
     return get_shell_accent_cycle()[:6]
 
@@ -100,11 +86,8 @@ DONUT_COLORS = donut_colors()
 
 
 def matrix_tones(palette) -> tuple[str, str, str]:
-    """Best-cell fill, worst-cell fill and the table well. Hubs before the C# token palette
-    have no soft badge colors, so fall back to the old saturated ones there."""
-    if hasattr(palette, "success_soft"):
-        return palette.success_soft, palette.error_soft, palette.inset_bg
-    return palette.success, palette.error, palette.field_bg
+    """Best-cell fill, worst-cell fill and the table well."""
+    return palette.success_soft, palette.error_soft, palette.inset_bg
 
 
 def alpha_hex(color_value: str, alpha: int) -> str:
@@ -686,9 +669,9 @@ def _matrix_cell_sheet(frame_name: str, selected: bool) -> str:
     The cell sits on the table's well: no fill at rest, the shell's selection grey when selected.
     The name edit is inline text (no fill, no 36px minimum) with an underline on hover and focus."""
     p = get_shell_palette()
-    fill = getattr(p, "selected_bg", p.card_bg) if selected else "transparent"
+    fill = p.selected_bg if selected else "transparent"
     return (
-        f"QFrame#{frame_name} {{ background: {fill}; border: none; border-radius: {radius('inner_radius', 4)}px; }}"
+        f"QFrame#{frame_name} {{ background: {fill}; border: none; border-radius: {get_shell_metrics().inner_radius}px; }}"
         "QLineEdit#matrixCellName { background: transparent; border: none; border-bottom: 1px solid transparent;"
         " border-radius: 0px; padding: 0px; min-height: 0px; font-weight: 600; }"
         f"QLineEdit#matrixCellName:hover {{ border-bottom-color: {p.border}; }}"
@@ -783,7 +766,7 @@ class ProductMatrixCellWidget(QFrame):
             _matrix_cell_sheet("productMatrixCell", self._selected)
             + f"QLabel#productAccentDot {{ color: {self._accent}; }}"
         )
-        apply_badge(self.score_chip, "accent" if self._selected else "muted")
+        set_badge_role(self.score_chip, "accent" if self._selected else "muted")
 
 
 class CriterionMatrixCellWidget(QFrame):

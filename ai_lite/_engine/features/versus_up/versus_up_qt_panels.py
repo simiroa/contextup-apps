@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contexthub.ui.qt.shell import ElidedLabel, set_surface_role
+from contextup.ui.qt.shell import ElidedLabel, set_surface_role
 from features.versus_up.versus_up_qt_widgets import RadarCompareWidget, footer_row, role_button
 from shared._engine.components.shell_layout import field, row, section, space, well
 

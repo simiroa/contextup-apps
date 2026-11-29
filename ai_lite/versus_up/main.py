@@ -27,7 +27,7 @@ if feature_dir.exists() and str(feature_dir) not in sys.path:
 
 os.environ.setdefault("CTX_APP_ROOT", str(APP_ROOT))
 
-from contexthub.utils.startup_errors import format_startup_error
+from contextup.utils.startup_errors import format_startup_error
 
 
 def _show_dependency_error(message: str) -> None:

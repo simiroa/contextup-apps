@@ -7,7 +7,7 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QGuiApplication, QIcon, QTextCursor
+from PySide6.QtGui import QAction, QBrush, QColor, QGuiApplication, QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -36,25 +36,14 @@ from .entries import Entry, entry_from_process, new_entry_id
 from .launcher import tail
 from .model import EntryView, ServerView, Snapshot
 
-try:
-    from contextup.ui.qt.shell import (
-        ElidedLabel, build_shell_stylesheet, get_shell_metrics, get_shell_palette, qt_t, set_button_role,
-    )
-except ImportError:  # hubs released before the contexthub -> contextup rename
-    from contexthub.ui.qt.shell import (  # type: ignore[no-redef]
-        ElidedLabel, build_shell_stylesheet, get_shell_metrics, get_shell_palette, qt_t, set_button_role,
-    )
-# Shared app helpers (shipped in this app's ZIP): window frame, flat sections and spacing slots
-# on any hub version.
+from contextup.ui.qt.shell import ElidedLabel, build_shell_stylesheet, get_shell_palette, qt_t, set_button_role
+# Shared app helpers (shipped in this app's ZIP): window frame, flat sections and spacing slots.
 from shared._engine.components.shell_layout import build_frame, field, row, section, space, well
 
 APP_TITLE = qt_t("local_servers.title", "Local Servers")
 APP_SUBTITLE = qt_t("local_servers.subtitle", "Web servers running on this PC. Click to open.")
 REFRESH_MS = 2000
 MAX_VISIBLE_ROWS = 4
-# Hubs from before the shared shell rebuild draw sections as cards and have no styles for
-# trees, menus or check boxes and no font family; _legacy_stylesheet() fills those in there.
-LEGACY_SHELL = not hasattr(get_shell_metrics(), "section_padding")
 # The tree's two outer columns were spacers for the old card layout; they stay (column 0
 # holds each row's key) but are hidden.
 SPACER_COLUMNS = (0, 4)
@@ -82,12 +71,9 @@ def _dialog_frame(dialog: QDialog, title: str, app_root: Path):
     dialog.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
     dialog.setAttribute(Qt.WA_TranslucentBackground, True)
     frame = build_frame(dialog, title, "", app_root)
-    for name in ("minimize_btn", "maximize_btn"):
-        button = getattr(frame.header, name, None)
-        if button is not None:
-            button.hide()
-    if hasattr(frame.header, "set_manual_visible"):
-        frame.header.set_manual_visible(False)
+    frame.header.minimize_btn.hide()
+    frame.header.maximize_btn.hide()
+    frame.header.set_manual_visible(False)
     return frame
 
 
@@ -194,8 +180,7 @@ class LogDialog(QDialog):
         text = QPlainTextEdit(tail(path, 200) or "(empty)")
         text.setReadOnly(True)
         text.moveCursor(QTextCursor.End)
-        if not LEGACY_SHELL:
-            well(text)  # read-only output, like a preview
+        well(text)  # read-only output, like a preview
         frame.add_section(text, 1)
         open_btn = QPushButton("Open log file")
         set_button_role(open_btn, "secondary")
@@ -210,56 +195,12 @@ class LogDialog(QDialog):
 def _app_stylesheet() -> str:
     """What the shared shell does not draw for this window: lines between the pinned rows
     (the table below splits its rows the same way), and a window background for message
-    boxes, which the shell leaves to the system palette. On old hubs, see _legacy_stylesheet."""
+    boxes, which the shell leaves to the system palette."""
     p = get_shell_palette()
-    rules = f"""
-        QFrame#entryRow {{ background: transparent; border: none; }}
-        QFrame#entryRow[divider="true"] {{ border-top: 1px solid {getattr(p, "divider", p.border)}; }}
-        QMessageBox {{ background: {getattr(p, "app_bg", p.window_shell_bg)}; }}
-    """
-    return rules + (_legacy_stylesheet() if LEGACY_SHELL else "")
-
-
-def _legacy_stylesheet() -> str:
-    """Old hubs only. Their shell has no styles for trees, menus or check boxes yet; these
-    follow its palette. New hubs style all of this themselves."""
-    p = get_shell_palette()
-    m = get_shell_metrics()
-    radius = getattr(m, "inner_radius", 4)
     return f"""
-        QTreeWidget {{
-            background: transparent;
-            color: {p.text};
-            border: none;
-            outline: 0;
-        }}
-        QTreeWidget::item {{ padding: 6px 8px; border: none; border-bottom: 1px solid {p.border}; }}
-        QTreeWidget::item:hover {{ background: {p.button_hover}; }}
-        QTreeWidget::item:selected {{ background: {p.accent_soft}; color: {p.text}; }}
-        QHeaderView {{ background: transparent; border: none; }}
-        QHeaderView::section {{
-            background: transparent;
-            color: {p.text_muted};
-            border: none;
-            border-bottom: 1px solid {p.border};
-            padding: 6px 8px;
-        }}
-        QMenu {{
-            background: {p.card_bg};
-            color: {p.text};
-            border: 1px solid {p.border};
-            padding: 4px;
-        }}
-        QMenu::item {{ padding: 6px 18px; border-radius: {radius}px; }}
-        QMenu::item:selected {{ background: {p.accent_soft}; }}
-        QMenu::item:disabled {{ color: {p.text_muted}; }}
-        QMenu::separator {{ height: 1px; background: {p.border}; margin: 4px 6px; }}
-        QCheckBox {{ color: {p.text}; spacing: 6px; }}
-        QCheckBox::indicator {{
-            width: 14px; height: 14px; border-radius: {radius}px;
-            border: 1px solid {p.control_border}; background: {p.field_bg};
-        }}
-        QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent}; }}
+        QFrame#entryRow {{ background: transparent; border: none; }}
+        QFrame#entryRow[divider="true"] {{ border-top: 1px solid {p.divider}; }}
+        QMessageBox {{ background: {p.app_bg}; }}
     """
 
 
@@ -422,9 +363,6 @@ class MainWindow(QMainWindow):
         self.frame = frame
         self.header = frame.header
         self.status = frame.status
-        if not isinstance(self.status, ElidedLabel):
-            # Older hubs give a plain label: wrap long messages instead of widening the window.
-            self.status.setWordWrap(True)
 
         # Pinned: rows split by lines, no box around each.
         pinned, pinned_layout = section()
@@ -851,17 +789,6 @@ def _set_taskbar_identity() -> None:
         pass
 
 
-def ui_font(base: QFont) -> QFont:
-    """Old hubs only (new hubs set the font family in the shell stylesheet).
-    Segoe UI for Latin text, Malgun Gothic for Hangul. Korean Windows defaults the whole
-    UI to Malgun Gothic, whose Latin letters are less crisp and which draws the path
-    separator "\\" as "₩"; this window is mostly paths, ports and process names."""
-    font = QFont(base)
-    font.setFamilies(["Segoe UI", "Malgun Gothic"])
-    font.setHintingPreference(QFont.PreferFullHinting)
-    return font
-
-
 def _app_icon(app_root: Path) -> QIcon:
     icon = QIcon()
     for name in ("icon.ico", "icon.png"):
@@ -875,8 +802,6 @@ def run(app_root: Path, store_path: Path, log_dir: Path, hub_root: Path | None) 
     _set_taskbar_identity()
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("Local Servers")
-    if not hasattr(get_shell_metrics(), "font_family"):
-        app.setFont(ui_font(app.font()))
     icon = _app_icon(app_root)
     if not icon.isNull():
         app.setWindowIcon(icon)

@@ -20,14 +20,10 @@ if (-not $RepoRoot) {
     $RepoRoot = Split-Path -Parent $PSScriptRoot
 }
 if (-not $HubRoot) {
-    # The hub checkout next to this repo: "contextup" now, "Contexthub" for older checkouts.
-    $repoParent = Split-Path -Parent $RepoRoot
-    foreach ($name in @("contextup", "Contexthub")) {
-        $candidateHubRoot = Join-Path $repoParent $name
-        if (Test-Path (Join-Path $candidateHubRoot "Runtimes\Shared")) {
-            $HubRoot = $candidateHubRoot
-            break
-        }
+    # The hub checkout next to this repo.
+    $candidateHubRoot = Join-Path (Split-Path -Parent $RepoRoot) "contextup"
+    if (Test-Path (Join-Path $candidateHubRoot "Runtimes\Shared")) {
+        $HubRoot = $candidateHubRoot
     }
 }
 
@@ -37,7 +33,7 @@ $fixturesPath = Join-Path $RepoRoot $CaptureFixturesRoot
 $logPath = Join-Path $RepoRoot "Diagnostics\\gui_capture_log.md"
 $runTmpRoot = Join-Path $RepoRoot "Diagnostics\\gui_runs"
 
-# Default: the hub checkout next to this repo (..\contextup\Runtimes\Shared, else ..\Contexthub\...).
+# Default: the hub checkout next to this repo (..\contextup\Runtimes\Shared).
 if (-not $SharedRoot -and $HubRoot) {
     $SharedRoot = Join-Path $HubRoot "Runtimes\Shared"
 }

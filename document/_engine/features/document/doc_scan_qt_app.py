@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     apply_app_icon,
     build_shell_stylesheet,
     get_shell_metrics,
@@ -300,7 +300,7 @@ class ScanView(QWidget):
     # ── painting ───────────────────────────────────────────────────────────────
 
     def _well_path(self) -> QPainterPath:
-        radius = float(getattr(get_shell_metrics(), "panel_radius", 8))
+        radius = float(get_shell_metrics().panel_radius)
         path = QPainterPath()
         path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
         return path
@@ -311,7 +311,7 @@ class ScanView(QWidget):
         palette = get_shell_palette()
         # The canvas is a well: rounded, inset fill, everything drawn inside clipped to it.
         well = self._well_path()
-        painter.fillPath(well, QColor(getattr(palette, "inset_bg", palette.field_bg)))
+        painter.fillPath(well, QColor(palette.inset_bg))
         painter.save()
         painter.setClipPath(well)
 
@@ -337,7 +337,7 @@ class ScanView(QWidget):
             color.setAlpha(140)
             pen = QPen(color, 1, Qt.DashLine)
         else:
-            pen = QPen(QColor(getattr(palette, "border", palette.text_muted)), 1)
+            pen = QPen(QColor(palette.border), 1)
         painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
         painter.drawPath(well)
@@ -939,7 +939,7 @@ class DocScanWindow(QMainWindow):
         palette = get_shell_palette()
         self.status_label.setText(text)
         # Label-scoped tint for the "saved" message; cleared back to the shell's status style.
-        self.status_label.setStyleSheet(f"color: {getattr(palette, 'success_fore', palette.success)};")
+        self.status_label.setStyleSheet(f"color: {palette.success_fore};")
         self._notify_timer.start(2500)
 
     def _clear_notification(self) -> None:

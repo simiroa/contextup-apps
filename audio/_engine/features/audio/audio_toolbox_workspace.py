@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QSizePolicy, QSlider, QVBoxLayout
 
-from contexthub.ui.qt.shell import ElidedLabel, qt_t
+from contextup.ui.qt.shell import ElidedLabel, qt_t
 from shared._engine.components.icon_button import build_icon_button
 from shared._engine.components.shell_layout import panel, section, space
 

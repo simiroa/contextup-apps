@@ -5,7 +5,7 @@ _shared_root = os.environ.get("CTX_SHARED_ROOT")
 if not _shared_root:
     current = Path(__file__).resolve()
     for parent in [current] + list(current.parents):
-        candidate = parent / "Runtimes" / "Shared" / "contexthub"
+        candidate = parent / "Runtimes" / "Shared" / "contextup"
         if candidate.exists():
             _shared_root = str(candidate)
             break

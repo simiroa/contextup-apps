@@ -5,8 +5,8 @@ import sys
 import threading
 from pathlib import Path
 
-from contexthub.ui.qt.panels import FixedParameterPanel
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.panels import FixedParameterPanel
+from contextup.ui.qt.shell import (
     apply_app_icon,
     build_shell_stylesheet,
     refresh_runtime_preferences,

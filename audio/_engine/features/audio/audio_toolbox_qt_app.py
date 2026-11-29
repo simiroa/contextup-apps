@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     build_shell_stylesheet,
     qt_t,
     set_transparent_surface,
@@ -36,7 +36,6 @@ try:
         QListWidgetItem,
         QMessageBox,
         QScrollArea,
-        QSizePolicy,
         QVBoxLayout,
         QWidget,
     )
@@ -87,8 +86,7 @@ class AudioToolboxWindow(BaseAppWindow):
         self.header_surface = frame.header
         self.window_shell = frame.shell
         self.size_grip = frame.size_grip
-        # The file count and run state live in the bottom row's status text, not in title-bar
-        # badges (older hubs show those badges only when asked to, so ask for none).
+        # The file count and run state live in the bottom row's status text, not in title-bar badges.
         self.header_surface.set_header_visibility(show_asset_count=False, show_runtime_status=False)
 
         columns = QHBoxLayout()
@@ -100,8 +98,6 @@ class AudioToolboxWindow(BaseAppWindow):
 
         # Status on the left of the bottom row, the one primary action on the right.
         self.status_label = frame.status
-        # Ignored: a long status never widens the window (older hubs use a plain QLabel here).
-        self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         # Where results go, as one button beside the primary action.
         self.output_btn = OutputButton(
             [("source_folder", "Next to source"), ("task_folder", "Separated_Audio folder")],

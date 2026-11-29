@@ -20,7 +20,7 @@ for path in (REPO_ROOT, ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):
     if path.exists() and str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from contexthub.utils.startup_errors import format_startup_error
+from contextup.utils.startup_errors import format_startup_error
 
 if not os.environ.get("CTX_APP_ROOT"):
     os.environ["CTX_APP_ROOT"] = str(APP_ROOT)

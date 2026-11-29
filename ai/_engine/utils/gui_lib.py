@@ -11,8 +11,8 @@ def _setup_shims():
 
     current = Path(__file__).resolve()
     for parent in [current] + list(current.parents):
-        candidates.append(parent / "dev-tools" / "runtime" / "Shared" / "contexthub")
-        candidates.append(parent / "Runtimes" / "Shared" / "contexthub")
+        candidates.append(parent / "dev-tools" / "runtime" / "Shared" / "contextup")
+        candidates.append(parent / "Runtimes" / "Shared" / "contextup")
 
     for package_root in candidates:
         if not package_root.exists():
@@ -29,6 +29,6 @@ def _setup_shims():
 _setup_shims()
 
 try:
-    from contexthub.utils.gui_lib import *
+    from contextup.utils.gui_lib import *
 except ImportError as e:
     print(f"Shim Error (gui_lib): {e}")

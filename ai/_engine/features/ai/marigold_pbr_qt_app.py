@@ -3,8 +3,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
-from contexthub.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
+from contextup.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
+from contextup.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
 from shared._engine.components.output_button import OutputButton
 from features.ai.marigold_pbr_service import MarigoldPBRService
 from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space, well

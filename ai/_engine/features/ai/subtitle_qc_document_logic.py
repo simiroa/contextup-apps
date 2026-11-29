@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from contexthub.ui.qt.shell import qt_t
+from contextup.ui.qt.shell import qt_t
 
 from features.ai.subtitle_qc_state import SubtitleDocument, SubtitleSegment
 

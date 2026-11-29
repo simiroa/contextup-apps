@@ -9,8 +9,8 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from contexthub.utils.external_tools import get_ffmpeg
-from contexthub.utils.files import get_safe_path
+from contextup.utils.external_tools import get_ffmpeg
+from contextup.utils.files import get_safe_path
 from shared._engine.runtime.subprocess_runner import CREATE_NO_WINDOW
 from features.audio.audio_toolbox_ffmpeg_ops import build_trimmed_input
 from features.audio.audio_toolbox_state import (

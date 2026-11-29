@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from contexthub.ui.qt.shell import (
+from contextup.ui.qt.shell import (
     build_shell_stylesheet,
     qt_t,
     resolve_app_icon,
@@ -95,10 +95,7 @@ class QueueDialog(QDialog):
         self.app_frame = frame
         header = frame.header
         header.open_webui_btn.hide()
-        if hasattr(header, "set_manual_visible"):
-            header.set_manual_visible(False)
-        else:
-            header.header_action_btn.hide()
+        header.set_manual_visible(False)
         # A modal dialog has nothing to minimize to; keep only the close button.
         header.minimize_btn.hide()
         header.maximize_btn.hide()
