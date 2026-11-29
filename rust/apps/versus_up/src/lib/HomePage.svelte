@@ -88,7 +88,7 @@
           </span>
         </button>
       {:else}
-        <span class="muted">{t.noComparisons}</span>
+        <span class="muted no-cards">{t.noComparisons}</span>
       {/each}
     </div>
 
@@ -296,5 +296,9 @@
   }
   .empty {
     padding: 24px 12px;
+  }
+  /* The empty note sits in the card grid; span the whole row so it does not wrap at card width. */
+  .no-cards {
+    grid-column: 1 / -1;
   }
 </style>
