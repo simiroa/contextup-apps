@@ -13,6 +13,7 @@ from contexthub.ui.qt.shell import (
     set_surface_role,
 )
 from shared._engine.components.icon_button import build_icon_button
+from shared._engine.components.output_button import OutputButton
 from shared._engine.components.shell_layout import build_frame, field, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
 from features.video.youtube_downloader_service import DownloadItem, YoutubeDownloaderService
@@ -42,6 +43,9 @@ APP_TITLE = qt_t("youtube_downloader.title", "Video Downloader")
 APP_SUBTITLE = qt_t("youtube_downloader.subtitle", "Download videos from YouTube and other sites.")
 THUMB_SIZE = QSize(224, 126)  # 16:9 preview
 QUEUE_MIN_HEIGHT = 140  # about two download rows
+DEFAULT_OUTPUT_DIR = Path.home() / "Downloads"  # the service's default download folder
+DEFAULT_PLACE = "downloads"
+CUSTOM_PLACE = "custom_folder"
 
 
 def _as_well(widget: QWidget) -> QWidget:
@@ -111,7 +115,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self._restore_window_state()
         self._bind_actions()
         self._refresh_form()
-        self._sync_output_panel()
         self._restore_preview_placeholder()
         self._runtime_timer.start()
         QTimer.singleShot(0, self._prepare_engine)
@@ -149,8 +152,18 @@ class YoutubeDownloaderWindow(BaseAppWindow):
             # Older hubs give a plain label: wrap long yt-dlp messages instead of widening the window.
             self.download_status_label.setWordWrap(True)
         self.download_status_label.setText(qt_t("youtube_downloader.status_ready", "Ready"))
+        # Where downloads go, as one button beside the primary action.
+        current = Path(self.service.state.output_options.output_dir)
+        is_default = current == DEFAULT_OUTPUT_DIR
+        self.output_btn = OutputButton(
+            [(DEFAULT_PLACE, DEFAULT_OUTPUT_DIR.name or str(DEFAULT_OUTPUT_DIR))],
+            place=DEFAULT_PLACE if is_default else CUSTOM_PLACE,
+            custom_key=CUSTOM_PLACE,
+            custom_dir=None if is_default else current,
+            reveal=self.service.reveal_output_dir,
+        )
         self.download_btn = build_icon_button(qt_t("youtube_downloader.download_now", "Download"), icon_name="download", role="primary")
-        frame.add_footer_buttons(self.download_btn)
+        frame.add_footer_buttons(self.output_btn, self.download_btn)
 
     def _build_source_section(self) -> QWidget:
         card, layout = section(qt_t("youtube_downloader.url_title", "Source URL"))
@@ -202,15 +215,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.subs_check = QCheckBox(qt_t("youtube_downloader.subs", "Download subtitles"))
         layout.addWidget(self.subs_check)
 
-        output_host = QWidget()
-        output_host.setProperty("transparentSurface", True)
-        output_row = row()
-        output_host.setLayout(output_row)
-        self.output_dir_edit = QLineEdit()
-        self.open_folder_btn = build_icon_button(qt_t("common.open_folder", "Open Folder"), icon_name="folder-open", role="secondary")
-        output_row.addWidget(self.output_dir_edit, 1)
-        output_row.addWidget(self.open_folder_btn)
-        layout.addWidget(field(qt_t("youtube_downloader.output_dir", "Output folder"), output_host))
         return card
 
     def _build_queue_section(self) -> QWidget:
@@ -259,9 +263,8 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         self.clear_queue_btn.clicked.connect(self._clear_queue)
         self.format_combo.currentTextChanged.connect(self._on_quality_changed)
         self.subs_check.stateChanged.connect(lambda state: self.service.update_parameter("subs", bool(state)))
-        self.open_folder_btn.clicked.connect(self.service.reveal_output_dir)
         self.download_btn.clicked.connect(self._on_download_clicked)
-        self.output_dir_edit.textChanged.connect(self._sync_output_options)
+        self.output_btn.changed.connect(self._sync_output_options)
 
     def _refresh_form(self) -> None:
         quality = str(self.service.state.parameter_values.get("quality", self.service.get_workflow_names()[0]))
@@ -270,13 +273,14 @@ class YoutubeDownloaderWindow(BaseAppWindow):
             self.format_combo.setCurrentIndex(index)
         self.subs_check.setChecked(bool(self.service.state.parameter_values.get("subs", False)))
 
-    def _sync_output_panel(self) -> None:
-        options = self.service.state.output_options
-        self.output_dir_edit.setText(str(options.output_dir))
-
     def _sync_output_options(self) -> None:
+        """The output button changed place or folder: copy it into the service."""
+        button = self.output_btn
+        folder = button.custom_dir() if button.place() == CUSTOM_PLACE else DEFAULT_OUTPUT_DIR
+        if folder is None:
+            return
         self.service.update_output_options(
-            self.output_dir_edit.text(),
+            str(folder),
             self.service.state.output_options.file_prefix,
             self.service.state.output_options.open_folder_after_run,
             self.service.state.output_options.export_session_json,

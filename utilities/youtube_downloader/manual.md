@@ -16,7 +16,7 @@ YouTube, Vimeo, X(Twitter) 등 yt-dlp가 지원하는 사이트의 영상과 오
 
 ## 저장 위치
 - 기본: 사용자 `Downloads` 폴더
-- 창의 **Output** 칸에서 바꿀 수 있습니다.
+- 창 아래쪽 **Download** 버튼 왼쪽의 저장 위치 버튼에서 바꿀 수 있습니다. 누르면 나오는 메뉴에서 **Choose folder…** 로 폴더를 고르고, **Open output folder** 로 그 폴더를 엽니다.
 
 ## 다운로드 엔진
 - 처음 열 때 공식 릴리즈에서 **yt-dlp.exe**와 **Deno**를 받아 ContextUp `Externals\yt-dlp`, `Externals\deno`에 둡니다. 둘 다 같은 릴리즈에 공개된 SHA-256 값과 맞을 때만 설치합니다.
