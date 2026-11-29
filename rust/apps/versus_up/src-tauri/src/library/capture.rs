@@ -31,8 +31,9 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_REPLY: usize = 200_000;
 const MAX_STREAM: u64 = 8 * 1024 * 1024;
 const MAX_QUOTE: usize = 200;
-/// A model's own confidence is nearly always close to 1, whether it is right or not.
-const SURE_AT_MOST: f64 = 0.9;
+/// A model's own confidence is nearly always close to 1, whether it is right or not. A reading
+/// stays below the 0.85 from which a value's chip looks sure.
+const SURE_AT_MOST: f64 = 0.8;
 const DOUBTFUL_AT_MOST: f64 = 0.5;
 
 // ---------------------------------------------------------------- what the page asks for
@@ -844,7 +845,8 @@ mod tests {
         // In the template's order, and never as sure as the model claims.
         let ids: Vec<&str> = readings.iter().map(|r| r.spec.as_str()).collect();
         assert_eq!(&ids[..3], ["size", "res", "bright"]);
-        assert!(readings.iter().all(|r| r.confidence <= 0.9));
+        assert!(readings.iter().all(|r| r.confidence <= SURE_AT_MOST));
+        assert_eq!(by_spec(&readings, "size").confidence, 0.8);
         assert_eq!(by_spec(&readings, "size").warning, None);
     }
 
