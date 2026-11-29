@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "id": "headphones",
+  "name": {
+    "en": "Headphones",
+    "ko": "헤드폰"
+  },
+  "icon": "headphones",
+  "price_spec": "price",
+  "my_specs": [
+    "price",
+    "weight",
+    "battery",
+    "anc",
+    "mic"
+  ],
+  "groups": [
+    {
+      "id": "sound",
+      "label": {
+        "en": "Sound",
+        "ko": "소리"
+      }
+    },
+    {
+      "id": "power",
+      "label": {
+        "en": "Battery and body",
+        "ko": "배터리와 본체"
+      }
+    },
+    {
+      "id": "conn",
+      "label": {
+        "en": "Connectivity",
+        "ko": "연결"
+      }
+    },
+    {
+      "id": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      }
+    }
+  ],
+  "specs": [
+    {
+      "id": "form",
+      "group": "sound",
+      "label": {
+        "en": "Design",
+        "ko": "형태"
+      },
+      "type": "text"
+    },
+    {
+      "id": "anc",
+      "group": "sound",
+      "label": {
+        "en": "Noise cancelling",
+        "ko": "노이즈 캔슬링"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "None",
+          "label": {
+            "en": "None",
+            "ko": "없음"
+          }
+        },
+        {
+          "value": "Basic",
+          "label": {
+            "en": "Basic",
+            "ko": "기본"
+          }
+        },
+        {
+          "value": "Good",
+          "label": {
+            "en": "Good",
+            "ko": "좋음"
+          }
+        },
+        {
+          "value": "Excellent",
+          "label": {
+            "en": "Excellent",
+            "ko": "매우 좋음"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mic",
+      "group": "sound",
+      "label": {
+        "en": "Microphone",
+        "ko": "마이크 품질"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "Poor",
+          "label": {
+            "en": "Poor",
+            "ko": "나쁨"
+          }
+        },
+        {
+          "value": "OK",
+          "label": {
+            "en": "OK",
+            "ko": "보통"
+          }
+        },
+        {
+          "value": "Good",
+          "label": {
+            "en": "Good",
+            "ko": "좋음"
+          }
+        },
+        {
+          "value": "Great",
+          "label": {
+            "en": "Great",
+            "ko": "매우 좋음"
+          }
+        }
+      ]
+    },
+    {
+      "id": "battery",
+      "group": "power",
+      "label": {
+        "en": "Battery life",
+        "ko": "재생 시간"
+      },
+      "type": "number",
+      "unit": "h",
+      "scale": [
+        10,
+        60
+      ]
+    },
+    {
+      "id": "weight",
+      "group": "power",
+      "label": {
+        "en": "Weight",
+        "ko": "무게"
+      },
+      "type": "number",
+      "unit": "g",
+      "scale": [
+        400,
+        200
+      ]
+    },
+    {
+      "id": "foldable",
+      "group": "power",
+      "label": {
+        "en": "Folds up",
+        "ko": "접이식"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "codec",
+      "group": "conn",
+      "label": {
+        "en": "Best codec",
+        "ko": "최고 코덱"
+      },
+      "type": "choice",
+      "options": [
+        "SBC",
+        "AAC",
+        "aptX",
+        "aptX HD",
+        "LDAC"
+      ]
+    },
+    {
+      "id": "multipoint",
+      "group": "conn",
+      "label": {
+        "en": "Multipoint",
+        "ko": "멀티포인트"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "wired",
+      "group": "conn",
+      "label": {
+        "en": "Wired option",
+        "ko": "유선 연결"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "price",
+      "group": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      },
+      "type": "number",
+      "unit": "USD",
+      "scale": [
+        550,
+        50
+      ]
+    }
+  ],
+  "usages": [
+    {
+      "id": "commute",
+      "label": {
+        "en": "Commute",
+        "ko": "출퇴근"
+      },
+      "weights": {
+        "anc": 5,
+        "weight": 3,
+        "battery": 3,
+        "foldable": 2,
+        "price": 2
+      }
+    },
+    {
+      "id": "calls",
+      "label": {
+        "en": "Office and calls",
+        "ko": "사무·통화"
+      },
+      "weights": {
+        "mic": 5,
+        "multipoint": 4,
+        "battery": 3,
+        "weight": 2,
+        "anc": 2
+      }
+    },
+    {
+      "id": "travel",
+      "label": {
+        "en": "Travel",
+        "ko": "여행"
+      },
+      "weights": {
+        "battery": 5,
+        "anc": 5,
+        "foldable": 3,
+        "wired": 2,
+        "weight": 2
+      }
+    }
+  ]
+}

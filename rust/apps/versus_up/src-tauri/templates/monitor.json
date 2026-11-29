@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "id": "monitor",
+  "name": {
+    "en": "Monitor",
+    "ko": "모니터"
+  },
+  "icon": "monitor",
+  "price_spec": "price",
+  "my_specs": [
+    "price",
+    "size",
+    "res",
+    "refresh",
+    "gamut"
+  ],
+  "groups": [
+    {
+      "id": "panel",
+      "label": {
+        "en": "Panel",
+        "ko": "패널"
+      }
+    },
+    {
+      "id": "image",
+      "label": {
+        "en": "Picture",
+        "ko": "화질"
+      }
+    },
+    {
+      "id": "conn",
+      "label": {
+        "en": "Connectivity and stand",
+        "ko": "연결과 스탠드"
+      }
+    },
+    {
+      "id": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      }
+    }
+  ],
+  "specs": [
+    {
+      "id": "size",
+      "group": "panel",
+      "label": {
+        "en": "Screen size",
+        "ko": "화면 크기"
+      },
+      "type": "number",
+      "unit": "in",
+      "scale": [
+        21.5,
+        34
+      ]
+    },
+    {
+      "id": "res",
+      "group": "panel",
+      "label": {
+        "en": "Resolution",
+        "ko": "해상도"
+      },
+      "type": "choice",
+      "options": [
+        "FHD",
+        "QHD",
+        "4K",
+        "5K",
+        "6K"
+      ]
+    },
+    {
+      "id": "panel",
+      "group": "panel",
+      "label": {
+        "en": "Panel type",
+        "ko": "패널 종류"
+      },
+      "type": "choice",
+      "options": [
+        "TN",
+        "VA",
+        "IPS",
+        "OLED"
+      ]
+    },
+    {
+      "id": "refresh",
+      "group": "panel",
+      "label": {
+        "en": "Refresh rate",
+        "ko": "주사율"
+      },
+      "type": "number",
+      "unit": "Hz",
+      "scale": [
+        60,
+        240
+      ]
+    },
+    {
+      "id": "response",
+      "group": "image",
+      "label": {
+        "en": "Response time",
+        "ko": "응답 속도"
+      },
+      "type": "number",
+      "unit": "ms",
+      "scale": [
+        8,
+        0.5
+      ]
+    },
+    {
+      "id": "bright",
+      "group": "image",
+      "label": {
+        "en": "Brightness",
+        "ko": "밝기"
+      },
+      "type": "number",
+      "unit": "nits",
+      "scale": [
+        250,
+        1000
+      ]
+    },
+    {
+      "id": "gamut",
+      "group": "image",
+      "label": {
+        "en": "DCI-P3 coverage",
+        "ko": "DCI-P3 색역"
+      },
+      "type": "number",
+      "unit": "%",
+      "scale": [
+        70,
+        100
+      ]
+    },
+    {
+      "id": "hdr",
+      "group": "image",
+      "label": {
+        "en": "HDR",
+        "ko": "HDR"
+      },
+      "type": "choice",
+      "options": [
+        {
+          "value": "None",
+          "label": {
+            "en": "None",
+            "ko": "없음"
+          }
+        },
+        {
+          "value": "HDR400",
+          "label": {
+            "en": "HDR400",
+            "ko": "HDR400"
+          }
+        },
+        {
+          "value": "HDR600",
+          "label": {
+            "en": "HDR600",
+            "ko": "HDR600"
+          }
+        },
+        {
+          "value": "HDR1000",
+          "label": {
+            "en": "HDR1000",
+            "ko": "HDR1000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "usb_c",
+      "group": "conn",
+      "label": {
+        "en": "USB-C with power",
+        "ko": "USB-C 전원 공급"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "height",
+      "group": "conn",
+      "label": {
+        "en": "Height adjustable",
+        "ko": "높이 조절"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "price",
+      "group": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      },
+      "type": "number",
+      "unit": "USD",
+      "scale": [
+        1500,
+        150
+      ]
+    }
+  ],
+  "usages": [
+    {
+      "id": "office",
+      "label": {
+        "en": "Office",
+        "ko": "사무"
+      },
+      "weights": {
+        "price": 4,
+        "size": 3,
+        "res": 3,
+        "height": 3,
+        "usb_c": 3,
+        "panel": 1
+      }
+    },
+    {
+      "id": "creative",
+      "label": {
+        "en": "Photo and video",
+        "ko": "사진·영상 편집"
+      },
+      "weights": {
+        "gamut": 5,
+        "res": 4,
+        "panel": 4,
+        "bright": 3,
+        "size": 2,
+        "hdr": 2
+      }
+    },
+    {
+      "id": "gaming",
+      "label": {
+        "en": "Gaming",
+        "ko": "게임"
+      },
+      "weights": {
+        "refresh": 5,
+        "response": 5,
+        "panel": 2,
+        "hdr": 2,
+        "price": 2,
+        "res": 2
+      }
+    }
+  ]
+}

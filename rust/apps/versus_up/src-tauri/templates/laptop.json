@@ -1,0 +1,302 @@
+{
+  "schema": 1,
+  "id": "laptop",
+  "name": {
+    "en": "Laptop",
+    "ko": "노트북"
+  },
+  "icon": "laptop",
+  "price_spec": "price",
+  "my_specs": [
+    "price",
+    "weight",
+    "battery",
+    "memory",
+    "ports"
+  ],
+  "groups": [
+    {
+      "id": "display",
+      "label": {
+        "en": "Display",
+        "ko": "화면"
+      }
+    },
+    {
+      "id": "perf",
+      "label": {
+        "en": "Performance",
+        "ko": "성능"
+      }
+    },
+    {
+      "id": "power",
+      "label": {
+        "en": "Battery and weight",
+        "ko": "배터리와 무게"
+      }
+    },
+    {
+      "id": "conn",
+      "label": {
+        "en": "Connectivity",
+        "ko": "연결"
+      }
+    },
+    {
+      "id": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      }
+    }
+  ],
+  "specs": [
+    {
+      "id": "size",
+      "group": "display",
+      "label": {
+        "en": "Screen size",
+        "ko": "화면 크기"
+      },
+      "type": "number",
+      "unit": "in",
+      "scale": [
+        11,
+        17
+      ]
+    },
+    {
+      "id": "res",
+      "group": "display",
+      "label": {
+        "en": "Resolution",
+        "ko": "해상도"
+      },
+      "type": "choice",
+      "options": [
+        "FHD",
+        "QHD",
+        "3K",
+        "4K"
+      ]
+    },
+    {
+      "id": "bright",
+      "group": "display",
+      "label": {
+        "en": "Brightness",
+        "ko": "밝기"
+      },
+      "type": "number",
+      "unit": "nits",
+      "scale": [
+        250,
+        600
+      ]
+    },
+    {
+      "id": "refresh",
+      "group": "display",
+      "label": {
+        "en": "Refresh rate",
+        "ko": "주사율"
+      },
+      "type": "number",
+      "unit": "Hz",
+      "scale": [
+        60,
+        165
+      ]
+    },
+    {
+      "id": "cpu",
+      "group": "perf",
+      "label": {
+        "en": "Processor",
+        "ko": "프로세서"
+      },
+      "type": "text"
+    },
+    {
+      "id": "gpu",
+      "group": "perf",
+      "label": {
+        "en": "Graphics",
+        "ko": "그래픽"
+      },
+      "type": "text"
+    },
+    {
+      "id": "memory",
+      "group": "perf",
+      "label": {
+        "en": "Memory",
+        "ko": "메모리"
+      },
+      "type": "number",
+      "unit": "GB",
+      "scale": [
+        8,
+        64
+      ]
+    },
+    {
+      "id": "storage",
+      "group": "perf",
+      "label": {
+        "en": "Storage",
+        "ko": "저장 용량"
+      },
+      "type": "number",
+      "unit": "GB",
+      "scale": [
+        256,
+        2048
+      ]
+    },
+    {
+      "id": "battery",
+      "group": "power",
+      "label": {
+        "en": "Battery life",
+        "ko": "배터리 시간"
+      },
+      "type": "number",
+      "unit": "h",
+      "scale": [
+        4,
+        20
+      ]
+    },
+    {
+      "id": "weight",
+      "group": "power",
+      "label": {
+        "en": "Weight",
+        "ko": "무게"
+      },
+      "type": "number",
+      "unit": "kg",
+      "scale": [
+        2.5,
+        0.9
+      ]
+    },
+    {
+      "id": "ports",
+      "group": "conn",
+      "label": {
+        "en": "Ports",
+        "ko": "포트 수"
+      },
+      "type": "number",
+      "unit": "",
+      "scale": [
+        1,
+        6
+      ]
+    },
+    {
+      "id": "wifi",
+      "group": "conn",
+      "label": {
+        "en": "Wi-Fi",
+        "ko": "Wi-Fi"
+      },
+      "type": "choice",
+      "options": [
+        "Wi-Fi 5",
+        "Wi-Fi 6",
+        "Wi-Fi 6E",
+        "Wi-Fi 7"
+      ]
+    },
+    {
+      "id": "tb",
+      "group": "conn",
+      "label": {
+        "en": "Thunderbolt",
+        "ko": "썬더볼트"
+      },
+      "type": "bool"
+    },
+    {
+      "id": "price",
+      "group": "price",
+      "label": {
+        "en": "Price",
+        "ko": "가격"
+      },
+      "type": "number",
+      "unit": "USD",
+      "scale": [
+        2500,
+        600
+      ]
+    }
+  ],
+  "usages": [
+    {
+      "id": "travel",
+      "label": {
+        "en": "Travel",
+        "ko": "휴대·출장"
+      },
+      "weights": {
+        "weight": 5,
+        "battery": 5,
+        "price": 3,
+        "bright": 2,
+        "wifi": 1
+      }
+    },
+    {
+      "id": "office",
+      "label": {
+        "en": "Office and study",
+        "ko": "사무·학습"
+      },
+      "weights": {
+        "price": 4,
+        "battery": 3,
+        "memory": 2,
+        "size": 2,
+        "ports": 2,
+        "weight": 2,
+        "res": 1
+      }
+    },
+    {
+      "id": "video",
+      "label": {
+        "en": "Video editing",
+        "ko": "영상 편집"
+      },
+      "weights": {
+        "memory": 5,
+        "storage": 4,
+        "res": 3,
+        "bright": 3,
+        "tb": 3,
+        "size": 3,
+        "refresh": 1
+      }
+    },
+    {
+      "id": "gaming",
+      "label": {
+        "en": "Gaming",
+        "ko": "게임"
+      },
+      "weights": {
+        "refresh": 5,
+        "memory": 4,
+        "size": 3,
+        "storage": 2,
+        "price": 2,
+        "ports": 1
+      }
+    }
+  ]
+}
