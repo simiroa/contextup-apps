@@ -6,8 +6,6 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
     apply_app_icon,
     build_shell_stylesheet,
     get_shell_metrics,
@@ -15,6 +13,8 @@ from contexthub.ui.qt.shell import (
     qt_t,
     refresh_runtime_preferences,
     runtime_settings_signature,
+    set_button_role,
+    set_surface_role,
 )
 from features.document.doc_scan_commands import (
     CornerAdjustCommand,
@@ -29,7 +29,18 @@ from features.document.doc_scan_state import DocScanState
 
 try:
     from PySide6.QtCore import QSettings, Qt, QTimer, QPointF, QRectF, Signal, QUrl
-    from PySide6.QtGui import QColor, QImage, QPainter, QPen, QBrush, QPixmap, QKeySequence, QShortcut, QUndoStack
+    from PySide6.QtGui import (
+        QBrush,
+        QColor,
+        QImage,
+        QKeySequence,
+        QPainter,
+        QPainterPath,
+        QPen,
+        QPixmap,
+        QShortcut,
+        QUndoStack,
+    )
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
@@ -46,6 +57,7 @@ try:
         QSlider,
     )
     from shared._engine.components.icon_button import build_icon_button
+    from shared._engine.components.shell_layout import build_frame, field, space
 except ImportError as exc:
     raise ImportError("PySide6 is required for doc_scan.") from exc
 
@@ -66,14 +78,6 @@ BLEND_MODES = [
     ("normal", qt_t("doc_scan.blend_normal", "Normal")),
 ]
 
-_TAB_STYLE = (
-    "QPushButton { background: transparent; border: none; border-bottom: 2px solid transparent; "
-    "font-weight: 600; padding: 6px 16px; color: #999; }"
-    "QPushButton:checked { border-bottom: 2px solid #4a9eff; color: white; }"
-    "QPushButton:disabled { color: #555; }"
-)
-
-
 def _cv_to_pixmap(image: np.ndarray) -> QPixmap:
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     h, w, c = rgb.shape
@@ -91,57 +95,75 @@ class SignaturePanel(QFrame):
         super().__init__()
         self.state = state
         self.service = service
-        self.setObjectName("card")
-        self.setFixedWidth(256)
+        # A panel beside the canvas well (the shell draws the fill and radius).
+        set_surface_role(self, "panel")
+        # Wide enough for the longest blend mode name in the combo.
+        self.setFixedWidth(288)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        pad = space("group_padding")
+        layout.setContentsMargins(pad, pad, pad, pad)
+        layout.setSpacing(space("row_gap"))
 
         title = QLabel(qt_t("doc_scan.signature", "Signature"))
-        title.setStyleSheet("font-weight: bold; font-size: 12px;")
+        title.setObjectName("sectionTitle")
         layout.addWidget(title)
 
+        source = QVBoxLayout()
+        source.setContentsMargins(0, 0, 0, 0)
+        source.setSpacing(space("label_gap"))
         load_btn = build_icon_button(
             qt_t("doc_scan.load_signature", "Load PNG"),
             icon_name="upload", role="secondary",
         )
         load_btn.clicked.connect(self._on_load)
-        layout.addWidget(load_btn)
+        source.addWidget(load_btn)
 
         self.filename_label = QLabel("")
-        self.filename_label.setStyleSheet("color: #aaa; font-size: 9px;")
+        self.filename_label.setObjectName("mutedSmall")
         self.filename_label.setWordWrap(True)
-        layout.addWidget(self.filename_label)
+        source.addWidget(self.filename_label)
 
         hint = QLabel(qt_t("doc_scan.signature_hint", "Drag to move · corner to resize"))
-        hint.setStyleSheet("color: #666; font-size: 9px;")
+        hint.setObjectName("mutedSmall")
         hint.setWordWrap(True)
-        layout.addWidget(hint)
+        source.addWidget(hint)
+        layout.addLayout(source)
 
         layout.addWidget(self._sep())
 
-        layout.addWidget(QLabel(qt_t("doc_scan.blend_mode", "Blend Mode")))
         self.blend_combo = QComboBox()
         for key, label in BLEND_MODES:
             self.blend_combo.addItem(label, key)
         self._select_blend(self.state.signature_blend_mode)
         self.blend_combo.currentIndexChanged.connect(self._on_blend_changed)
-        layout.addWidget(self.blend_combo)
+        layout.addWidget(field(qt_t("doc_scan.blend_mode", "Blend mode"), self.blend_combo))
 
-        layout.addWidget(QLabel(qt_t("doc_scan.signature_opacity", "Opacity")))
+        # Opacity: label and current value on one line, the slider under them.
+        opacity = QVBoxLayout()
+        opacity.setContentsMargins(0, 0, 0, 0)
+        opacity.setSpacing(space("label_gap"))
+        opacity_head = QHBoxLayout()
+        opacity_head.setContentsMargins(0, 0, 0, 0)
+        opacity_head.setSpacing(space("inline_gap"))
+        opacity_title = QLabel(qt_t("doc_scan.signature_opacity", "Opacity"))
+        opacity_title.setObjectName("fieldLabel")
+        self.opacity_label = QLabel(f"{int(self.state.signature_opacity)}%")
+        self.opacity_label.setObjectName("summaryText")
+        self.opacity_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        opacity_head.addWidget(opacity_title)
+        opacity_head.addStretch(1)
+        opacity_head.addWidget(self.opacity_label)
+        opacity.addLayout(opacity_head)
+
         self.opacity_slider = QSlider(Qt.Horizontal)
         self.opacity_slider.setRange(0, 100)
         self.opacity_slider.setValue(int(self.state.signature_opacity))
         self.opacity_slider.setTickPosition(QSlider.TicksBelow)
         self.opacity_slider.setTickInterval(25)
         self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
-        layout.addWidget(self.opacity_slider)
-
-        self.opacity_label = QLabel(f"{int(self.state.signature_opacity)}%")
-        self.opacity_label.setStyleSheet("color: #aaa; font-size: 9px;")
-        self.opacity_label.setAlignment(Qt.AlignRight)
-        layout.addWidget(self.opacity_label)
+        opacity.addWidget(self.opacity_slider)
+        layout.addLayout(opacity)
 
         layout.addWidget(self._sep())
 
@@ -155,9 +177,9 @@ class SignaturePanel(QFrame):
         layout.addStretch()
 
     def _sep(self) -> QFrame:
+        # The shell draws HLine frames as a 1px divider.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
-        line.setStyleSheet("color: #333;")
         return line
 
     def _select_blend(self, key: str) -> None:
@@ -277,31 +299,48 @@ class ScanView(QWidget):
 
     # ── painting ───────────────────────────────────────────────────────────────
 
+    def _well_path(self) -> QPainterPath:
+        radius = float(getattr(get_shell_metrics(), "panel_radius", 8))
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+        return path
+
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         palette = get_shell_palette()
-        painter.fillRect(self.rect(), QColor(palette.field_bg))
+        # The canvas is a well: rounded, inset fill, everything drawn inside clipped to it.
+        well = self._well_path()
+        painter.fillPath(well, QColor(getattr(palette, "inset_bg", palette.field_bg)))
+        painter.save()
+        painter.setClipPath(well)
 
         if self.state.image is None:
-            painter.setPen(QColor(getattr(palette, "muted_text", "#888")))
+            painter.setPen(QColor(palette.text_muted))
             h1 = qt_t("doc_scan.open_hint", "Click or drop an image")
             h2 = qt_t("doc_scan.open_hint_sub", "(Ctrl+O)")
             painter.drawText(self.rect(), Qt.AlignCenter, f"{h1}\n\n{h2}")
-            return
-
-        rect = self._img_rect()
-        if self.mode == "edit":
-            self._draw_edit_border(painter)
-            self._paint_edit(painter, rect, palette)
         else:
-            self._paint_preview(painter, rect, palette)
+            rect = self._img_rect()
+            if self.mode == "edit":
+                self._paint_edit(painter, rect, palette)
+            else:
+                self._paint_preview(painter, rect, palette)
 
-    def _draw_edit_border(self, painter: QPainter) -> None:
-        pen = QPen(QColor(100, 150, 255, 100), 1, Qt.DashLine)
+        painter.restore()
+        self._draw_well_border(painter, well, palette)
+
+    def _draw_well_border(self, painter: QPainter, well: QPainterPath, palette) -> None:
+        if self.state.image is not None and self.mode == "edit":
+            # Edit mode keeps its dashed accent outline, on the well's rounded edge.
+            color = QColor(palette.accent)
+            color.setAlpha(140)
+            pen = QPen(color, 1, Qt.DashLine)
+        else:
+            pen = QPen(QColor(getattr(palette, "border", palette.text_muted)), 1)
         painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
-        painter.drawRect(QRectF(1, 1, self.width() - 2, self.height() - 2))
+        painter.drawPath(well)
 
     def _paint_edit(self, painter: QPainter, rect: QRectF, palette) -> None:
         painter.drawPixmap(rect.toRect(), _cv_to_pixmap(self.state.image))
@@ -320,7 +359,7 @@ class ScanView(QWidget):
             fill = QColor(palette.accent)
             fill.setAlpha(255 if i == self._active else 200)
             painter.setBrush(QBrush(fill))
-            painter.setPen(QPen(QColor("white"), 2))
+            painter.setPen(QPen(QColor(palette.accent_text), 2))
             painter.drawEllipse(pt, HANDLE_RADIUS, HANDLE_RADIUS)
 
     def _paint_preview(self, painter: QPainter, rect: QRectF, palette) -> None:
@@ -343,7 +382,7 @@ class ScanView(QWidget):
         handle_fill = QColor(accent)
         handle_fill.setAlpha(220)
         painter.setBrush(QBrush(handle_fill))
-        painter.setPen(QPen(QColor("white"), 1))
+        painter.setPen(QPen(QColor(palette.accent_text), 1))
         for corner in self._sig_handles(sr):
             painter.drawRect(QRectF(corner.x() - 5, corner.y() - 5, 10, 10))
 
@@ -511,7 +550,8 @@ class DocScanWindow(QMainWindow):
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.resize(1100, 800)
-        self.setMinimumSize(600, 500)
+        # Room for the canvas floor (300) plus the signature panel, so nothing overlaps the bottom row.
+        self.setMinimumSize(660, 580)
         apply_app_icon(self, self.app_root)
         self.setStyleSheet(build_shell_stylesheet())
 
@@ -520,51 +560,53 @@ class DocScanWindow(QMainWindow):
         self._build_ui()
         self._restore_geometry()
         self._bind()
-        self._refresh()
+        # Also syncs the Edit/Preview switch when an image came in on the command line.
+        self._set_mode(self.scan_view.mode)
         self._runtime_timer.start()
 
     # ── layout ─────────────────────────────────────────────────────────────────
 
     def _vline(self) -> QFrame:
+        # The shell draws VLine frames as a 1px divider.
         sep = QFrame()
         sep.setFrameShape(QFrame.VLine)
-        sep.setStyleSheet("color: #444;")
-        sep.setFixedWidth(1)
         return sep
 
+    @staticmethod
+    def _hbox(spacing: int) -> QHBoxLayout:
+        layout = QHBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(spacing)
+        return layout
+
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
-
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell = QVBoxLayout(self.window_shell)
-        shell.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell.setSpacing(m.section_gap)
-
-        # Header
-        self.header = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        self.header = frame.header
         self.header.open_webui_btn.hide()
         self.header.set_header_visibility(
             show_subtitle=False, show_asset_count=False, show_runtime_status=False
         )
-        shell.addWidget(self.header)
 
-        # Global action bar
-        global_bar = QHBoxLayout()
-        global_bar.setContentsMargins(0, 0, 0, 0)
-        global_bar.setSpacing(8)
+        # Toolbar: two rows. The first holds file and history actions (left), the Edit/Preview
+        # switch (centre) and the signature panel toggle (right); the second holds the tools
+        # of the current mode. Export is the window's primary action, in the bottom row.
+        toolbar = QWidget()
+        toolbar_layout = QVBoxLayout(toolbar)
+        toolbar_layout.setContentsMargins(0, 0, 0, 0)
+        toolbar_layout.setSpacing(space("row_gap"))
 
+        inline = space("inline_gap")
+        global_bar = self._hbox(inline)
+
+        left_group = self._hbox(inline)
         self.open_btn = build_icon_button(
             qt_t("doc_scan.open", "Open Image"), icon_name="folder-open", role="secondary"
         )
-        global_bar.addWidget(self.open_btn)
-        global_bar.addWidget(self._vline())
+        left_group.addWidget(self.open_btn)
+        left_group.addWidget(self._vline())
 
         self.undo_btn = build_icon_button(
             qt_t("doc_scan.undo", "Undo"), icon_name="undo-2", role="secondary"
@@ -574,48 +616,46 @@ class DocScanWindow(QMainWindow):
         )
         self.undo_btn.setEnabled(False)
         self.redo_btn.setEnabled(False)
-        global_bar.addWidget(self.undo_btn)
-        global_bar.addWidget(self.redo_btn)
-        global_bar.addStretch(1)
+        left_group.addWidget(self.undo_btn)
+        left_group.addWidget(self.redo_btn)
+        left_group.addStretch(1)
 
+        # Mode switch: a checkable segment pair, centred (both side groups stretch equally).
+        mode_group = self._hbox(inline)
+        self.edit_btn = QPushButton(qt_t("doc_scan.edit", "Edit"))
+        self.edit_btn.setToolTip(qt_t("doc_scan.edit_tip", "Adjust corners (E)"))
+        self.preview_btn = QPushButton(qt_t("doc_scan.preview", "Preview"))
+        self.preview_btn.setToolTip(qt_t("doc_scan.preview_tip", "Preview the result (P)"))
+        for btn in (self.edit_btn, self.preview_btn):
+            btn.setCheckable(True)
+            btn.setEnabled(False)
+            set_button_role(btn, "segment")
+            mode_group.addWidget(btn)
+
+        right_group = self._hbox(inline)
+        right_group.addStretch(1)
         self.sig_toggle_btn = build_icon_button(
             qt_t("doc_scan.signature", "Signature"), icon_name="pen-line", role="secondary"
         )
         self.sig_toggle_btn.setCheckable(True)
         self.sig_toggle_btn.setEnabled(False)
-        global_bar.addWidget(self.sig_toggle_btn)
-        global_bar.addWidget(self._vline())
+        right_group.addWidget(self.sig_toggle_btn)
+
+        global_bar.addLayout(left_group, 1)
+        global_bar.addLayout(mode_group, 0)
+        global_bar.addLayout(right_group, 1)
+        toolbar_layout.addLayout(global_bar)
 
         self.export_btn = build_icon_button(
             qt_t("doc_scan.export", "Export PNG"), icon_name="download", role="primary"
         )
         self.export_btn.setEnabled(False)
-        global_bar.addWidget(self.export_btn)
-        shell.addLayout(global_bar)
-
-        # Mode tabs (centered)
-        tab_row = QHBoxLayout()
-        tab_row.setContentsMargins(0, 0, 0, 0)
-        tab_row.setSpacing(0)
-        tab_row.addStretch()
-
-        self.edit_btn = QPushButton(qt_t("doc_scan.edit", "Edit"))
-        self.preview_btn = QPushButton(qt_t("doc_scan.preview", "Preview"))
-        for btn in (self.edit_btn, self.preview_btn):
-            btn.setFixedSize(80, 32)
-            btn.setCheckable(True)
-            btn.setEnabled(False)
-            btn.setStyleSheet(_TAB_STYLE)
-        tab_row.addWidget(self.edit_btn)
-        tab_row.addWidget(self.preview_btn)
-        tab_row.addStretch()
-        shell.addLayout(tab_row)
 
         # Edit toolbar (shown only in edit mode)
         self.edit_toolbar = QFrame()
         edit_bar = QHBoxLayout(self.edit_toolbar)
         edit_bar.setContentsMargins(0, 0, 0, 0)
-        edit_bar.setSpacing(8)
+        edit_bar.setSpacing(inline)
 
         self.reset_btn = build_icon_button(
             qt_t("doc_scan.reset", "Reset Corners"), icon_name="refresh-cw", role="secondary"
@@ -635,60 +675,56 @@ class DocScanWindow(QMainWindow):
             edit_bar.addWidget(btn)
             btn.setEnabled(False)
         edit_bar.addStretch()
-        shell.addWidget(self.edit_toolbar)
+        toolbar_layout.addWidget(self.edit_toolbar)
 
         # Preview toolbar (shown only in preview mode)
         self.preview_toolbar = QFrame()
         prev_bar = QHBoxLayout(self.preview_toolbar)
         prev_bar.setContentsMargins(0, 0, 0, 0)
-        prev_bar.setSpacing(6)
+        prev_bar.setSpacing(inline)
 
         self.fit_btn = build_icon_button(
             qt_t("doc_scan.fit", "Fit"), icon_name="maximize", role="secondary"
         )
-        self.zoom_minus_btn = build_icon_button("−", role="secondary")
-        self.zoom_minus_btn.setFixedWidth(36)
+        icon_size = space("icon_button_size")
+        self.zoom_minus_btn = QPushButton("−")
+        self.zoom_minus_btn.setToolTip(qt_t("doc_scan.zoom_out_tip", "Zoom out (-)"))
+        self.zoom_minus_btn.setAccessibleName(qt_t("doc_scan.zoom_out", "Zoom out"))
         self.zoom_display = QLabel("100%")
         self.zoom_display.setAlignment(Qt.AlignCenter)
         self.zoom_display.setFixedWidth(52)
-        self.zoom_display.setStyleSheet("color: #ccc; font-size: 12px;")
-        self.zoom_plus_btn = build_icon_button("+", role="secondary")
-        self.zoom_plus_btn.setFixedWidth(36)
+        self.zoom_plus_btn = QPushButton("+")
+        self.zoom_plus_btn.setToolTip(qt_t("doc_scan.zoom_in_tip", "Zoom in (+)"))
+        self.zoom_plus_btn.setAccessibleName(qt_t("doc_scan.zoom_in", "Zoom in"))
+        for btn in (self.zoom_minus_btn, self.zoom_plus_btn):
+            set_button_role(btn, "icon")
+            # Square on hubs whose stylesheet predates the icon role, too.
+            btn.setFixedSize(icon_size, icon_size)
 
         for w in (self.fit_btn, self.zoom_minus_btn, self.zoom_display, self.zoom_plus_btn):
             prev_bar.addWidget(w)
         prev_bar.addStretch()
         self.preview_toolbar.hide()
-        shell.addWidget(self.preview_toolbar)
+        toolbar_layout.addWidget(self.preview_toolbar)
+        frame.add_section(toolbar)
 
-        # Content area: viewport + optional signature side panel
+        # Content area: the canvas well and the optional signature panel beside it
         content = QHBoxLayout()
         content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(8)
-
-        viewport_card = QFrame()
-        viewport_card.setObjectName("card")
-        vp_layout = QVBoxLayout(viewport_card)
-        vp_layout.setContentsMargins(0, 0, 0, 0)
-        vp_layout.setSpacing(0)
+        content.setSpacing(space("section_gap"))
 
         self.scan_view = ScanView(self.state, self.service)
-        vp_layout.addWidget(self.scan_view)
-        content.addWidget(viewport_card, 1)
+        content.addWidget(self.scan_view, 1)
 
         self.sig_panel = SignaturePanel(self.state, self.service)
         self.sig_panel.hide()
         content.addWidget(self.sig_panel)
 
-        shell.addLayout(content, 1)
+        frame.body.addLayout(content, 1)
 
-        # Status label
-        self.status_label = QLabel("")
-        self.status_label.setStyleSheet("color: #888; font-size: 10px; padding: 2px 0;")
-        shell.addWidget(self.status_label)
-
-        self.size_grip = attach_size_grip(shell, self.window_shell)
-        root.addWidget(self.window_shell)
+        # Bottom row: file info on the left, Export (the one primary) on the right
+        self.status_label = frame.status
+        frame.add_footer_buttons(self.export_btn)
 
     # ── bindings ───────────────────────────────────────────────────────────────
 
@@ -900,12 +936,14 @@ class DocScanWindow(QMainWindow):
     # ── notifications ──────────────────────────────────────────────────────────
 
     def _show_notification(self, text: str) -> None:
+        palette = get_shell_palette()
         self.status_label.setText(text)
-        self.status_label.setStyleSheet("color: #4f4; font-size: 10px; padding: 2px 0; font-weight: bold;")
+        # Label-scoped tint for the "saved" message; cleared back to the shell's status style.
+        self.status_label.setStyleSheet(f"color: {getattr(palette, 'success_fore', palette.success)};")
         self._notify_timer.start(2500)
 
     def _clear_notification(self) -> None:
-        self.status_label.setStyleSheet("color: #888; font-size: 10px; padding: 2px 0;")
+        self.status_label.setStyleSheet("")
         self._refresh()
 
     # ── runtime / geometry ─────────────────────────────────────────────────────
