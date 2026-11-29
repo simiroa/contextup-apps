@@ -7,19 +7,16 @@ from features.audio.audio_toolbox_tasks import (
     SEPARATOR_MODELS,
     SEPARATOR_STEM_MODES,
 )
+from shared._engine.components.shell_layout import field, space
 
 try:
-    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (
         QComboBox,
-        QFrame,
-        QScrollArea,
-        QSizePolicy,
+        QHBoxLayout,
         QSpinBox,
         QStackedWidget,
         QVBoxLayout,
         QWidget,
-        QLabel,
     )
 except ImportError as exc:  # pragma: no cover
     raise ImportError("PySide6 is required for audio_toolbox panels.") from exc
@@ -45,15 +42,9 @@ def build_option_panels() -> AudioToolboxPanels:
     chunk_spin.setSingleStep(60)
     chunk_spin.setSuffix(" sec")
     chunk_spin.setToolTip("Use a chunk duration for long files to reduce peak memory usage.")
-    task_stack.addWidget(
-        _build_scroll_panel(
-            (
-                ("Model", model_combo),
-                ("Stem Mode", stem_mode_combo),
-                ("Chunking", chunk_spin),
-            )
-        )
-    )
+    # The shell's spin box comes out 40 tall (its step buttons); match the combos beside it.
+    chunk_spin.setFixedHeight(space("control_height"))
+    task_stack.addWidget(_build_separation_page(model_combo, stem_mode_combo, chunk_spin))
 
     return AudioToolboxPanels(
         task_stack=task_stack,
@@ -63,40 +54,20 @@ def build_option_panels() -> AudioToolboxPanels:
     )
 
 
-def _build_scroll_panel(fields: tuple[tuple[str, QWidget], ...], extra_widgets: tuple[QWidget, ...] = ()) -> QWidget:
-    panel = QWidget()
-    set_transparent_surface(panel)
-    layout = QVBoxLayout(panel)
+def _build_separation_page(model_combo: QComboBox, stem_mode_combo: QComboBox, chunk_spin: QSpinBox) -> QWidget:
+    """Model on its own row (the names are long), stem mode and chunking side by side."""
+    page = QWidget()
+    # The page sits in a flat section, so it shows the window surface behind it.
+    set_transparent_surface(page)
+    layout = QVBoxLayout(page)
     layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(10)
-    for label, widget in fields:
-        layout.addWidget(_field_block(label, widget))
-    for widget in extra_widgets:
-        layout.addWidget(widget)
-    layout.addStretch(1)
+    layout.setSpacing(space("row_gap"))
+    layout.addWidget(field("Model", model_combo))
 
-    scroll = QScrollArea()
-    scroll.setWidgetResizable(True)
-    scroll.setFrameShape(QFrame.NoFrame)
-    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-    set_transparent_surface(scroll.viewport())
-    set_transparent_surface(panel)
-    scroll.setWidget(panel)
-    return scroll
-
-
-def _field_block(label: str, widget: QWidget) -> QWidget:
-    block = QWidget()
-    set_transparent_surface(block)
-    block.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-    layout = QVBoxLayout(block)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(6)
-    title = QLabel(label)
-    title.setObjectName("eyebrow")
-    title.setMinimumHeight(16)
-    layout.addWidget(title)
-    widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-    widget.setMinimumHeight(max(widget.minimumHeight(), 38))
-    layout.addWidget(widget)
-    return block
+    pair = QHBoxLayout()
+    pair.setContentsMargins(0, 0, 0, 0)
+    pair.setSpacing(space("row_gap"))  # the gap between fields, across as well as down
+    pair.addWidget(field("Stem mode", stem_mode_combo), 1)
+    pair.addWidget(field("Chunking", chunk_spin), 1)
+    layout.addLayout(pair)
+    return page

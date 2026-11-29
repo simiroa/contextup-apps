@@ -4,15 +4,12 @@ import sys
 from pathlib import Path
 
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
     build_shell_stylesheet,
-    get_shell_metrics,
     qt_t,
-    set_badge_role,
-    set_surface_role,
+    set_transparent_surface,
 )
 from shared._engine.components.icon_button import build_icon_button
+from shared._engine.components.shell_layout import build_frame, field, section, space
 from shared._engine.runtime.base_window import BaseAppWindow
 from shared._engine.runtime.service_bridge import ServiceBridge
 from features.audio.audio_toolbox_panels import build_option_panels
@@ -28,20 +25,17 @@ from features.audio.audio_toolbox_tasks import (
 )
 
 try:
-    from PySide6.QtCore import QObject, Qt, Signal
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
         QFileDialog,
         QFrame,
         QHBoxLayout,
-        QLabel,
-        QListWidget,
         QListWidgetItem,
-        QMainWindow,
         QMessageBox,
-        QPushButton,
-        QSlider,
+        QScrollArea,
+        QSizePolicy,
         QVBoxLayout,
         QWidget,
     )
@@ -77,8 +71,8 @@ class AudioToolboxWindow(BaseAppWindow):
 
         self.setWindowTitle(APP_TITLE)
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        self.resize(1180, 840)
-        self.setMinimumSize(980, 760)
+        self.resize(1180, 780)
+        self.setMinimumSize(860, 600)
         self.setStyleSheet(build_shell_stylesheet())
 
         self._build_ui()
@@ -87,43 +81,35 @@ class AudioToolboxWindow(BaseAppWindow):
         self._refresh_all()
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
-        root.setSpacing(m.section_gap)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.header_surface = frame.header
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        # The file count and run state live in the bottom row's status text, not in title-bar
+        # badges (older hubs show those badges only when asked to, so ask for none).
+        self.header_surface.set_header_visibility(show_asset_count=False, show_runtime_status=False)
 
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
+        columns = QHBoxLayout()
+        columns.setContentsMargins(0, 0, 0, 0)
+        columns.setSpacing(space("section_gap"))
+        columns.addWidget(self._build_left_panel(), 10)
+        columns.addWidget(self._build_right_panel(), 13)
+        frame.body.addLayout(columns, 1)
 
-        self.header_surface = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
-        self.header_surface.set_header_visibility(show_subtitle=True, show_asset_count=True, show_runtime_status=True)
-        shell_layout.addWidget(self.header_surface)
-        set_badge_role(self.header_surface.asset_count_badge, "accent")
-        set_badge_role(self.header_surface.runtime_status_badge, "muted")
-
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(m.section_gap)
-        body.addWidget(self._build_left_panel(), 10)
-        body.addWidget(self._build_right_panel(), 13)
-        shell_layout.addLayout(body, 1)
-
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        root.addWidget(self.window_shell)
-
+        # Status on the left of the bottom row, the one primary action on the right.
+        self.status_label = frame.status
+        # Ignored: a long status never widens the window (older hubs use a plain QLabel here).
+        self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.run_btn = build_icon_button(qt_t("audio_toolbox.run", "Run task"), icon_name="play", role="primary")
+        frame.add_footer_buttons(self.run_btn)
 
     def _build_left_panel(self) -> QWidget:
-        panel = QFrame()
-        set_surface_role(panel, "card")
+        panel = QWidget()
+        set_transparent_surface(panel)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(space("section_gap"))
 
         player = build_player_card()
         self.now_playing = player["now_playing"]
@@ -139,57 +125,49 @@ class AudioToolboxWindow(BaseAppWindow):
         self.add_btn = queue["add_btn"]
         self.remove_btn = queue["remove_btn"]
         self.clear_btn = queue["clear_btn"]
-        self.pick_output_btn = queue["pick_output_btn"]
-        self.add_btn.setText(qt_t("audio_toolbox.add", "Add"))
-        self.remove_btn.setText(qt_t("audio_toolbox.remove", "Remove"))
-        self.clear_btn.setText(qt_t("audio_toolbox.clear", "Clear"))
-        self.pick_output_btn.setText(qt_t("audio_toolbox.output_folder", "Output Folder"))
         layout.addWidget(queue["card"], 1)
         return panel
 
     def _build_right_panel(self) -> QWidget:
-        panel = QFrame()
-        set_surface_role(panel, "card")
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(12)
+        """Task settings and Output, two flat sections that scroll when the window is short."""
+        content = QWidget()
+        set_transparent_surface(content)
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(space("section_gap"))
 
-        head = QLabel("Task Settings")
-        head.setObjectName("sectionTitle")
-        layout.addWidget(head)
-
+        task_section, task_layout = section(qt_t("audio_toolbox.task_settings", "Task settings"))
         self.task_combo = QComboBox()
         for task_id, label in TASK_LABELS.items():
             self.task_combo.addItem(label, task_id)
-        layout.addWidget(self.task_combo)
-
-        self.task_card = QFrame()
-        set_surface_role(self.task_card, "subtle")
-        task_card_layout = QVBoxLayout(self.task_card)
-        task_card_layout.setContentsMargins(12, 12, 12, 12)
-        task_card_layout.setSpacing(10)
-
-        task_card_title = QLabel("Options")
-        task_card_title.setObjectName("eyebrow")
-        task_card_layout.addWidget(task_card_title)
+        task_layout.addWidget(field("Task", self.task_combo))
 
         panels = build_option_panels()
         self.task_stack = panels.task_stack
         self.model_combo = panels.model_combo
         self.stem_mode_combo = panels.stem_mode_combo
         self.chunk_spin = panels.chunk_spin
-        task_card_layout.addWidget(self.task_stack, 1)
-        layout.addWidget(self.task_card, 3)
+        task_layout.addWidget(self.task_stack)
+        layout.addWidget(task_section)
 
-        self.run_foldout = AudioRunWidget()
-        layout.addWidget(self.run_foldout, 0)
-        return panel
+        self.output_settings = AudioRunWidget()
+        layout.addWidget(self.output_settings)
+        layout.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        set_transparent_surface(scroll.viewport())
+        scroll.setWidget(content)
+        # Never squeeze the fields narrower than they fit (there is no horizontal scroll bar).
+        scroll.setMinimumWidth(content.minimumSizeHint().width() + scroll.verticalScrollBar().sizeHint().width())
+        return scroll
 
     def _bind_actions(self) -> None:
         self.add_btn.clicked.connect(self._pick_inputs)
         self.remove_btn.clicked.connect(self._remove_selected)
         self.clear_btn.clicked.connect(self._clear_inputs)
-        self.pick_output_btn.clicked.connect(self._browse_output_dir)
         self.file_list.currentRowChanged.connect(self._on_row_changed)
         self.play_btn.clicked.connect(self._play_current)
         self.pause_btn.clicked.connect(self._pause_current)
@@ -200,27 +178,27 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo.currentTextChanged.connect(self._on_model_changed)
         self.stem_mode_combo.currentTextChanged.connect(self._on_stem_mode_changed)
         self.chunk_spin.valueChanged.connect(self._on_chunk_changed)
-        self.run_foldout.toggle_requested.connect(self._toggle_run_foldout)
-        self.run_foldout.output_dir_edit.textChanged.connect(self._on_output_dir_text_changed)
-        self.run_foldout.export_format_combo.currentTextChanged.connect(self._on_export_format_changed)
-        self.run_foldout.browse_requested.connect(self._browse_output_dir)
-        self.run_foldout.source_requested.connect(lambda: self._set_output_mode("source_folder"))
-        self.run_foldout.task_folder_requested.connect(lambda: self._set_output_mode("task_folder"))
-        self.run_foldout.custom_requested.connect(lambda: self._set_output_mode("custom_folder"))
-        self.run_foldout.trim_check.toggled.connect(self._on_trim_toggled)
-        self.run_foldout.trim_start_edit.textChanged.connect(self._on_trim_start_changed)
-        self.run_foldout.trim_end_edit.textChanged.connect(self._on_trim_end_changed)
-        self.run_foldout.run_requested.connect(self._run_task)
+        output = self.output_settings
+        output.output_dir_edit.textChanged.connect(self._on_output_dir_text_changed)
+        output.export_format_combo.currentTextChanged.connect(self._on_export_format_changed)
+        output.browse_requested.connect(self._browse_output_dir)
+        output.source_requested.connect(lambda: self._set_output_mode("source_folder"))
+        output.task_folder_requested.connect(lambda: self._set_output_mode("task_folder"))
+        output.custom_requested.connect(lambda: self._set_output_mode("custom_folder"))
+        output.trim_check.toggled.connect(self._on_trim_toggled)
+        output.trim_start_edit.textChanged.connect(self._on_trim_start_changed)
+        output.trim_end_edit.textChanged.connect(self._on_trim_end_changed)
+        self.run_btn.clicked.connect(self._run_task)
 
     def _sync_controls_from_state(self) -> None:
         self.task_combo.setCurrentIndex(max(0, self.task_combo.findData(self.state.task_type)))
         self.model_combo.setCurrentText(self.state.model)
         self.stem_mode_combo.setCurrentText(self.state.stem_mode)
         self.chunk_spin.setValue(self.state.chunk_duration)
-        self.run_foldout.output_dir_edit.setText(str(self.state.custom_output_dir or ""))
-        self.run_foldout.trim_start_edit.setText(self.state.trim_start)
-        self.run_foldout.trim_end_edit.setText(self.state.trim_end)
-        self.run_foldout.set_trim_enabled(self.state.trim_enabled)
+        self.output_settings.output_dir_edit.setText(str(self.state.custom_output_dir or ""))
+        self.output_settings.trim_start_edit.setText(self.state.trim_start)
+        self.output_settings.trim_end_edit.setText(self.state.trim_end)
+        self.output_settings.set_trim_enabled(self.state.trim_enabled)
         self._refresh_export_format_controls()
 
     def _refresh_all(self) -> None:
@@ -259,7 +237,7 @@ class AudioToolboxWindow(BaseAppWindow):
         self.task_stack.setCurrentIndex(0)
 
     def _refresh_export_format_controls(self) -> None:
-        combo = self.run_foldout.export_format_combo
+        combo = self.output_settings.export_format_combo
         combo.blockSignals(True)
         combo.clear()
         task = self.state.task_type
@@ -268,48 +246,34 @@ class AudioToolboxWindow(BaseAppWindow):
         if task in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
             combo.setCurrentText(self.state.separator_output_format)
         combo.blockSignals(False)
-        combo.setVisible(bool(formats))
+        self.output_settings.format_field.setVisible(bool(formats))
 
     def _refresh_output_mode(self) -> None:
-        self.run_foldout.source_btn.setChecked(self.state.output_mode == "source_folder")
-        self.run_foldout.task_folder_btn.setChecked(self.state.output_mode == "task_folder")
-        self.run_foldout.custom_btn.setChecked(self.state.output_mode == "custom_folder")
-        self.run_foldout.output_dir_edit.setEnabled(self.state.output_mode == "custom_folder")
-        self.run_foldout.set_trim_enabled(self.state.trim_enabled)
+        self.output_settings.source_btn.setChecked(self.state.output_mode == "source_folder")
+        self.output_settings.task_folder_btn.setChecked(self.state.output_mode == "task_folder")
+        self.output_settings.custom_btn.setChecked(self.state.output_mode == "custom_folder")
+        self.output_settings.output_dir_edit.setEnabled(self.state.output_mode == "custom_folder")
+        self.output_settings.set_trim_enabled(self.state.trim_enabled)
+
+    def _status_text(self) -> str:
+        """One line for the bottom row: the run state, then the queue count or progress."""
+        parts = [self.state.status_text or "Ready"]
+        if not self.state.is_processing:
+            count = len(self.state.files)
+            parts.append(f"{count} file{'s' if count != 1 else ''} queued")
+        return " · ".join(parts)
 
     def _refresh_status(self) -> None:
-        tone = "accent"
-        runtime_badge = "Ready"
-        if self.state.error_message:
-            tone = "error"
-            runtime_badge = "Error"
-        elif self.state.is_processing:
-            tone = "warning"
-            runtime_badge = "Working"
-        elif self.state.completed_count and self.state.completed_count == self.state.total_count:
-            tone = "success"
-            runtime_badge = "Complete"
-        set_badge_role(self.header_surface.runtime_status_badge, tone)
-        self.header_surface.runtime_status_badge.setText(runtime_badge)
-        self.run_foldout.progress_label.setText(f"{self.state.completed_count} / {self.state.total_count}")
-        self.run_foldout.status_label.setText(self.state.status_text or "Ready")
+        self.status_label.setText(self._status_text())
+        # The detail (current file, first error) goes in the tooltip, not the one-line status.
         detail = self.state.detail_text or self.state.error_message or ""
-        self.run_foldout.detail_label.setText(detail)
-        self.run_foldout.detail_label.setVisible(self.run_foldout._expanded and bool(detail))
-        total = self.state.total_count or len(self.state.files)
-        if total:
-            self.run_foldout.progress_label.setText(f"{self.state.completed_count}/{total}")
-        else:
-            self.run_foldout.progress_label.setText(f"{len(self.state.files)} items")
+        self.status_label.setToolTip("\n".join(part for part in (self._status_text(), detail) if part))
         can_run = bool(self.state.files) and not self.state.is_processing
-        self.run_foldout.run_btn.setEnabled(can_run)
+        self.run_btn.setEnabled(can_run)
         self.remove_btn.setEnabled(self._current_path() is not None and not self.state.is_processing)
         self.clear_btn.setEnabled(bool(self.state.files) and not self.state.is_processing)
-        tooltip = self._build_summary_tooltip()
-        self.run_foldout.run_btn.setToolTip(tooltip)
-        self.run_foldout.export_format_combo.setToolTip("Export format")
-        self.run_foldout.toggle_btn.setToolTip("Output settings")
-        self.pick_output_btn.setToolTip(tooltip)
+        self.run_btn.setToolTip(self._build_summary_tooltip())
+        self.output_settings.export_format_combo.setToolTip("Export format")
 
     def _current_path(self) -> Path | None:
         if 0 <= self.state.selected_index < len(self.state.files):
@@ -332,7 +296,7 @@ class AudioToolboxWindow(BaseAppWindow):
         if not folder:
             return
         self.state.custom_output_dir = Path(folder)
-        self.run_foldout.output_dir_edit.setText(folder)
+        self.output_settings.output_dir_edit.setText(folder)
         self._set_output_mode("custom_folder")
 
     def _on_row_changed(self, index: int) -> None:
@@ -363,7 +327,7 @@ class AudioToolboxWindow(BaseAppWindow):
 
     def _on_trim_toggled(self, checked: bool) -> None:
         self.state.trim_enabled = checked
-        self.run_foldout.set_trim_enabled(checked)
+        self.output_settings.set_trim_enabled(checked)
         self._refresh_status()
 
     def _on_trim_start_changed(self, value: str) -> None:
@@ -378,26 +342,26 @@ class AudioToolboxWindow(BaseAppWindow):
         self.state.output_mode = mode
         if mode != "custom_folder":
             self.state.custom_output_dir = None
-            self.run_foldout.output_dir_edit.blockSignals(True)
-            self.run_foldout.output_dir_edit.setText("")
-            self.run_foldout.output_dir_edit.blockSignals(False)
-        elif not self.run_foldout.output_dir_edit.text().strip() and self.state.custom_output_dir:
-            self.run_foldout.output_dir_edit.blockSignals(True)
-            self.run_foldout.output_dir_edit.setText(str(self.state.custom_output_dir))
-            self.run_foldout.output_dir_edit.blockSignals(False)
+            self.output_settings.output_dir_edit.blockSignals(True)
+            self.output_settings.output_dir_edit.setText("")
+            self.output_settings.output_dir_edit.blockSignals(False)
+        elif not self.output_settings.output_dir_edit.text().strip() and self.state.custom_output_dir:
+            self.output_settings.output_dir_edit.blockSignals(True)
+            self.output_settings.output_dir_edit.setText(str(self.state.custom_output_dir))
+            self.output_settings.output_dir_edit.blockSignals(False)
         self._refresh_output_mode()
         self._refresh_preview()
 
     def _on_output_dir_text_changed(self) -> None:
         if self.state.output_mode != "custom_folder":
             return
-        raw_path = self.run_foldout.output_dir_edit.text().strip()
+        raw_path = self.output_settings.output_dir_edit.text().strip()
         self.state.custom_output_dir = Path(raw_path) if raw_path else None
         self._refresh_status()
 
     def _run_task(self) -> None:
         if self.state.output_mode == "custom_folder":
-            raw_path = self.run_foldout.output_dir_edit.text().strip()
+            raw_path = self.output_settings.output_dir_edit.text().strip()
             if not raw_path:
                 QMessageBox.warning(self, APP_TITLE, "Choose a custom output folder first.")
                 return
@@ -412,10 +376,6 @@ class AudioToolboxWindow(BaseAppWindow):
                 QMessageBox.warning(self, APP_TITLE, "\n".join(errors[:5]))
             elif self.state.last_output_path is not None:
                 QMessageBox.information(self, APP_TITLE, f"Finished.\nLast output:\n{self.state.last_output_path}")
-
-    def _toggle_run_foldout(self) -> None:
-        self.run_foldout.set_expanded(not self.run_foldout._expanded)
-        self._refresh_export_format_controls()
 
     def _build_summary_tooltip(self) -> str:
         current = self._current_path()
