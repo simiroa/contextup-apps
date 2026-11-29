@@ -3,27 +3,41 @@ from __future__ import annotations
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QPushButton
 
-from contexthub.ui.qt.shell import set_button_role
+from contexthub.ui.qt.shell import get_shell_metrics, get_shell_palette, set_button_role
 from shared._engine.components.icon_utils import get_icon
+
+_FILLED_ROLES = ("primary",)
+
+
+def _icon_color(role: str) -> str:
+    """Icon tint that matches the button's text colour for its role."""
+    p = get_shell_palette()
+    if role in _FILLED_ROLES:
+        return p.accent_text
+    if role == "danger":
+        return getattr(p, "error_fore", p.error)
+    if role == "success":
+        return getattr(p, "success_fore", p.success)
+    return getattr(p, "text_secondary", p.text_muted)
 
 
 def build_icon_button(
     text: str,
     icon_name: str | None = None,
     role: str = "primary",
-    is_icon_only: bool = False
+    is_icon_only: bool = False,
 ) -> QPushButton:
-    """
-    Creates a standardized QPushButton infused with an optional Lucide SVG icon.
-    Automatically applies the context hub 'role' style and colors the icon to match.
-    
+    """A QPushButton with an optional Lucide icon, styled by the shell's button role.
+
     Args:
-        text: Text to display on the button (or tooltip if is_icon_only is True).
-        icon_name: The name of the lucide SVG (e.g., "play", "trash-2").
-        role: Button role ("primary", "secondary", "ghost", "danger", etc.).
-        is_icon_only: If True, hides text and sets it as the native tooltip.
+        text: Button text, or the tooltip when the button is icon-only.
+        icon_name: Lucide SVG name (e.g. "play", "trash-2").
+        role: "primary", "secondary", "ghost", "danger", "icon" or "segment".
+        is_icon_only: Show only the icon (text becomes the tooltip). A button with no text
+            is icon-only too. Icon-only buttons are square at the control height (36).
     """
-    if is_icon_only or not text:
+    icon_only = is_icon_only or not text
+    if icon_only:
         button = QPushButton()
         if text:
             button.setToolTip(text)
@@ -31,22 +45,16 @@ def build_icon_button(
         button = QPushButton(f" {text}" if icon_name else text)
 
     if icon_name:
-        # Determine the color to blend the icon naturally against the button background
-        icon_color = "#ffffff" if role in ("primary", "danger", "success") else "#94a3b8"
-        button.setIcon(get_icon(icon_name, color=icon_color))
-        
-        # Determine icon size based on button type
-        if not text or is_icon_only:
-            sz = QSize(*button.m.icon_size_sm) if hasattr(button, 'm') else QSize(18, 18)
-        else:
-            sz = QSize(*button.m.icon_size_sm) if hasattr(button, 'm') else QSize(16, 16)
-        button.setIconSize(sz)
+        button.setIcon(get_icon(icon_name, color=_icon_color(role)))
+        button.setIconSize(QSize(18, 18) if icon_only else QSize(16, 16))
 
-    button.setObjectName(role)
+    # The role goes on a property only. An objectName equal to the role made ID selectors
+    # outrank the shell's state rules (a disabled primary stayed blue).
     set_button_role(button, role)
-    
-    # Force alignment for iconic buttons
-    if not text or is_icon_only:
-        button.setFixedSize(26, 26) # Match shell metrics input_min_height
-    
+    if icon_only:
+        size = getattr(get_shell_metrics(), "icon_button_size", 36)
+        button.setProperty("iconOnly", True)
+        button.setFixedSize(size, size)
+        button.style().unpolish(button)
+        button.style().polish(button)
     return button

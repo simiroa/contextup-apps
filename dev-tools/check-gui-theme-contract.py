@@ -24,8 +24,6 @@ BANNED_PANELS_RE = re.compile(r"\b(?:" + "|".join(BANNED_PANELS) + r")\b")
 
 
 EXEMPT_COLOR_OWNERS = {
-    Path("ai/_engine/features/ai/subtitle_qc_qt_app.py"): "needs a near-full rewrite; keep as approved exception until rebuilt",
-    Path("ai_lite/_engine/features/versus_up/versus_up_qt_widgets.py"): "needs a near-full rewrite; keep as approved exception until rebuilt",
 }
 
 SKIP_PARTS = {
@@ -135,6 +133,55 @@ def check_raw_color_drift() -> list[CheckMessage]:
                 )
     return messages
 
+ALLOWED_RADII = {0, 4, 6, 8, 16}
+RADIUS_RE = re.compile(r"border-radius:\s*(\d+)px")
+FONT_PX_RE = re.compile(r"font-size:\s*\d+(?:px|pt)")
+FONT_CALL_RE = re.compile(r"\.(?:setPointSize|setPixelSize|setPointSizeF)\(\s*\d|QFont\(\s*[\"']")
+LITERAL_MARGIN_RE = re.compile(r"setContentsMargins\(\s*([1-9]\d*)\s*,")
+LITERAL_SPACING_RE = re.compile(r"setSpacing\(\s*([1-9]\d*)\s*\)")
+UPPER_LABEL_RE = re.compile(r"QLabel\([^)]*\.upper\(\)")
+BUTTON_RE = re.compile(r"\bQ(?:Push|Tool)Button\(")
+ROLE_RE = re.compile(r"set_button_role\(|setProperty\(\s*[\"']buttonRole[\"']|build_icon_button\(|objectName\([\"']windowChrome")
+
+
+def _is_qt_ui_file(rel: Path) -> bool:
+    name = rel.name
+    return "_qt_" in name or name.endswith("_qt.py") or rel.parts[-2:] == ("localsrv", "window.py")
+
+
+def check_design_rules() -> list[CheckMessage]:
+    """Report-only notes for the layout rules in agent-docs/gui-runtime-contract.md.
+
+    These never change the exit code: the rules are defaults, and an app may keep its own way
+    with a one-line reason.
+    """
+    notes: list[CheckMessage] = []
+    for path in _iter_python_paths():
+        rel = path.relative_to(REPO_ROOT)
+        if not _is_qt_ui_file(rel):
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for line_no, line in enumerate(text.splitlines(), start=1):
+            for match in RADIUS_RE.finditer(line):
+                if int(match.group(1)) not in ALLOWED_RADII:
+                    notes.append(CheckMessage("NOTE", rel, line_no, f"radius {match.group(1)}px is off the scale (16/8/6/4)"))
+            if FONT_PX_RE.search(line) or FONT_CALL_RE.search(line):
+                notes.append(CheckMessage("NOTE", rel, line_no, "literal font size or family; use the shell's type objectNames"))
+            margin = LITERAL_MARGIN_RE.search(line)
+            if margin:
+                notes.append(CheckMessage("NOTE", rel, line_no, f"literal margin {margin.group(1)}; use a spacing slot (shell_layout.space)"))
+            spacing = LITERAL_SPACING_RE.search(line)
+            if spacing:
+                notes.append(CheckMessage("NOTE", rel, line_no, f"literal spacing {spacing.group(1)}; use a spacing slot"))
+            if UPPER_LABEL_RE.search(line):
+                notes.append(CheckMessage("NOTE", rel, line_no, "upper-cased label; labels are sentence case"))
+        buttons = len(BUTTON_RE.findall(text))
+        roles = len(ROLE_RE.findall(text))
+        if buttons > roles:
+            notes.append(CheckMessage("NOTE", rel, 1, f"{buttons} buttons, {roles} role assignments; give each button a role"))
+    return notes
+
+
 def check_deleted_panels() -> list[CheckMessage]:
     messages: list[CheckMessage] = []
     for path in _iter_python_paths():
@@ -159,13 +206,19 @@ def main() -> int:
         action="store_true",
         help="Print approved legacy exceptions in addition to drift warnings.",
     )
+    parser.add_argument(
+        "--design",
+        action="store_true",
+        help="Also list report-only notes for the layout rules (radii, font sizes, literal spacing, button roles).",
+    )
     args = parser.parse_args()
 
     errors = check_manifest_shared_theme()
     errors.extend(check_deleted_panels())
     warnings = check_raw_color_drift()
+    notes = check_design_rules() if args.design else []
 
-    for msg in errors + warnings:
+    for msg in errors + warnings + notes:
         if msg.level == "EXEMPT" and not args.show_exemptions:
             continue
         print(f"{msg.level} {msg.path}:{msg.line} {msg.message}")
@@ -174,6 +227,7 @@ def main() -> int:
     warning_count = sum(1 for msg in warnings if msg.level == "WARN")
     print(
         f"Summary: errors={len(errors)} warnings={warning_count} exemptions={exempt_count} "
+        f"design_notes={len(notes) if args.design else 'not checked (--design)'} "
         f"fail_on_warning={'yes' if args.fail_on_warning else 'no'}"
     )
 
