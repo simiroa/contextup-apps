@@ -6,6 +6,7 @@ resolver = "2"
 members = [
     "crates/ctx-app",
     "apps/youtube_downloader/src-tauri",
+    "apps/local_servers/src-tauri",
 ]
 
 [workspace.package]

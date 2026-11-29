@@ -82,7 +82,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 | `image_compare` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 내장 `image_compare`(같은 id)로 옮김. 2026-11-29 제거 |
 | `merge_to_exr`, `split_exr` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 Texture Toolkit EXR Pack/Split으로 흡수. 2026-11-29 제거 |
 | `comfyui_dashboard` | 0 (삭제됨) | `local_servers`의 ComfyUI 고정 항목으로 대체. `comfyui/` 카테고리와 함께 2026-11-28 제거 |
-| `local_servers` | 2 | 필요할 때 여는 도구. psutil 기반, 관리자 권한 없음 |
+| `local_servers` | 3 | 필요할 때 여는 도구. Windows TCP 표와 프로세스 정보만 읽고 관리자 권한 없음. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `monitor_widget` | 3 | 상주 위젯, 관리자 권한 필요 |
 
 ## 4. 결정 기록
@@ -96,7 +96,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 
 ## 5. 포트 앱 범위 (`utilities/local_servers`)
 
-`comfyui_dashboard`를 대체한 마켓 파이썬 앱의 범위다.
+`comfyui_dashboard`를 대체한 마켓 앱의 범위다.
 
 | 넣는다 | 뺀다 |
 |---|---|

@@ -75,7 +75,7 @@
         "id": "local_servers",
         "name": "Local Servers",
         "description": "See the web servers running on this PC, open them in one click, and start or stop the ones you pin (ComfyUI included).",
-        "version": "1.0.2",
+        "version": "2.0.0",
         "category": "utilities",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/local_servers/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/local_servers.zip"
