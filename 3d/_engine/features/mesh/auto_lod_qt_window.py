@@ -7,16 +7,13 @@ from pathlib import Path
 
 from contexthub.ui.qt.panels import FixedParameterPanel
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
     apply_app_icon,
-    attach_size_grip,
     build_shell_stylesheet,
-    get_shell_metrics,
     refresh_runtime_preferences,
     runtime_settings_signature,
     set_button_role,
-    set_surface_role,
 )
+from shared._engine.components.shell_layout import build_frame, panel, row, section, space
 
 from .auto_lod_logic import AutoLodSpec, allowed_extensions, supports_path
 from .auto_lod_service import AutoLodService
@@ -78,52 +75,32 @@ class AutoLodWindow(QMainWindow):
         self._runtime_timer.start()
 
     def _build_ui(self) -> None:
-        metrics = get_shell_metrics()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(metrics.shell_margin, metrics.shell_margin, metrics.shell_margin, metrics.shell_margin)
-        shell_layout.setSpacing(metrics.section_gap)
-
-        self.header_surface = HeaderSurface(self, self.spec.title, self.spec.subtitle, self.app_root)
+        frame = build_frame(self, self.spec.title, self.spec.subtitle, self.app_root)
+        self.frame = frame
+        self.header_surface = frame.header
         self.header_surface.open_webui_btn.hide()
-        self.header_surface.set_header_visibility(show_subtitle=False, show_asset_count=False, show_runtime_status=True)
-        shell_layout.addWidget(self.header_surface)
 
-        self.dependency_card = QFrame()
-        self.dependency_card.setObjectName("card")
-        dependency_layout = QVBoxLayout(self.dependency_card)
-        dependency_layout.setContentsMargins(metrics.panel_padding, metrics.panel_padding, metrics.panel_padding, metrics.panel_padding)
+        # Shown only when the mesh processor is missing: a warning panel above the sections.
+        self.dependency_card, dependency_layout = panel(tone="warning")
+        dependency_layout.setSpacing(space("label_gap"))
         self.dependency_title = QLabel()
-        self.dependency_title.setObjectName("sectionTitle")
+        self.dependency_title.setObjectName("title")
         self.dependency_detail = QLabel()
         self.dependency_detail.setObjectName("summaryText")
         self.dependency_detail.setWordWrap(True)
         dependency_layout.addWidget(self.dependency_title)
         dependency_layout.addWidget(self.dependency_detail)
-        shell_layout.addWidget(self.dependency_card)
+        frame.add_section(self.dependency_card)
 
-        source_card = QFrame()
-        source_card.setObjectName("card")
-        source_layout = QVBoxLayout(source_card)
-        source_layout.setContentsMargins(metrics.panel_padding, metrics.panel_padding, metrics.panel_padding, metrics.panel_padding)
-        source_layout.setSpacing(8)
-        source_title = QLabel("Models")
-        source_title.setObjectName("sectionTitle")
-        source_layout.addWidget(source_title)
-
+        source_card, source_layout = section("Models")
         list_row = QHBoxLayout()
-        self.model_list = QListWidget()
+        list_row.setSpacing(space("inline_gap"))
+        self.model_list = QListWidget()  # a well, from the shell's list style
         self.model_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.model_list.setMinimumHeight(150)
-        set_surface_role(self.model_list, "subtle")
         list_row.addWidget(self.model_list, 1)
         list_actions = QVBoxLayout()
+        list_actions.setSpacing(space("inline_gap"))
         self.add_button = QPushButton("+")
         self.add_button.setToolTip("Add model files")
         self.add_button.setAccessibleName("Add model files")
@@ -131,19 +108,18 @@ class AutoLodWindow(QMainWindow):
         self.remove_button.setToolTip("Remove selected models")
         self.remove_button.setAccessibleName("Remove selected models")
         for button in (self.add_button, self.remove_button):
-            button.setFixedWidth(36)
-            set_button_role(button, "secondary")
+            set_button_role(button, "icon")
             list_actions.addWidget(button)
         list_actions.addStretch(1)
         list_row.addLayout(list_actions)
-        source_layout.addLayout(list_row)
+        source_layout.addLayout(list_row, 1)
         self.source_hint = QLabel("Add files or drop them here.")
         self.source_hint.setObjectName("summaryText")
         source_layout.addWidget(self.source_hint)
-        shell_layout.addWidget(source_card, 1)
+        frame.add_section(source_card, 1)
 
         self.param_panel = FixedParameterPanel(
-            title="LOD Settings",
+            title="LOD settings",
             description="Each level is reduced from the previous level.",
             preset_label="Preset",
         )
@@ -157,35 +133,24 @@ class AutoLodWindow(QMainWindow):
         self.iterations_spin = QSpinBox()
         self.iterations_spin.setRange(1, 10)
         self.iterations_spin.setValue(6)
-        self.param_panel.add_field("Decimation Scale", self.scale_spin)
+        self.param_panel.add_field("Decimation scale", self.scale_spin)
         self.param_panel.add_field("Iterations", self.iterations_spin)
-        shell_layout.addWidget(self.param_panel)
+        frame.add_section(self.param_panel)
 
-        run_card = QFrame()
-        run_card.setObjectName("card")
-        run_layout = QVBoxLayout(run_card)
-        run_layout.setContentsMargins(metrics.panel_padding, metrics.panel_padding, metrics.panel_padding, metrics.panel_padding)
-        run_layout.setSpacing(8)
-        self.status_label = QLabel("Ready")
-        self.status_label.setObjectName("summaryText")
+        # Progress sits at the end of the body; status and actions share the bottom row.
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setTextVisible(False)
-        action_row = QHBoxLayout()
+        frame.body.addWidget(self.progress_bar)
+        self.status_label = frame.status
+        self.status_label.setText("Ready")
         self.reveal_button = QPushButton("Open Output")
         set_button_role(self.reveal_button, "secondary")
         self.run_button = QPushButton(self.spec.primary_action)
         set_button_role(self.run_button, "primary")
-        action_row.addWidget(self.reveal_button)
-        action_row.addStretch(1)
-        action_row.addWidget(self.run_button)
-        run_layout.addWidget(self.status_label)
-        run_layout.addWidget(self.progress_bar)
-        run_layout.addLayout(action_row)
-        shell_layout.addWidget(run_card)
-
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        root.addWidget(self.window_shell)
+        frame.add_footer_buttons(self.reveal_button, self.run_button)
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
 
     def _bind_actions(self) -> None:
         self.progress_reported.connect(self._handle_progress)
@@ -230,7 +195,6 @@ class AutoLodWindow(QMainWindow):
         self.dependency_title.setText(str(self._dependency_status.get("title") or ""))
         self.dependency_detail.setText(str(self._dependency_status.get("detail") or ""))
         self.dependency_card.setVisible(not available)
-        self.header_surface.runtime_status_badge.setText("Ready" if available else "Mesh Processor Missing")
         count = self.model_list.count()
         self.source_hint.setText(f"{count} model{'s' if count != 1 else ''} selected" if count else "Add files or drop them here.")
         self.run_button.setText("Processing..." if self.is_processing else self.spec.primary_action)

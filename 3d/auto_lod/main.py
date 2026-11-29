@@ -11,7 +11,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from runtime_bootstrap import resolve_shared_runtime
-from contexthub.utils.startup_errors import format_startup_error
 
 SHARED_ROOT, SHARED_PACKAGE_ROOT = resolve_shared_runtime(APP_ROOT)
 for entry in (ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):
@@ -19,6 +18,9 @@ for entry in (ENGINE_ROOT, SHARED_ROOT, SHARED_PACKAGE_ROOT):
         path_str = str(entry)
         if path_str not in sys.path:
             sys.path.insert(0, path_str)
+
+# Only importable once the shared runtime is on sys.path (a direct launch has no PYTHONPATH).
+from contexthub.utils.startup_errors import format_startup_error  # noqa: E402
 
 if not os.environ.get("CTX_APP_ROOT"):
     os.environ["CTX_APP_ROOT"] = str(APP_ROOT)
