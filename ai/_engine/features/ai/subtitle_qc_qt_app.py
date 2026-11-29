@@ -4,8 +4,7 @@ import sys
 from pathlib import Path
 
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
+    ElidedLabel,
     apply_app_icon,
     build_shell_stylesheet,
     get_shell_metrics,
@@ -19,30 +18,28 @@ from contexthub.ui.qt.shell import (
 from features.ai.subtitle_qc_document_logic import format_timestamp
 from features.ai.subtitle_qc_qt_components import MediaPreviewHost, QueueDialog, ServiceBridge
 from features.ai.subtitle_qc_service import SubtitleQcService
+from shared._engine.components.icon_button import build_icon_button
+from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space
 from shared._engine.runtime.base_window import BaseAppWindow
 
 try:
-    from PySide6.QtCore import Qt, QSettings, QTimer, QUrl, Slot
+    from PySide6.QtCore import Qt, QSettings, QSize, QTimer, QUrl, Slot
     from PySide6.QtGui import QAction, QColor, QTextCursor
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
         QFileDialog,
-        QFrame,
-        QHBoxLayout,
         QLabel,
         QLineEdit,
-        QMainWindow,
         QMenu,
         QPushButton,
+        QSizePolicy,
         QSlider,
         QSplitter,
-        QStatusBar,
         QTextEdit,
         QToolButton,
         QVBoxLayout,
         QWidget,
-        QStyle,
     )
 except ImportError as exc:  # pragma: no cover
     raise ImportError("PySide6 is required for subtitle_qc.") from exc
@@ -76,6 +73,33 @@ def _document_has_timestamps(document) -> bool:
     return any(float(segment.end) > float(segment.start) for segment in getattr(document, "segments", []))
 
 
+def _hint_label(text: str) -> QLabel:
+    """Muted text that takes the free width of its row and elides, so a long file name
+    never raises the window's minimum width."""
+    label = ElidedLabel(text)
+    label.setObjectName("summaryText")
+    label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+    return label
+
+
+def _inline_label(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setObjectName("fieldLabel")
+    return label
+
+
+class _TitleLabel(ElidedLabel):
+    """A heading that asks for its full text width, and elides when its row is too short."""
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        margins = self.contentsMargins()
+        width = self.fontMetrics().horizontalAdvance(self.full_text()) + margins.left() + margins.right()
+        return QSize(width + 1, super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        return QSize(0, super().minimumSizeHint().height())
+
+
 class MeetingNotesWindow(BaseAppWindow):
     APP_ID = "subtitle_qc"
 
@@ -95,6 +119,8 @@ class MeetingNotesWindow(BaseAppWindow):
         self._last_ai_summary_asset: str | None = None
         self._search_matches: list[tuple[int, int]] = []
         self._search_match_index = -1
+        self._flash_token = 0
+        self._flash_active = False
 
         self.media_available = HAS_MULTIMEDIA
         if self.media_available:
@@ -106,8 +132,9 @@ class MeetingNotesWindow(BaseAppWindow):
             self.audio_output = None
 
         self.setWindowTitle(APP_TITLE)
-        self.resize(1680, 980)
-        self.setMinimumSize(1420, 860)
+        # Wide default; the minimum fits a laptop. BaseAppWindow restores the saved geometry.
+        self.resize(1240, 780)
+        self.setMinimumSize(960, 640)
         self.setStyleSheet(build_shell_stylesheet())
 
         self._build_ui()
@@ -122,60 +149,48 @@ class MeetingNotesWindow(BaseAppWindow):
         self._runtime_timer.start()
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(m.section_gap)
-
-        shell = QFrame()
-        shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
-
-        self.header = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root, show_webui=False)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.app_frame = frame
+        self.header = frame.header
         self.header.open_webui_btn.hide()
-        shell_layout.addWidget(self.header)
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
 
         splitter = QSplitter(Qt.Horizontal)
         splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(6)
+        splitter.setHandleWidth(space("section_gap"))
         splitter.addWidget(self._build_center_panel())
         splitter.addWidget(self._build_right_panel())
         splitter.setStretchFactor(0, 10)
         splitter.setStretchFactor(1, 4)
-        splitter.setSizes([1160, 420])
-        shell_layout.addWidget(splitter, 1)
+        splitter.setSizes([820, 380])
+        frame.add_section(splitter, 1)
 
-        self.size_grip = attach_size_grip(shell_layout, shell)
-
-        root.addWidget(shell)
-        self.setStatusBar(QStatusBar())
+        # Bottom row: status text on the left; the transcription run (the window's one
+        # primary action) and its Cancel on the right.
+        self.status_label = frame.status
+        self.cancel_btn = QPushButton("Cancel")
+        set_button_role(self.cancel_btn, "secondary")
+        self.cancel_btn.setToolTip("Stop the running transcription.")
+        self.run_btn = QPushButton("Run Selected")
+        set_button_role(self.run_btn, "primary")
+        frame.add_footer_buttons(self.cancel_btn, self.run_btn)
 
     def _build_center_panel(self) -> QWidget:
-        m = get_shell_metrics()
-        panel = QFrame()
-        panel.setObjectName("card")
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(m.panel_padding, m.panel_padding, m.panel_padding, m.panel_padding)
-        layout.setSpacing(10)
+        column, layout = section()
 
-        header_row = QHBoxLayout()
-        self.preview_name = QLabel("Procissing")
+        header_row = row()
+        self.preview_name = _TitleLabel("Processing")
         self.preview_name.setObjectName("sectionTitle")
         self.summary_status = QLabel("Ready")
         self.summary_mode = QLabel("Selected")
-        self.summary_focus = QLabel("No meeting selected")
+        self.summary_focus = _hint_label("No meeting selected")
         self.files_btn = QPushButton("Queue")
         set_button_role(self.files_btn, "secondary")
         self.files_btn.setToolTip("Open the meeting queue to add, remove, or switch recordings.")
         for widget in (self.summary_status, self.summary_mode):
             set_badge_role(widget, "muted")
-        self.summary_focus.setObjectName("summaryText")
         header_row.addWidget(self.preview_name, 0)
-        header_row.addSpacing(8)
         header_row.addWidget(self.summary_status, 0)
         header_row.addWidget(self.summary_mode, 0)
         header_row.addWidget(self.summary_focus, 1)
@@ -191,27 +206,26 @@ class MeetingNotesWindow(BaseAppWindow):
             self.media_player.setVideoOutput(self.preview_host._video_widget)
         layout.addWidget(self.preview_host)
 
-        editor_card = QFrame()
-        editor_card.setObjectName("subtlePanel")
-        editor_layout = QVBoxLayout(editor_card)
-        editor_layout.setContentsMargins(12, 12, 12, 12)
-        editor_layout.setSpacing(10)
-
-        editor_toolbar = QHBoxLayout()
-        self.transcript_status = QLabel("No transcript yet")
-        self.transcript_status.setObjectName("summaryText")
+        transcript_title = QLabel("Transcript")
+        transcript_title.setObjectName("sectionTitle")
+        self.transcript_status = _hint_label("No transcript yet")
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("Search transcript")
         self.search_edit.setClearButtonEnabled(True)
         self.search_count_label = QLabel("0")
         self.search_count_label.setObjectName("summaryText")
-        self.search_prev_btn = QPushButton()
-        self.search_next_btn = QPushButton()
-        self.insert_time_btn = QPushButton()
+        self.search_prev_btn = build_icon_button("Find previous match", "chevron-up", "icon", is_icon_only=True)
+        self.search_next_btn = build_icon_button("Find next match", "chevron-down", "icon", is_icon_only=True)
+        self.insert_time_btn = build_icon_button(
+            "Insert the current playback time into the transcript.", "history", "icon", is_icon_only=True
+        )
         self.sync_transcript_btn = QPushButton("Sync")
+        set_button_role(self.sync_transcript_btn, "secondary")
         self.export_btn = QToolButton()
         self.export_btn.setText("Export")
         self.export_btn.setPopupMode(QToolButton.InstantPopup)
+        set_button_role(self.export_btn, "secondary")
+        self.export_btn.setFixedHeight(space("control_height"))  # a text QToolButton is 3px taller otherwise
         self.export_menu = QMenu(self)
         self.copy_transcript_action = QAction("Copy Transcript", self)
         self.open_folder_action = QAction("Open Folder", self)
@@ -225,50 +239,32 @@ class MeetingNotesWindow(BaseAppWindow):
         ):
             self.export_menu.addAction(action)
         self.export_btn.setMenu(self.export_menu)
-        for button in (
-            self.search_prev_btn,
-            self.search_next_btn,
-            self.insert_time_btn,
-            self.sync_transcript_btn,
-        ):
-            set_button_role(button, "secondary")
-        set_button_role(self.export_btn, "secondary")
-        self.search_prev_btn.setIcon(self.style().standardIcon(QStyle.SP_ArrowBack))
-        self.search_next_btn.setIcon(self.style().standardIcon(QStyle.SP_ArrowForward))
-        self.insert_time_btn.setIcon(self.style().standardIcon(QStyle.SP_FileDialogDetailedView))
-        self.search_prev_btn.setToolTip("Find previous match")
-        self.search_next_btn.setToolTip("Find next match")
-        self.insert_time_btn.setToolTip("Insert the current playback time into the transcript.")
         self.sync_transcript_btn.setToolTip("Apply your edited transcript text back into the structured transcript before running AI summary or saving.")
         self.export_btn.setToolTip("Copy or save the current transcript and notes.")
+
+        editor_toolbar = row()
+        editor_toolbar.addWidget(transcript_title)
         editor_toolbar.addWidget(self.transcript_status, 1)
         editor_toolbar.addWidget(self.search_edit, 1)
-        editor_toolbar.addWidget(self.search_count_label, 0)
+        editor_toolbar.addWidget(self.search_count_label)
         editor_toolbar.addWidget(self.search_prev_btn)
         editor_toolbar.addWidget(self.search_next_btn)
         editor_toolbar.addWidget(self.insert_time_btn)
         editor_toolbar.addWidget(self.sync_transcript_btn)
         editor_toolbar.addWidget(self.export_btn)
-        editor_layout.addLayout(editor_toolbar)
+        layout.addLayout(editor_toolbar)
 
         self.transcript_edit = QTextEdit()
         self.transcript_edit.setPlaceholderText(
             "Transcription will appear here.\n\nYou can edit the text directly.\nUse [00:12:34] or [00:12:34-00:12:58] at the start of a line to keep manual time markers."
         )
-        editor_layout.addWidget(self.transcript_edit, 1)
-        layout.addWidget(editor_card, 1)
-        return panel
+        layout.addWidget(self.transcript_edit, 1)
+        return column
 
     def _build_media_strip(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("subtlePanel")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(8)
+        card, layout = panel()
 
-        top = QHBoxLayout()
-        self.current_file_label = QLabel("No media loaded")
-        self.current_file_label.setObjectName("summaryText")
+        self.current_file_label = _hint_label("No media loaded")
         self.mode_combo = QComboBox()
         self.mode_combo.addItem("Selected", userData="selected")
         self.mode_combo.addItem("Queue", userData="batch")
@@ -287,43 +283,33 @@ class MeetingNotesWindow(BaseAppWindow):
         self.rate_combo.addItem("1.0x", userData=1.0)
         self.rate_combo.addItem("1.25x", userData=1.25)
         self.rate_combo.addItem("1.5x", userData=1.5)
-        self.run_btn = QPushButton("Run Selected")
         self.advanced_toggle_btn = QPushButton("Advanced")
         self.advanced_toggle_btn.setCheckable(True)
-        set_button_role(self.run_btn, "primary")
         set_button_role(self.advanced_toggle_btn, "secondary")
-        for combo, width in (
-            (self.language_combo, 92),
-            (self.rate_combo, 92),
-            (self.mode_combo, 110),
-            (self.task_combo, 120),
-            (self.provider_combo, 120),
-            (self.device_combo, 96),
-        ):
-            combo.setMinimumWidth(width)
-        self.model_combo.setMinimumWidth(220)
+        for combo in (self.language_combo, self.rate_combo):
+            combo.setMinimumWidth(92)
+
+        # A one-line toolbar: labels sit beside their combos so the strip stays one row.
+        top = row()
         top.addWidget(self.current_file_label, 1)
-        top.addWidget(QLabel("Lang"))
+        top.addWidget(_inline_label("Language"))
         top.addWidget(self.language_combo)
-        top.addWidget(QLabel("Playback"))
+        top.addSpacing(space("inline_gap"))
+        top.addWidget(_inline_label("Playback"))
         top.addWidget(self.rate_combo)
+        top.addSpacing(space("inline_gap"))
         top.addWidget(self.advanced_toggle_btn)
-        top.addWidget(self.run_btn)
         layout.addLayout(top)
 
-        controls = QHBoxLayout()
-        self.play_btn = QPushButton()
-        self.pause_btn = QPushButton()
-        set_button_role(self.play_btn, "icon")
-        set_button_role(self.pause_btn, "icon")
-        if self.media_available:
-            self.play_btn.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
-            self.pause_btn.setIcon(self.style().standardIcon(QStyle.SP_MediaPause))
+        self.play_btn = build_icon_button("Play", "play", "icon", is_icon_only=True)
+        self.pause_btn = build_icon_button("Pause", "pause", "icon", is_icon_only=True)
+        if not self.media_available:
+            self.play_btn.setEnabled(False)
+            self.pause_btn.setEnabled(False)
         self.seek = QSlider(Qt.Horizontal)
         self.time_label = QLabel("00:00:00.000 / 00:00:00.000")
         self.time_label.setObjectName("summaryText")
-        controls.addWidget(self.play_btn)
-        controls.addWidget(self.pause_btn)
+        controls = row(self.play_btn, self.pause_btn)
         controls.addWidget(self.seek, 1)
         controls.addWidget(self.time_label)
         layout.addLayout(controls)
@@ -331,21 +317,14 @@ class MeetingNotesWindow(BaseAppWindow):
         self.advanced_panel = QWidget()
         advanced_layout = QVBoxLayout(self.advanced_panel)
         advanced_layout.setContentsMargins(0, 0, 0, 0)
-        advanced_layout.setSpacing(8)
-        advanced_row_1 = QHBoxLayout()
-        advanced_row_1.setSpacing(8)
-        advanced_row_1.addWidget(QLabel("Mode"))
-        advanced_row_1.addWidget(self.mode_combo)
-        advanced_row_1.addWidget(QLabel("Task"))
-        advanced_row_1.addWidget(self.task_combo)
-        advanced_row_1.addWidget(QLabel("Provider"))
-        advanced_row_1.addWidget(self.provider_combo)
-        advanced_row_2 = QHBoxLayout()
-        advanced_row_2.setSpacing(8)
-        advanced_row_2.addWidget(QLabel("Model"))
-        advanced_row_2.addWidget(self.model_combo, 1)
-        advanced_row_2.addWidget(QLabel("Device"))
-        advanced_row_2.addWidget(self.device_combo)
+        advanced_layout.setSpacing(space("row_gap"))
+        advanced_row_1 = row()
+        advanced_row_1.addWidget(field("Mode", self.mode_combo), 1)
+        advanced_row_1.addWidget(field("Task", self.task_combo), 1)
+        advanced_row_1.addWidget(field("Provider", self.provider_combo), 1)
+        advanced_row_2 = row()
+        advanced_row_2.addWidget(field("Model", self.model_combo), 2)
+        advanced_row_2.addWidget(field("Device", self.device_combo), 1)
         advanced_layout.addLayout(advanced_row_1)
         advanced_layout.addLayout(advanced_row_2)
         self.advanced_panel.setVisible(False)
@@ -353,83 +332,49 @@ class MeetingNotesWindow(BaseAppWindow):
         return card
 
     def _build_right_panel(self) -> QWidget:
-        m = get_shell_metrics()
-        panel = QFrame()
-        panel.setObjectName("card")
-        layout = QVBoxLayout(panel)
-        layout.setContentsMargins(m.panel_padding, m.panel_padding, m.panel_padding, m.panel_padding)
-        layout.setSpacing(10)
+        column, layout = section(
+            "Ollama summary",
+            "Generate a meeting summary from the edited transcript. Select a local Ollama model and run when the transcript is ready.",
+        )
+        self.run_hint = column.description_label
+        # As tall as the Queue row on the left, so the two column headings line up.
+        column.title_label.setMinimumHeight(space("control_height"))
 
-        summary_card = QFrame()
-        summary_card.setObjectName("subtlePanel")
-        summary_layout = QVBoxLayout(summary_card)
-        summary_layout.setContentsMargins(12, 12, 12, 12)
-        summary_layout.setSpacing(10)
-        title = QLabel("Ollama Summary")
-        title.setObjectName("sectionTitle")
-        self.run_hint = QLabel("Generate a meeting summary from the edited transcript. Select a local Ollama model and run when the transcript is ready.")
-        self.run_hint.setObjectName("summaryText")
-        self.run_hint.setWordWrap(True)
-        summary_layout.addWidget(title)
-        summary_layout.addWidget(self.run_hint)
-
-        model_row = QHBoxLayout()
         self.ollama_model_combo = QComboBox()
-        self.refresh_ollama_btn = QPushButton("Refresh")
+        self.ollama_model_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.ollama_model_combo.setMinimumContentsLength(10)
+        self.refresh_ollama_btn = build_icon_button("Refresh Ollama models", "refresh-cw", "icon", is_icon_only=True)
         self.summarize_btn = QPushButton("Summarize")
-        self.cancel_btn = QPushButton("Cancel")
-        set_button_role(self.refresh_ollama_btn, "secondary")
-        set_button_role(self.summarize_btn, "primary")
-        set_button_role(self.cancel_btn, "secondary")
+        set_button_role(self.summarize_btn, "secondary")
+        model_box = QWidget()
+        model_row = row()
+        model_box.setLayout(model_row)
         model_row.addWidget(self.ollama_model_combo, 1)
         model_row.addWidget(self.refresh_ollama_btn)
-        summary_layout.addLayout(model_row)
-
-        action_row = QHBoxLayout()
-        action_row.addWidget(self.summarize_btn)
-        action_row.addWidget(self.cancel_btn)
-        summary_layout.addLayout(action_row)
+        model_row.addWidget(self.summarize_btn)
+        layout.addWidget(field("Model", model_box))
 
         self.ai_summary_edit = QTextEdit()
         self.ai_summary_edit.setPlaceholderText("Ollama summary will appear here.")
-        summary_layout.addWidget(self.ai_summary_edit, 1)
+        layout.addWidget(self.ai_summary_edit, 1)
 
-        note_actions = QHBoxLayout()
         self.copy_summary_btn = QPushButton("Copy Summary")
         self.save_summary_btn = QPushButton("Save Summary")
         set_button_role(self.copy_summary_btn, "secondary")
         set_button_role(self.save_summary_btn, "secondary")
+        note_actions = row()
+        note_actions.addStretch(1)
         note_actions.addWidget(self.copy_summary_btn)
         note_actions.addWidget(self.save_summary_btn)
-        summary_layout.addLayout(note_actions)
-        layout.addWidget(summary_card, 1)
-        return panel
+        layout.addLayout(note_actions)
+        return column
 
     def _apply_styles(self) -> None:
-        p = get_shell_palette()
-        self.preview_host.setStyleSheet(
-            f"""
-            QFrame {{
-                background: {p.surface_subtle};
-                border: 1px solid {p.control_border};
-                border-radius: 14px;
-            }}
-            QLabel {{
-                color: {p.text};
-                padding: 18px;
-            }}
-            """
-        )
-        self.transcript_edit.setStyleSheet(
-            f"""
-            QTextEdit {{
-                border: 1px solid {p.control_border};
-                border-radius: 12px;
-                background: {p.field_bg};
-                padding: 8px;
-            }}
-            """
-        )
+        # The shell styles the preview well and both editors. Only one fix stays here: the
+        # shell's secondary-role padding outranks its menu-button padding, so the Export
+        # chevron would sit on the text. Keep room for it on this button only.
+        pad = int(getattr(get_shell_metrics(), "button_padding_x", 12)) * 2
+        self.export_btn.setStyleSheet(f"QToolButton {{ padding-right: {pad}px; }}")
 
     def _bind_actions(self) -> None:
         self.files_btn.clicked.connect(self._show_files_dialog)
@@ -525,6 +470,7 @@ class MeetingNotesWindow(BaseAppWindow):
         self.cancel_btn.setEnabled(state.is_processing)
         if self.queue_dialog is not None and self.queue_dialog.isVisible():
             self.queue_dialog.refresh()
+        self._refresh_status_line()
 
         self._sync_options_panel()
         self._sync_preview()
@@ -553,18 +499,22 @@ class MeetingNotesWindow(BaseAppWindow):
 
     def _sync_preview(self) -> None:
         asset = self.service.get_selected_asset()
-        self.summary_focus.setText(asset.path.name if asset else "No meeting selected")
-        self.current_file_label.setText(asset.path.name if asset else "No meeting selected")
+        # The heading carries the file name once a meeting is selected; the hint beside the
+        # chips is only for the empty state, so the name is not shown twice in one row.
+        self.summary_focus.setText("" if asset else "No meeting selected")
+        self.current_file_label.setText(asset.path.name if asset else "No media loaded")
         if asset is None:
             if self.media_player is not None:
                 self.media_player.setSource(QUrl())
             self.preview_host.set_video_mode(False)
-            self.preview_name.setText("Procissing")
+            self.preview_name.setText("Processing")
+            self.preview_name.setToolTip("")
             self.time_label.setText("00:00:00.000 / 00:00:00.000")
             self.preview_host.hide()
             return
 
         self.preview_name.setText(asset.path.name)
+        self.preview_name.setToolTip(str(asset.path))
         if self.media_player is not None:
             self.media_player.setSource(QUrl.fromLocalFile(str(asset.path)))
             self.media_player.setPlaybackRate(float(self.rate_combo.currentData()))
@@ -636,38 +586,38 @@ class MeetingNotesWindow(BaseAppWindow):
             if current and current in models:
                 self.ollama_model_combo.setCurrentText(current)
         else:
-            self.ollama_model_combo.addItem("No Ollama models found")
+            self.ollama_model_combo.addItem("No models found")
         self.ollama_model_combo.blockSignals(False)
 
     def _summarize_with_ollama(self) -> None:
         model = self.ollama_model_combo.currentText().strip()
-        if not model or model == "No Ollama models found":
-            self.statusBar().showMessage("No Ollama model available", 3000)
+        if not model or model == "No models found":
+            self._flash("No Ollama model available", 3000)
             return
         self._apply_transcript_edits()
         try:
             summary = self.service.summarize_transcript_with_ollama(model=model)
         except Exception as exc:
-            self.statusBar().showMessage(f"Ollama summary failed: {exc}", 4000)
+            self._flash(f"Ollama summary failed: {exc}", 4000)
             return
         self._suppress_ai_summary_change = True
         self.ai_summary_edit.setPlainText(summary)
         self._suppress_ai_summary_change = False
         self._ai_summary_dirty_local = False
-        self.statusBar().showMessage("Ollama summary generated", 2000)
+        self._flash("Ollama summary generated", 2000)
 
     def _apply_transcript_edits(self) -> None:
         text = self.transcript_edit.toPlainText().strip()
         if not text:
-            self.statusBar().showMessage("Nothing to save", 2000)
+            self._flash("Nothing to save", 2000)
             return
         try:
             self.service.update_transcript_text(text)
         except Exception as exc:
-            self.statusBar().showMessage(f"Transcript parse failed: {exc}", 4000)
+            self._flash(f"Transcript parse failed: {exc}", 4000)
             return
         self._transcript_dirty_local = False
-        self.statusBar().showMessage("Transcript edits applied", 2000)
+        self._flash("Transcript edits applied", 2000)
 
     def _insert_timestamp(self) -> None:
         cursor = self.transcript_edit.textCursor()
@@ -681,7 +631,7 @@ class MeetingNotesWindow(BaseAppWindow):
 
     def _copy_transcript(self) -> None:
         QApplication.clipboard().setText(self.transcript_edit.toPlainText())
-        self.statusBar().showMessage("Transcript copied", 2000)
+        self._flash("Transcript copied", 2000)
 
     def _save_transcript_txt(self) -> None:
         self._apply_transcript_edits()
@@ -691,7 +641,7 @@ class MeetingNotesWindow(BaseAppWindow):
         if not path:
             return
         Path(path).write_text(self.transcript_edit.toPlainText(), encoding="utf-8")
-        self.statusBar().showMessage("Transcript saved", 2000)
+        self._flash("Transcript saved", 2000)
 
     def _build_meeting_markdown(self) -> str:
         asset = self.service.get_selected_asset()
@@ -708,7 +658,7 @@ class MeetingNotesWindow(BaseAppWindow):
 
     def _copy_ai_summary(self) -> None:
         QApplication.clipboard().setText(self.ai_summary_edit.toPlainText())
-        self.statusBar().showMessage("AI summary copied", 2000)
+        self._flash("AI summary copied", 2000)
 
     def _save_meeting_markdown(self) -> None:
         self._apply_transcript_edits()
@@ -718,7 +668,7 @@ class MeetingNotesWindow(BaseAppWindow):
         if not path:
             return
         Path(path).write_text(self._build_meeting_markdown(), encoding="utf-8")
-        self.statusBar().showMessage("Meeting markdown saved", 2000)
+        self._flash("Meeting markdown saved", 2000)
 
     def _save_ai_summary(self) -> None:
         asset = self.service.get_selected_asset()
@@ -727,7 +677,7 @@ class MeetingNotesWindow(BaseAppWindow):
         if not path:
             return
         Path(path).write_text(self.ai_summary_edit.toPlainText(), encoding="utf-8")
-        self.statusBar().showMessage("AI summary saved", 2000)
+        self._flash("AI summary saved", 2000)
 
     def _run(self) -> None:
         if self.service.state.is_processing:
@@ -749,8 +699,8 @@ class MeetingNotesWindow(BaseAppWindow):
         self._sync_generation_options()
 
     def _toggle_advanced_options(self, checked: bool) -> None:
+        # The button's checked (grey) look shows the state, so its text stays "Advanced".
         self.advanced_panel.setVisible(checked)
-        self.advanced_toggle_btn.setText("Advanced On" if checked else "Advanced")
 
     def _clear_search_highlights(self) -> None:
         self.transcript_edit.setExtraSelections([])
@@ -784,7 +734,7 @@ class MeetingNotesWindow(BaseAppWindow):
 
         selections: list[QTextEdit.ExtraSelection] = []
         if matches:
-            highlight = QColor("#4f8cff")
+            highlight = QColor(get_shell_palette().accent)
             highlight.setAlpha(55)
             for offset, length in matches:
                 cursor = self.transcript_edit.textCursor()
@@ -870,9 +820,34 @@ class MeetingNotesWindow(BaseAppWindow):
     def _on_service_update(self, _payload: dict) -> None:
         QTimer.singleShot(0, self._sync_from_state)
 
+    def _refresh_status_line(self) -> None:
+        """The bottom row's resting text: how many recordings the queue holds."""
+        if self._flash_active:
+            return
+        count = len(self.service.state.queued_assets)
+        if count == 0:
+            text = "Queue is empty. Use Queue to add recordings."
+        else:
+            text = f"{count} recording{'s' if count != 1 else ''} in queue"
+        self.app_frame.status.setText(text)
+
+    def _flash(self, message: str, timeout_ms: int = 3000) -> None:
+        """Shows a short message in the bottom row, then returns to the resting text."""
+        self._flash_token += 1
+        token = self._flash_token
+        self._flash_active = True
+        self.app_frame.status.setText(message)
+        QTimer.singleShot(timeout_ms, lambda: self._end_flash(token))
+
+    def _end_flash(self, token: int) -> None:
+        if token != self._flash_token:
+            return
+        self._flash_active = False
+        self._refresh_status_line()
+
     def on_runtime_preferences_changed(self) -> None:
         # BaseAppWindow has already refreshed prefs + stylesheet; reapply
-        # the per-app palette tweaks on top.
+        # the app's one style fix on top.
         self._apply_styles()
 
     def closeEvent(self, event) -> None:  # noqa: N802
