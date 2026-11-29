@@ -44,7 +44,7 @@ rust/
 ## 화면 (web-shell)
 
 - `tokens.css`의 색과 크기는 허브 WPF 다크 테마, Qt 셸(`theme_palette.py`, `theme_metrics.py`)과 같은 값이다. 바꿀 때는 허브 쪽을 먼저 바꾼다.
-- 부품: `AppFrame`(제목줄, 매뉴얼, 바닥줄), `Button`, `Section`, `Field`, `Select`, `Checkbox`, `ProgressBar`, `Well`, `OutputButton`, `Icon`, `ManualDialog`.
+- 부품: `AppFrame`(제목줄, 매뉴얼, 바닥줄), `Button`, `Section`, `Field`, `Select`, `Checkbox`, `ProgressBar`, `Well`, `OutputButton`, `Icon`, `ManualDialog`, `FileList`(+/− 버튼과 끌어 놓기가 있는 파일 목록).
 - 창은 시스템 틀 없이 뜬다(`decorations: false`). 제목줄 드래그, 최소화·최대화·닫기는 `AppFrame`이 처리한다.
 - 매뉴얼은 exe 옆의 `manual.md`를 `ctx_app::manual_text`로 읽어 보여 준다(zip에 함께 들어간다).
 

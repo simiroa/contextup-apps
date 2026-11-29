@@ -29,13 +29,11 @@ Manifested apps:
 
 `image_compare` and `merge_to_exr` left the market on 2026-11-29 (hub built-ins).
 
-### Compact GUI (1 App)
+### Compact GUI (0 Apps)
 
 Apps with no multi-input list, only one main preview-or-list surface, and a small set of immediately understandable options.
 
-Manifested apps:
-
-- `auto_lod`
+Manifested apps: none left. `auto_lod` was rewritten as a Rust + Tauri app in 2.0.0 (`native-apps.md`).
 
 `doc_convert` and `split_exr` left the market on 2026-11-29 (hub built-ins).
 
@@ -57,7 +55,7 @@ Manifested apps:
 - `versus_up`
 - `local_servers` (Qt shell app with its own `localsrv/window.py`; placed here as a dashboard-type app, a judgment call)
 
-Only `auto_lod` declares `ui.template` in its manifest; the other buckets are inferred.
+No manifest declares `ui.template`; the buckets are inferred.
 
 ### Out of Scope
 

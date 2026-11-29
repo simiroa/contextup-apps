@@ -3,17 +3,19 @@
   "id": "auto_lod",
   "name": "Auto LOD",
   "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
-  "author": "ContextHub Legacy",
-  "version": "1.0.3",
-  "icon": null,
+  "author": "ContextUp",
+  "version": "2.0.0",
+  "icon": "icon.png",
+  "native_build": {
+    "exe": "rust/target/release/auto_lod.exe"
+  },
   "runtime": {
     "category": "3d",
     "environment_id": null,
-    "python_version": "3.11",
     "required_binaries": []
   },
   "execution": {
-    "entry_point": "main.py",
+    "entry_point": "${APP_ROOT}/auto_lod.exe",
     "arguments": "",
     "mode": "gui",
     "working_directory": "./",
@@ -52,8 +54,6 @@
   },
   "ui": {
     "enabled": true,
-    "framework": "pyside6",
-    "shared_theme": "contexthub",
-    "template": "compact"
+    "framework": "tauri"
   }
 }

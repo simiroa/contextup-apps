@@ -43,7 +43,7 @@
 
 앱 코드는 위 값을 직접 조합하지 말고 `runtime_bootstrap.py` 같은 공통 헬퍼를 통해 해석한다.
 
-이 구조는 `image/rigreader_vectorizer/main.py`, `3d/auto_lod/main.py` 같은 파이썬 앱에서 확인된다. Rust + Tauri 앱의 구조는 `native-apps.md`.
+이 구조는 `image/rigreader_vectorizer/main.py` 같은 파이썬 앱에서 확인된다. Rust + Tauri 앱의 구조는 `native-apps.md`.
 
 Qt shared runtime의 공통 계약과 템플릿 분류는 `qt-app-builder-contexthub` 스킬을 기준으로 본다.
 

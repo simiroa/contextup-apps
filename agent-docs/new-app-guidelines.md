@@ -43,7 +43,7 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
 - GUI 앱이면 먼저 `agent-docs/gui-runtime-contract.md`, `agent-docs/gui-runtime-status.md`를 보고 템플릿 버킷을 정한다.
   - **Market Golden Recipes (참조용 앱)**:
     - **`mini`**: 현재 해당 앱 없음.
-    - **`compact`**: `auto_lod` (구현 참조: `3d/_engine/features/mesh/auto_lod_qt_window.py`).
+    - **`compact`**: 현재 해당 Qt 앱 없음 (`auto_lod`는 2.0.0에서 Rust + Tauri로 옮김).
     - **`full`**: `audio_toolbox`, `doc_scan`, `marigold_pbr`, `rigreader_vectorizer` (구현 참조: `document/_engine/features/document/doc_scan_qt_app.py`).
     - **`special`**: `versus_up`, `subtitle_qc`, `local_servers` 참조.
 - **주의**: `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`는 허브 `contextup/ui/qt`에 있지만 이 저장소 앱은 쓰지 않는다. `dev-tools/check-gui-theme-contract.py`가 사용을 오류로 잡으므로 새 앱에도 쓰지 않는다.

@@ -3,7 +3,7 @@
         "id": "auto_lod",
         "name": "Auto LOD",
         "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
-        "version": "1.0.3",
+        "version": "2.0.0",
         "category": "3d",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/auto_lod/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/auto_lod.zip"
