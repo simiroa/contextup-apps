@@ -21,7 +21,8 @@ import os
 import re
 import sys
 
-EXCLUDE_DIRS = {".git", ".github", "dist", "tmp", "venv", ".gemini", "node_modules"}
+# rust/ holds native app sources (their market folders live in the categories) and target/ its build output.
+EXCLUDE_DIRS = {".git", ".github", "dist", "tmp", "venv", ".gemini", "node_modules", "rust", "target"}
 VALID_MODES = {"gui", "console", "background", "service"}
 PYVER_RE = re.compile(r"^3\.\d+(\.\d+)?$")
 # Lenient PEP-508-ish requirement line: name[extras] optionally followed by a
@@ -194,6 +195,35 @@ def validate(root):
                 entry_full = os.path.join(app_path, entry_point)
                 if not os.path.exists(entry_full):
                     findings.append(Finding("ERROR", location, f"entry_point {entry_point!r} does not exist"))
+
+            # 5b. native apps: the exe built from rust/ must be the one the hub starts
+            native_exe = (manifest.get("native_build") or {}).get("exe")
+            if native_exe:
+                exe_name = os.path.basename(native_exe)
+                if not exe_name.lower().endswith(".exe"):
+                    findings.append(Finding("ERROR", location, f"native_build.exe {native_exe!r} is not an .exe"))
+                if not entry_point or not entry_point.replace("\\", "/").endswith("/" + exe_name):
+                    findings.append(Finding(
+                        "ERROR", location,
+                        f"execution.entry_point must be ${{APP_ROOT}}/{exe_name} for a native_build app"
+                    ))
+                if os.path.exists(os.path.join(app_path, "main.py")):
+                    findings.append(Finding("WARN", location, "native app still has a main.py; it is not shipped"))
+                # The exe reports its Cargo version; it must be the version the market publishes.
+                stem = exe_name[:-4] if exe_name.lower().endswith(".exe") else exe_name
+                cargo_toml = os.path.join(root, "rust", "apps", stem, "src-tauri", "Cargo.toml")
+                if not os.path.exists(cargo_toml):
+                    findings.append(Finding("ERROR", location, f"no crate at rust/apps/{stem}/src-tauri for {exe_name}"))
+                else:
+                    with open(cargo_toml, "r", encoding="utf-8") as f:
+                        found = re.search(r'^version\s*=\s*"([^"]+)"', f.read(), re.MULTILINE)
+                    crate_version = found.group(1) if found else None
+                    if crate_version != manifest.get("version"):
+                        findings.append(Finding(
+                            "ERROR", location,
+                            f"manifest version {manifest.get('version')!r} != crate version {crate_version!r} "
+                            f"in rust/apps/{stem}/src-tauri/Cargo.toml"
+                        ))
 
             # 6. manual.md required
             if not os.path.exists(os.path.join(app_path, "manual.md")):

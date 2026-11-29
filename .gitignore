@@ -29,6 +29,11 @@ dist/
 *.sln.docstates
 .vs/
 
+# Native apps (rust/): Cargo output, npm packages, Tauri-generated schemas
+target/
+node_modules/
+rust/apps/*/src-tauri/gen/
+
 # Runtime/temporary
 tmp/
 temp/

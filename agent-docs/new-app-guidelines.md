@@ -86,7 +86,8 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
   - Conda가 없거나 env를 찾지 못하면 경고 후 기존 Python으로 fallback
 - `image/requirements.txt`: 이미지/EXR/벡터라이즈 처리 의존성
 - `document/requirements.txt`: PDF, OCR, 문서 변환 의존성
-- `utilities/requirements.txt`: `Pillow`, `PySide6` (앱별 `requirements.txt`가 합쳐져 설치됨. `youtube_downloader`는 pip `yt-dlp` 대신 `Externals\yt-dlp\yt-dlp.exe`를 실행)
+- `utilities/requirements.txt`: `Pillow`, `PySide6` (앱별 `requirements.txt`가 합쳐져 설치됨. `youtube_downloader`는 Rust + Tauri 앱이라 쓰지 않음)
+- 파이썬이 필요 없는 새 앱은 Rust + Tauri로 만든다: `native-apps.md`
 
 새 앱이 기존 카테고리에 들어가면 이 공통 환경과 충돌하지 않는지 먼저 본다.
 

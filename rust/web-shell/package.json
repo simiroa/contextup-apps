@@ -1,0 +1,26 @@
+{
+  "name": "@contextup/web-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The ContextUp hub look for native (Tauri) apps: design tokens and the shared window pieces.",
+  "svelte": "./src/index.js",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./tokens.css": "./src/tokens.css"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": "^2",
+    "svelte": "^5"
+  },
+  "dependencies": {
+    "marked": "^18.3.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "svelte": "^5.59.2"
+  }
+}

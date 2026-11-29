@@ -32,6 +32,10 @@ SKIP_PARTS = {
     "__pycache__",
     "Diagnostics",
     "dev-tools",
+    # Native app sources: npm packages can carry their own manifest.json.
+    "rust",
+    "node_modules",
+    "target",
 }
 
 
@@ -44,7 +48,11 @@ class CheckMessage:
 
 
 def _iter_manifest_paths() -> list[Path]:
-    return sorted(REPO_ROOT.rglob("manifest.json"))
+    return sorted(
+        path
+        for path in REPO_ROOT.rglob("manifest.json")
+        if not any(part in SKIP_PARTS for part in path.relative_to(REPO_ROOT).parts)
+    )
 
 
 def _iter_python_paths() -> list[Path]:

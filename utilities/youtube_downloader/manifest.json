@@ -3,19 +3,21 @@
   "id": "youtube_downloader",
   "name": "Video Downloader",
   "description": "GUI downloader for capturing videos, playlists, audio-only exports, and subtitles with yt-dlp.",
-  "author": "ContextHub Legacy",
-  "version": "1.1.2",
-  "icon": null,
+  "author": "ContextUp",
+  "version": "2.0.0",
+  "icon": "icon.png",
+  "native_build": {
+    "exe": "rust/target/release/youtube_downloader.exe"
+  },
   "runtime": {
     "category": "utilities",
     "environment_id": null,
-    "python_version": "3.11",
     "required_binaries": [
       "ffmpeg"
     ]
   },
   "execution": {
-    "entry_point": "main.py",
+    "entry_point": "${APP_ROOT}/youtube_downloader.exe",
     "arguments": "",
     "mode": "gui",
     "working_directory": "./",
@@ -48,7 +50,6 @@
   },
   "ui": {
     "enabled": true,
-    "framework": "pyside6",
-    "shared_theme": "contexthub"
+    "framework": "tauri"
   }
 }

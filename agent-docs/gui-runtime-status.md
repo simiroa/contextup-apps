@@ -55,7 +55,6 @@ Manifested apps:
 
 - `subtitle_qc`
 - `versus_up`
-- `youtube_downloader`
 - `local_servers` (Qt shell app with its own `localsrv/window.py`; placed here as a dashboard-type app, a judgment call)
 
 Only `auto_lod` declares `ui.template` in its manifest; the other buckets are inferred.
@@ -81,7 +80,7 @@ These are not part of the generic Qt template pass.
 - Some apps use `field_bg`, `surface_subtle`, or `preview_min_height` directly, so removing those names too early will break them.
 - `special` apps should not be forced into a single generic template before their panel model is understood.
 - `ui.template` should be filled on the apps we consider structurally special so the bucket is declared in manifest, not inferred from file names.
-- **BaseAppWindow alignment**: 6 of the 9 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, versus_up, audio_toolbox, rigreader_vectorizer, youtube_downloader).
+- **BaseAppWindow alignment**: 5 of the 8 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, versus_up, audio_toolbox, rigreader_vectorizer). `youtube_downloader` is a Rust + Tauri app since 2.0.0 (`native-apps.md`).
 
 ## Theme Drift
 

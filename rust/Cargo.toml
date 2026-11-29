@@ -1,0 +1,21 @@
+# Native apps (Rust + Tauri) for the ContextUp marketplace.
+# Each app's market folder (<category>/<app>/manifest.json) points at the exe built here;
+# see agent-docs/native-apps.md.
+[workspace]
+resolver = "2"
+members = [
+    "crates/ctx-app",
+    "apps/youtube_downloader/src-tauri",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

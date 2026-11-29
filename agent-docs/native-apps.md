@@ -1,0 +1,71 @@
+# 네이티브 앱 (Rust + Tauri)
+
+파이썬 생태계가 필요 없는 마켓 앱은 Rust + Tauri로 만든다(2026-11-30 결정, 판정 기준은 `app-placement.md`). 화면은 Svelte, 실제 작업은 Rust가 한다. 첫 앱은 `utilities/youtube_downloader`이다.
+
+## 구조
+
+```
+rust/
+  Cargo.toml          Cargo 워크스페이스 (앱마다 src-tauri를 멤버로 추가)
+  package.json        pnpm 워크스페이스 루트 (pnpm-workspace.yaml)
+  build.ps1           모든 앱(또는 -App 이름)을 빌드하고 exe 자가 테스트
+  crates/ctx-app/     허브 계약: 환경 변수, 데이터 폴더, Externals, CTXLOG1 로그, 숨은 자식 프로세스
+  web-shell/          허브 모양: tokens.css와 공용 Svelte 부품
+  apps/<app_id>/      Svelte 화면 (src/) + Tauri 본체 (src-tauri/)
+<category>/<app_id>/  마켓 폴더: manifest.json, manual.md, icon.png/ico (main.py 없음)
+```
+
+마켓 폴더는 파이썬 앱과 같은 자리에 있고, 소스만 `rust/`에 있다. `package_apps.py`와 `validate_apps.py`는 `rust/`를 카테고리로 보지 않는다.
+
+## 매니페스트
+
+```json
+"native_build": { "exe": "rust/target/release/<app_id>.exe" },
+"execution": { "entry_point": "${APP_ROOT}/<app_id>.exe", "single_instance": false, "self_test": true },
+"ui": { "enabled": true, "framework": "tauri" }
+```
+
+- 허브는 `entry_point`가 `.exe`로 끝나면 venv 없이 바로 실행한다.
+- `package_apps.py`는 마켓 폴더(요구 사항 파일 제외)와 `native_build.exe`를 zip 루트에 넣는다. exe가 없으면 실패한다.
+- `runtime.python_version`, `requirements.txt`, `ui.shared_theme`은 두지 않는다.
+
+## 허브 계약에서 exe 앱이 지켜야 할 것
+
+조사 근거는 허브 `ProcessRunner*.cs`, `AppLaunchContext.cs`, `SystemAppLogProtocol.cs`.
+
+- **앱 폴더에 쓰지 않는다.** 앱 폴더는 업데이트마다 새로 만드는 복사본이다. 설정과 데이터는 `HubEnv::data_dir()`(허브가 주는 `CTX_APP_DATA_DIR`, 없으면 `%LOCALAPPDATA%\ContextUp\app_data\<id>`)에 둔다.
+- **외부 도구는 `HubEnv::externals_dir()`에 둔다**(`<CTX_ROOT>\Externals`). 받을 때 공개된 SHA-256으로 검증하고, 실패하면 임시 파일을 남기지 않는다.
+- **로그는 `ctx_app::init_logging` 후 `log::info!` 등으로 쓴다.** 허브가 `CTX_LOG_SINK=host-stderr-json-v1`을 주면 `CTXLOG1` JSON 줄로 나간다. 그냥 stderr에 쓴 줄은 허브가 모두 ERROR로 기록한다.
+- **자가 테스트:** 허브는 지금 exe 앱의 설치 자가 테스트를 돌리지 않는다. 그래도 `CTX_SELF_TEST=1`이면 창을 열지 않고 0으로 끝나게 한다. `build.ps1`과 CI가 이것으로 exe를 확인한다.
+- **`single_instance`는 `false`로 둔다.** `true`면 허브가 두 번째 실행을 파일 인자와 함께 버린다. 하나만 떠야 하는 앱은 Tauri single-instance 플러그인으로 앱이 직접 인자를 넘겨받는다.
+- **자식 프로세스는 `ctx_app::hidden_command`로 띄운다.** 콘솔 창이 뜨지 않고, 허브의 파이썬 환경 변수가 빠진다.
+- **언어와 테마:** `CTX_LANG`(예: `ko`)으로 화면 문구를 고른다. `CTX_THEME`은 지금 다크만 지원한다.
+
+## 화면 (web-shell)
+
+- `tokens.css`의 색과 크기는 허브 WPF 다크 테마, Qt 셸(`theme_palette.py`, `theme_metrics.py`)과 같은 값이다. 바꿀 때는 허브 쪽을 먼저 바꾼다.
+- 부품: `AppFrame`(제목줄, 매뉴얼, 바닥줄), `Button`, `Section`, `Field`, `Select`, `Checkbox`, `ProgressBar`, `Well`, `OutputButton`, `Icon`, `ManualDialog`.
+- 창은 시스템 틀 없이 뜬다(`decorations: false`). 제목줄 드래그, 최소화·최대화·닫기는 `AppFrame`이 처리한다.
+- 매뉴얼은 exe 옆의 `manual.md`를 `ctx_app::manual_text`로 읽어 보여 준다(zip에 함께 들어간다).
+
+## 새 앱 추가
+
+1. `rust/apps/<app_id>/`를 youtube_downloader를 본떠 만든다(`package.json`, `vite.config.js`, `src/`, `src-tauri/`).
+2. `rust/Cargo.toml`의 `members`에 `apps/<app_id>/src-tauri`를 넣는다.
+3. 마켓 폴더 `<category>/<app_id>/`에 매니페스트(위 형식), `manual.md`, 아이콘을 둔다. Tauri 아이콘은 `src-tauri/icons/icon.ico`.
+4. `./rust/build.ps1 -App <app_id>`로 빌드하고 자가 테스트까지 통과시킨다.
+5. `python .github/scripts/validate_apps.py`와 `python .github/scripts/package_apps.py`로 zip을 만들어 본다.
+
+## 개발과 시험
+
+- 화면을 고치며 볼 때: `rust/apps/<app_id>`에서 `pnpm tauri dev`.
+- 테스트: `rust`에서 `cargo test --workspace`.
+- 허브 없이 실행한 exe는 데이터와 Externals를 `%LOCALAPPDATA%\ContextUp` 아래에 만든다. 허브 체크아웃의 Externals를 쓰려면 `CTX_ROOT`를 허브 폴더로 지정해 실행한다.
+- PATH에 cargo가 없으면 `build.ps1`이 `%USERPROFILE%\.cargo\bin`을 앞에 붙인다.
+- 창을 눈으로 확인할 때: `dev-tools/capture-native-window.ps1 -Exe <exe> -Out <png> -Env @{...}`. 허브와 같은 환경 변수로 띄우고 창을 PNG로 저장한다(WebView2 내용 포함, 화면 배율 보정).
+- 실제 yt-dlp를 쓰는 youtube_downloader 테스트는 `#[ignore]`로 빠져 있다: `CTX_ROOT=<허브 폴더> cargo test -- --include-ignored`.
+
+## CI
+
+- `market-release.yml`: `native` 작업이 Windows에서 테스트·빌드·자가 테스트 후 exe를 넘기고, ubuntu `release` 작업이 그것을 받아 zip을 만든다.
+- `native-check.yml`: `rust/`를 바꾸는 PR에서 같은 테스트와 빌드를 돌린다.

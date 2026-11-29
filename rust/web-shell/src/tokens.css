@@ -1,0 +1,160 @@
+/* The hub's design tokens for native apps.
+ * Colours follow the WPF dark theme (hub src/ContextUp.Host/Themes/DarkTheme.xaml) and sizes the
+ * SystemC dialogs, the same values the Qt shell uses (Runtimes/Shared/contextup/ui/qt/theme_*.py).
+ * Change them there first, then here. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: app < card < panel < input */
+  --app-bg: #16181b;
+  --inset-bg: #151719;
+  --surface-bg: #1e1f22;
+  --surface-subtle: #232629;
+  --field-bg: #2e3237;
+  --divider: #292d31;
+  --border: #33383c;
+  --hover-bg: #383d43;
+  --selected-bg: #454b52;
+
+  /* Brand */
+  --accent: #0078d4;
+  --accent-hover: #005a9e;
+  --accent-soft: #1e3a5f;
+  --accent-fore: #7cb4fb;
+  --on-accent: #ffffff;
+
+  /* Text */
+  --text: #f2f4f8;
+  --text-secondary: #c6cbd3;
+  --text-muted: #9aa3ad;
+  --text-tertiary: #7a8490;
+
+  /* Semantic: soft = badge background, fore = text on it */
+  --success: #16a34a;
+  --success-soft: #1a3d2e;
+  --success-fore: #22c55e;
+  --warning: #f59e0b;
+  --warning-soft: #3d2e1a;
+  --warning-fore: #f59e0b;
+  --error: #e81123;
+  --error-soft: #450a0a;
+  --error-fore: #f87171;
+  --neutral-soft: #4e545c;
+  --neutral-fore: #d1d5db;
+
+  /* Radii */
+  --radius-panel: 8px;
+  --radius-field: 6px;
+  --radius-inner: 4px;
+  --radius-badge: 10px;
+
+  /* Spacing */
+  --window-padding: 20px;
+  --header-body-gap: 12px;
+  --section-gap: 16px;
+  --group-padding: 12px;
+  --label-gap: 6px;
+  --row-gap: 12px;
+  --inline-gap: 8px;
+  --footer-gap: 16px;
+
+  /* Controls */
+  --control-height: 36px;
+  --title-button: 28px;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --text-caption: 11px;
+  --text-label: 12px;
+  --text-body: 13px;
+  --text-strong: 14px;
+  --text-large: 16px;
+  --text-h2: 20px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--app-bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-body);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  height: 100%;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-fore);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--selected-bg);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4b4f55;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Text input in the hub style; use class="field" on <input>. */
+.field {
+  height: var(--control-height);
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  font-size: var(--text-body);
+}
+.field:hover {
+  border-color: var(--selected-bg);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.field::placeholder {
+  color: var(--text-tertiary);
+}
+
+.muted {
+  color: var(--text-muted);
+}

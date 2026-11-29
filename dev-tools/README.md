@@ -19,7 +19,7 @@
 
 ```powershell
 python .github/scripts/package_apps.py
-python dev-tools/stage_hub_catalog.py ..\contextup youtube_downloader
+python dev-tools/stage_hub_catalog.py ..\contextup audio_toolbox
 ```
 
 허브 2.0부터는 모든 파이썬 앱이 복사된 세대 폴더에서 돈다. 링크된 `Apps_market`은 거부되고, 세대에는 레포 루트의 `shared/`가 들어가지 않으므로 소스 폴더를 그대로 넣으면 대부분의 앱이 뜨지 않는다.

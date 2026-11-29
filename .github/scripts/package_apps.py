@@ -69,8 +69,9 @@ def package_apps(sync_registry_only=False, check_only=False):
     base_url = f"https://raw.githubusercontent.com/{repo}/main"
     release_url = f"https://github.com/{repo}/releases/latest/download"
 
-    # Categories are top-level folders except for these:
-    exclude_dirs = {".git", ".github", "dist", "tmp", "venv", ".gemini", "node_modules"}
+    # Categories are top-level folders except for these. rust/ holds native app sources; their
+    # market folders (manifest, manual, icon) live in the categories like every other app.
+    exclude_dirs = {".git", ".github", "dist", "tmp", "venv", ".gemini", "node_modules", "rust", "target"}
     
     if not sync_registry_only and not check_only:
         if not os.path.exists(dist_dir):
@@ -124,6 +125,17 @@ def package_apps(sync_registry_only=False, check_only=False):
                     print(f"Error: external_zip_url in {app_path} must point at a .zip asset (got {external_zip_url!r})")
                     exit(1)
 
+            # Native app built in this repo (rust/): the zip is the market folder plus the exe.
+            # The hub starts an .exe entry point directly, without a Python environment, so no
+            # engine, shared code or requirements go in.
+            native_exe = (manifest.get("native_build") or {}).get("exe")
+            if native_exe:
+                exe_name = os.path.basename(native_exe)
+                entry_point = (manifest.get("execution") or {}).get("entry_point", "")
+                if not entry_point.replace("\\", "/").endswith("/" + exe_name):
+                    print(f"Error: {app_path}: execution.entry_point must be ${{APP_ROOT}}/{exe_name}")
+                    exit(1)
+
             # 1. Validation: manual.md is required
             manual_path = os.path.join(app_path, "manual.md")
             if not os.path.exists(manual_path):
@@ -144,7 +156,17 @@ def package_apps(sync_registry_only=False, check_only=False):
             zip_name = f"{app_id}.zip"
             zip_path = os.path.join(dist_dir, zip_name)
 
-            if not sync_registry_only and not check_only and not external_zip_url:
+            if not sync_registry_only and not check_only and native_exe:
+                exe_src = os.path.normpath(native_exe)
+                if not os.path.isfile(exe_src):
+                    print(f"Error: {app_id} is a native app and {native_exe} is not built. "
+                          "Run rust/build.ps1 first (CI does this on Windows before packaging).")
+                    exit(1)
+                print(f"Packaging native {app_id} v{version}...")
+                with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                    _write_tree(zipf, app_path, "", skip_top_files={"requirements.txt"})
+                    _write_file(zipf, exe_src, os.path.basename(exe_src))
+            elif not sync_registry_only and not check_only and not external_zip_url:
                 print(f"Packaging {app_id} v{version}...")
                 merged_reqs = _merged_requirements(category_path, app_path)
                 app_pyver = os.path.join(app_path, "python_version.txt")

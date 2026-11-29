@@ -1,0 +1,39 @@
+name: Native Apps Check
+
+# Pull requests that touch the native apps: tests, a full build and the self-test of every exe.
+on:
+  pull_request:
+    paths:
+      - "rust/**"
+      - ".github/workflows/native-check.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: rust/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: rust/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Test
+        working-directory: rust
+        run: cargo test --workspace
+
+      - name: Build and self-test
+        shell: pwsh
+        run: ./rust/build.ps1

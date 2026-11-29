@@ -31,29 +31,27 @@
 
 파이썬 생태계가 필요한 기능이 여기에 온다. AI 모델(torch, diffusers), 분야 전용 라이브러리, 자주 고치는 틈새 도구가 그렇다. 대신 1~2초의 시작 지연과 카테고리 venv 용량을 감수한다.
 
-### 3. 외부 네이티브 앱 (`external_zip_url`)
+### 3. 마켓 네이티브 앱 (Rust + Tauri, 이 레포의 `rust/`)
 
-다음 중 하나에 해당하면 여기에 둔다.
+파이썬 생태계가 필요 없는 앱은 여기에 온다(2026-11-30 결정). 외부 프로그램을 감싸는 앱, 시스템 도구, 데이터와 화면 위주의 앱이 그렇다. venv가 없어 설치가 가볍고 바로 뜬다. 첫 앱은 `utilities/youtube_downloader`이다. 구조와 규칙은 `native-apps.md`.
 
-- 항상 떠 있어야 한다.
-- OS API를 깊게 쓴다.
-- 이미 별도 프로젝트로 존재한다.
+AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_toolbox`)은 마켓 파이썬 앱으로 남는다.
 
-소스와 릴리즈는 별도 저장소에서 관리하고, 이 레포에는 매니페스트, 매뉴얼, 아이콘만 둔다. 예: `external_apps/monitor_widget`.
+### 4. 외부 네이티브 앱 (`external_zip_url`)
+
+소스와 릴리즈가 별도 저장소에 있는 앱이다. 이 레포에는 매니페스트, 매뉴얼, 아이콘만 둔다. 예: `external_apps/monitor_widget`(나중에 이 레포의 Rust 앱으로 다시 작성할 계획).
 
 ### 판정 순서
 
-0 → 1 → 3 → 2 순서로 판정한다.
-
 1. 삭제 조건에 해당하는지 본다.
 2. 내장 조건 네 가지를 모두 채우면 내장이다.
-3. 상주나 OS 기능이 핵심이면 외부 네이티브다.
-4. 나머지는 마켓 파이썬이다.
+3. 파이썬 생태계(AI 모델, 분야 전용 라이브러리)가 핵심이면 마켓 파이썬이다.
+4. 나머지는 마켓 네이티브(Rust + Tauri)다.
 
 ### 언어와 배포에 관한 사실
 
 - 허브는 `entry_point`가 `.exe`로 끝나면 카테고리와 상관없이 venv 없이 바로 실행한다(`ProcessRunner.PathResolution.cs`의 `IsNativeExecutable`). 그래서 언어 제약은 허브가 아니라 배포 경로에서 생긴다.
-- 이 레포의 패키징(`package_apps.py`)에는 빌드 단계가 없다. 네이티브 exe는 `external_zip_url` 경로로만 배포한다.
+- 이 레포의 네이티브 앱은 CI가 Windows에서 빌드한다(`rust/build.ps1`). 매니페스트의 `native_build.exe`가 가리키는 exe를 `package_apps.py`가 앱 zip에 넣는다.
 - 허브 Host와 SystemC는 self-contained 단일 파일로 배포된다. 그래서 사용자 PC에 .NET 런타임이 있다고 가정하지 않는다. C# 마켓 앱을 만들면 런타임을 포함하거나 외부 저장소로 운영해야 한다.
 
 ## 2. 모든 앱에 공통인 운영 규칙
@@ -79,7 +77,7 @@
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
 | `auto_lod`, `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
 | `versus_up` | 2 | 파일 중심이 아님 |
-| `youtube_downloader` | 2 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno로 전환함(1.1.0) |
+| `youtube_downloader` | 3 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno를 실행만 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `doc_convert` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 `pdf_toolkit` Convert로 옮김. 2026-11-29 `apps-prune`에서 제거 |
 | `image_compare` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 내장 `image_compare`(같은 id)로 옮김. 2026-11-29 제거 |
 | `merge_to_exr`, `split_exr` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 Texture Toolkit EXR Pack/Split으로 흡수. 2026-11-29 제거 |

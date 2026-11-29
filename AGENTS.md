@@ -19,6 +19,7 @@ Qt GUI 작업이면 시작 문서는 `agent-docs/gui-runtime-contract.md`, 다�
 - `agent-docs/app-overview.md`
 - `agent-docs/architecture.md`
 - `agent-docs/new-app-guidelines.md`
+- `agent-docs/native-apps.md` (Rust + Tauri 앱)
 - `agent-docs/gui-issue-playbook.md`
 - `agent-docs/templates/README.md`
 - `agent-docs/stability-constraints.md`
