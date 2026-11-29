@@ -4,26 +4,17 @@ import sys
 from pathlib import Path
 
 from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
-from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
-    apply_app_icon,
-    build_shell_stylesheet,
-    get_shell_metrics,
-    get_shell_palette,
-    qt_t,
-    refresh_runtime_preferences,
-    runtime_settings_signature,
-)
+from contexthub.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
 from features.ai.marigold_pbr_service import MarigoldPBRService
+from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
 
 try:
-    import ctypes
-    from PySide6.QtCore import QSettings, Qt, QTimer, Signal
+    from PySide6.QtCore import QEvent, Qt, Signal
     from PySide6.QtGui import QImage, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
+        QButtonGroup,
         QCheckBox,
         QComboBox,
         QFileDialog,
@@ -32,8 +23,8 @@ try:
         QHBoxLayout,
         QLabel,
         QLineEdit,
-        QMainWindow,
         QPushButton,
+        QScrollArea,
         QSizePolicy,
         QSplitter,
         QVBoxLayout,
@@ -48,32 +39,44 @@ APP_SUBTITLE = qt_t("marigold_gui.header", "Generate depth, normal, and material
 
 
 class MapSwitcher(QFrame):
+    """View switch under the preview: one checkable segment per map that exists on disk."""
+
     map_selected = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
-        self.setObjectName("subtlePanel")
         self.layout = QHBoxLayout(self)
-        self.layout.setContentsMargins(8, 6, 8, 6)
-        self.layout.setSpacing(8)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(space("inline_gap"))
         self.buttons: dict[str, QPushButton] = {}
+        self._group: QButtonGroup | None = None
 
-    def set_available_maps(self, labels: list[str]) -> None:
-        # Clear existing
+    def set_available_maps(self, labels: list[str], current: str | None = None) -> None:
         while self.layout.count():
             item = self.layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
         self.buttons.clear()
+        if self._group is not None:
+            self._group.deleteLater()
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
 
         for label in labels:
             btn = QPushButton(label)
-            btn.setProperty("buttonRole", "pill")
+            set_button_role(btn, "segment")
             btn.setCheckable(True)
-            btn.clicked.connect(lambda _, l=label: self.map_selected.emit(l))
+            btn.clicked.connect(lambda _=False, l=label: self.map_selected.emit(l))
+            self._group.addButton(btn)
             self.layout.addWidget(btn)
             self.buttons[label] = btn
         self.layout.addStretch(1)
+        self.set_current(current if current in self.buttons else (labels[0] if labels else None))
+
+    def set_current(self, label: str | None) -> None:
+        button = self.buttons.get(label) if label else None
+        if button is not None:
+            button.setChecked(True)
 
 
 class MarigoldPBRWindow(BaseAppWindow):
@@ -84,12 +87,12 @@ class MarigoldPBRWindow(BaseAppWindow):
         super().__init__(app_root)
         self.service = service
         self.targets = targets
-        self.setObjectName("card")
         self._field_widgets: dict[str, QWidget] = {}
         self.current_preview_kind = "Original"
 
         self.setWindowTitle(APP_TITLE)
-        self.resize(1340, 900)
+        self.resize(1240, 840)
+        self.setMinimumSize(960, 640)
 
         self.setStyleSheet(build_shell_stylesheet())
         self._build_ui()
@@ -104,103 +107,117 @@ class MarigoldPBRWindow(BaseAppWindow):
         self._runtime_timer.start()
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        p = get_shell_palette()
-
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
-
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
-
-        self.header_surface = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root, show_webui=False)
-        self.header_surface.set_header_visibility(show_subtitle=True, show_asset_count=False, show_runtime_status=True)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        self.header_surface = frame.header
+        self.header_surface.open_webui_btn.hide()
+        # The title bar no longer lays out badges: runtime and run status go to the bottom row.
         self.runtime_status_badge = self.header_surface.runtime_status_badge
-        shell_layout.addWidget(self.header_surface)
+        self.status_label = frame.status
 
-        # Splitter Layout
         self.main_split = QSplitter(Qt.Horizontal)
-        
-        # --- LEFT: Workspace Area ---
+        self.main_split.setChildrenCollapsible(False)
+        self.main_split.setHandleWidth(space("section_gap"))
+
+        # Left: the preview well, then the image and map-view controls under it.
         self.workspace = QWidget()
+        self.workspace.setMinimumWidth(400)
         workspace_layout = QVBoxLayout(self.workspace)
         workspace_layout.setContentsMargins(0, 0, 0, 0)
-        workspace_layout.setSpacing(m.section_gap)
+        workspace_layout.setSpacing(space("row_gap"))
 
-        # 1. Main Viewer Card
         self.viewer_card = QFrame()
+        # A well on current hubs; the "card" name keeps a frame on hubs without the well role.
         self.viewer_card.setObjectName("card")
+        well(self.viewer_card)
         viewer_layout = QVBoxLayout(self.viewer_card)
-        viewer_layout.setContentsMargins(1, 1, 1, 1)
-
+        pad = space("group_padding")
+        viewer_layout.setContentsMargins(pad, pad, pad, pad)
         self.viewer_label = QLabel(qt_t("ai_common.drop_hint", "Drop an image here to start"))
+        self.viewer_label.setObjectName("summaryText")
         self.viewer_label.setAlignment(Qt.AlignCenter)
-        self.viewer_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        # Ignored, so the scaled pixmap never sets the window's minimum size.
+        self.viewer_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        # Rescale on every label resize (window resize and splitter drag alike).
+        self.viewer_label.installEventFilter(self)
         viewer_layout.addWidget(self.viewer_label)
         workspace_layout.addWidget(self.viewer_card, 1)
 
-        # 2. Footer Row (Switcher + Action)
-        self.footer_row = QHBoxLayout()
-        self.add_btn = QPushButton(qt_t("common.add", "Add Image"))
-        self.add_btn.setProperty("buttonRole", "pill")
-        self.footer_row.addWidget(self.add_btn)
-
+        self.add_btn = QPushButton(qt_t("common.add", "Add image"))
+        set_button_role(self.add_btn, "secondary")
         self.switcher = MapSwitcher()
-        self.footer_row.addWidget(self.switcher, 1)
+        self.footer_row = row(self.add_btn, self.switcher, stretch_last=True)
         workspace_layout.addLayout(self.footer_row)
 
-        # --- RIGHT: Settings Panel ---
-        self.settings_container = QFrame()
-        self.settings_container.setObjectName("card")
+        # Right: flat sections in a scroll area, so nothing overlaps at small heights.
+        self.settings_scroll = QScrollArea()
+        self.settings_scroll.setWidgetResizable(True)
+        self.settings_scroll.setFrameShape(QFrame.NoFrame)
+        self.settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.settings_scroll.setMinimumWidth(340)
+        self.settings_container = QWidget()
         settings_layout = QVBoxLayout(self.settings_container)
-        settings_layout.setContentsMargins(15, 15, 15, 15)
-        settings_layout.setSpacing(m.section_gap)
-
-        settings_header = QHBoxLayout()
-        settings_header.setContentsMargins(0, 0, 0, 0)
-        settings_header.setSpacing(8)
-        self.download_btn = QPushButton(qt_t("marigold_gui.download_models", "Check Models"))
-        self.download_btn.setProperty("buttonRole", "pill")
-        self.download_btn.setToolTip(qt_t("marigold_gui.download_models", "Download/Check Models"))
-        settings_header.addStretch(1)
-        settings_header.addWidget(self.download_btn, 0)
-        settings_layout.addLayout(settings_header)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
+        settings_layout.setSpacing(space("section_gap"))
 
         self.param_panel = FixedParameterPanel(
-            title=qt_t("marigold_gui.settings", "Generation Control"),
+            title=qt_t("marigold_gui.settings", "Generation control"),
             description="",
-            preset_label=qt_t("marigold_gui.quality_label", "Quality Preset"),
+            preset_label=qt_t("marigold_gui.quality_label", "Quality preset"),
         )
         self.workflow_description = self.param_panel.description_label
-        self.workflow_description.setStyleSheet(f"margin-top: -5px; margin-bottom: 5px; color: {p.text_muted};")
-        settings_layout.addWidget(self.param_panel, 1)
+        # The parameter groups are sections of their own below, so the panel's field area stays empty.
+        fields_container = getattr(self.param_panel, "fields_container", None)
+        if fields_container is not None:
+            fields_container.hide()
+        settings_layout.addWidget(self.param_panel)
 
-        self.export_panel = ExportFoldoutPanel(qt_t("marigold_gui.export", "Export Options"))
-        settings_layout.addWidget(self.export_panel, 0)
+        self.groups_host = QWidget()
+        self.groups_layout = QVBoxLayout(self.groups_host)
+        self.groups_layout.setContentsMargins(0, 0, 0, 0)
+        self.groups_layout.setSpacing(space("section_gap"))
+        settings_layout.addWidget(self.groups_host)
+
+        # Kept for its signals and status widgets, but not shown: the service never reads its
+        # output folder, file name or open-folder fields (maps are written next to the source
+        # image and the folder opens after every run). Run and reveal are footer buttons now.
+        self.export_panel = ExportFoldoutPanel(qt_t("marigold_gui.export", "Export options"))
+        self.export_panel.hide()
+        settings_layout.addWidget(self.export_panel)
+        settings_layout.addStretch(1)
+        self.settings_scroll.setWidget(self.settings_container)
+        # Keep the inputs off the scroll bar while it shows; flush with the footer otherwise.
+        self.settings_scroll.verticalScrollBar().rangeChanged.connect(
+            lambda low, high: settings_layout.setContentsMargins(0, 0, space("inline_gap") if high > low else 0, 0)
+        )
 
         self.main_split.addWidget(self.workspace)
-        self.main_split.addWidget(self.settings_container)
+        self.main_split.addWidget(self.settings_scroll)
         self.main_split.setStretchFactor(0, 1)
         self.main_split.setStretchFactor(1, 0)
-        self.main_split.setSizes([850, 420])
-        
-        shell_layout.addWidget(self.main_split, 1)
+        self.main_split.setSizes([800, 400])
+        frame.add_section(self.main_split, 1)
 
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        
-        root.addWidget(self.window_shell)
+        # Bottom row: status on the left, the one primary action at the right.
+        self.download_btn = QPushButton(qt_t("marigold_gui.download_models", "Check models"))
+        set_button_role(self.download_btn, "secondary")
+        self.download_btn.setToolTip(qt_t("marigold_gui.download_models_tip", "Download or check the Marigold models"))
+        self.open_output_btn = QPushButton(qt_t("marigold_gui.open_output", "Open output"))
+        set_button_role(self.open_output_btn, "secondary")
+        self.run_button = QPushButton(qt_t("marigold_gui.run", "Generate maps"))
+        set_button_role(self.run_button, "primary")
+        frame.add_footer_buttons(self.download_btn, self.open_output_btn, self.run_button)
 
     def _bind_actions(self) -> None:
         self.add_btn.clicked.connect(self._pick_inputs)
         self.switcher.map_selected.connect(self._switch_preview)
         self.param_panel.preset_combo.currentTextChanged.connect(self._on_workflow_changed)
         self.download_btn.clicked.connect(self._download_models)
+        # The footer buttons drive the export panel's signals, so its wiring stays the single path.
+        self.run_button.clicked.connect(self.export_panel.run_requested.emit)
+        self.open_output_btn.clicked.connect(self.export_panel.reveal_requested.emit)
         self.export_panel.run_requested.connect(self._run_workflow)
         self.export_panel.reveal_requested.connect(self.service.reveal_output_dir)
         self.export_panel.toggle_requested.connect(lambda: self.export_panel.set_expanded(not self.export_panel.details.isVisible()))
@@ -214,28 +231,37 @@ class MarigoldPBRWindow(BaseAppWindow):
             combo.setCurrentText(self.service.state.workflow_name)
         combo.blockSignals(False)
 
+    @staticmethod
+    def _two_column_grid() -> QGridLayout:
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(space("inline_gap"))
+        grid.setVerticalSpacing(space("row_gap"))
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        return grid
+
     def _refresh_parameter_form(self) -> None:
         self.param_panel.clear_fields()
+        while self.groups_layout.count():
+            item = self.groups_layout.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
         self._field_widgets.clear()
-        self.workflow_description.setText(self.service.state.workflow_description)
+        description = self.service.state.workflow_description
+        self.workflow_description.setText(description)
+        self.workflow_description.setVisible(bool(description))
 
+        # Each parameter group is a flat section whose controls sit in one panel:
+        # text fields two to a row with their label above, check boxes in two columns.
         for section_def in self.service.get_ui_definition():
-            section_card = QFrame()
-            section_card.setObjectName("subtlePanel")
-            section_layout = QVBoxLayout(section_card)
-            section_layout.setContentsMargins(10, 8, 10, 8)
-            section_layout.setSpacing(6)
-            
-            title = QLabel(section_def["section"].upper())
-            title.setObjectName("eyebrow")
-            title.setStyleSheet(f"color: {get_shell_palette().accent}; font-weight: bold;")
-            section_layout.addWidget(title)
+            group, group_layout = section(str(section_def["section"]))
+            box, box_layout = panel()
+            group_layout.addWidget(box)
+            fields = self._two_column_grid()
+            checks = self._two_column_grid()
+            field_count = check_count = 0
 
-            # Use Grid for bools if multiple, else vertical
-            grid_layout = QGridLayout()
-            grid_layout.setSpacing(8)
-            col, row = 0, 0
-            
             for item in section_def["items"]:
                 key, label, kind = str(item["key"]), str(item["label"]), str(item.get("type", "string"))
                 value = self.service.state.parameter_values.get(key, item.get("default"))
@@ -244,31 +270,26 @@ class MarigoldPBRWindow(BaseAppWindow):
                     widget = QCheckBox(label)
                     widget.setChecked(bool(value))
                     widget.toggled.connect(lambda v, k=key: self.service.update_parameter(k, v))
-                    grid_layout.addWidget(widget, row, col)
-                    col += 1
-                    if col > 1:
-                        col = 0
-                        row += 1
+                    checks.addWidget(widget, check_count // 2, check_count % 2)
+                    check_count += 1
+                    continue
+                if kind == "choice":
+                    widget = QComboBox()
+                    widget.addItems([str(o) for o in item.get("options", [])])
+                    widget.setCurrentText(str(value))
+                    widget.currentTextChanged.connect(lambda v, k=key: self.service.update_parameter(k, v))
                 else:
-                    item_vbox = QVBoxLayout()
-                    item_vbox.setSpacing(2)
-                    item_vbox.addWidget(QLabel(label))
-                    if kind == "choice":
-                        widget = QComboBox()
-                        widget.addItems([str(o) for o in item.get("options", [])])
-                        widget.setCurrentText(str(value))
-                        widget.currentTextChanged.connect(lambda v, k=key: self.service.update_parameter(k, v))
-                    else:
-                        widget = QLineEdit(str(value))
-                        widget.textChanged.connect(lambda v, k=key: self.service.update_parameter(k, v))
-                    item_vbox.addWidget(widget)
-                    section_layout.addLayout(item_vbox)
-                    self._field_widgets[key] = widget
-            
-            if grid_layout.count() > 0:
-                section_layout.addLayout(grid_layout)
-                
-            self.param_panel.form_body.addWidget(section_card)
+                    widget = QLineEdit(str(value))
+                    widget.textChanged.connect(lambda v, k=key: self.service.update_parameter(k, v))
+                fields.addWidget(field(label, widget), field_count // 2, field_count % 2)
+                field_count += 1
+                self._field_widgets[key] = widget
+
+            if field_count:
+                box_layout.addLayout(fields)
+            if check_count:
+                box_layout.addLayout(checks)
+            self.groups_layout.addWidget(group)
 
     def _pick_inputs(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Open Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
@@ -277,21 +298,31 @@ class MarigoldPBRWindow(BaseAppWindow):
             self.current_preview_kind = "Original"
             self._refresh_all()
 
+    def _set_status(self, text: str) -> None:
+        """Status text in the bottom row (the export panel's label is kept in step for older code)."""
+        self.status_label.setText(text)
+        self.status_label.setToolTip(text)
+        self.export_panel.status_label.setText(text)
+
     def _refresh_all(self) -> None:
         state = self.service.state
-        self._sync_preview()
-        
-        # Switcher labels: Original + Selected Maps
+
+        # Switcher labels: Original plus each map that exists next to the source image.
         labels = ["Original"]
         if state.preview_path:
             p = state.preview_path
             for m in ["depth", "normal", "albedo", "roughness", "metallicity", "orm"]:
                 if (p.parent / f"{p.stem}_{m}.png").exists():
-                    labels.append(m.capitalize())
-        self.switcher.set_available_maps(labels)
-        
+                    labels.append(m.upper() if m == "orm" else m.capitalize())
+        if self.current_preview_kind not in labels:
+            self.current_preview_kind = "Original"
+        self.switcher.set_available_maps(labels, self.current_preview_kind)
+        self._sync_preview()
+
         status, mode = self.service.probe_runtime()
         self.runtime_status_badge.setText(status)
+        self._set_status(status)
+        self.open_output_btn.setEnabled(bool(state.input_assets))
         self.export_panel.refresh_summary()
 
     def _sync_preview(self) -> None:
@@ -328,28 +359,38 @@ class MarigoldPBRWindow(BaseAppWindow):
     def _download_models(self) -> None:
         self.download_btn.setEnabled(False)
         self.runtime_status_badge.setText("Downloading...")
+        self._set_status("Downloading models...")
+        QApplication.processEvents()
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            ok, message = self.service.download_models(lambda m: self.runtime_status_badge.setText(m))
+            ok, message = self.service.download_models(self._set_status)
             from PySide6.QtWidgets import QMessageBox
-            QMessageBox.information(self, "Model Setup", message)
+            QMessageBox.information(self, "Model setup", message)
             self._refresh_all()
         finally:
             QApplication.restoreOverrideCursor()
             self.download_btn.setEnabled(True)
 
     def _run_workflow(self) -> None:
+        self.run_button.setEnabled(False)
         self.export_panel.run_btn.setEnabled(False)
-        self.export_panel.status_label.setText("Processing...")
+        self._set_status("Processing...")
+        QApplication.processEvents()
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            ok, message, _ = self.service.run_workflow(lambda m: self.export_panel.status_label.setText(m))
-            self.export_panel.status_label.setText(message)
+            ok, message, _ = self.service.run_workflow(self._set_status)
             if ok:
                 self._refresh_all()
+            self._set_status(message)
         finally:
             QApplication.restoreOverrideCursor()
+            self.run_button.setEnabled(True)
             self.export_panel.run_btn.setEnabled(True)
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802
+        if watched is getattr(self, "viewer_label", None) and event.type() == QEvent.Resize:
+            self._sync_preview()
+        return super().eventFilter(watched, event)
 
     def resizeEvent(self, event) -> None:
         self._sync_preview()

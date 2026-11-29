@@ -43,30 +43,30 @@ class MarigoldPBRService:
         # Categorized UI Definition
         self._ui_definition = [
             {
-                "section": "Texture Maps",
+                "section": "Texture maps",
                 "items": [
-                    {"key": "gen_depth", "label": "Depth Map", "type": "bool", "default": False},
-                    {"key": "gen_normal", "label": "Normal Map", "type": "bool", "default": True},
-                    {"key": "gen_albedo", "label": "Albedo Map", "type": "bool", "default": False},
-                    {"key": "gen_roughness", "label": "Roughness Map", "type": "bool", "default": False},
-                    {"key": "gen_metallicity", "label": "Metallicity Map", "type": "bool", "default": False},
-                    {"key": "gen_orm", "label": "ORM Packed Map", "type": "bool", "default": False},
+                    {"key": "gen_depth", "label": "Depth map", "type": "bool", "default": False},
+                    {"key": "gen_normal", "label": "Normal map", "type": "bool", "default": True},
+                    {"key": "gen_albedo", "label": "Albedo map", "type": "bool", "default": False},
+                    {"key": "gen_roughness", "label": "Roughness map", "type": "bool", "default": False},
+                    {"key": "gen_metallicity", "label": "Metallicity map", "type": "bool", "default": False},
+                    {"key": "gen_orm", "label": "ORM packed map", "type": "bool", "default": False},
                 ]
             },
             {
-                "section": "Generation Quality",
+                "section": "Generation quality",
                 "items": [
                     {"key": "steps", "label": "Steps", "type": "int", "default": 20, "min": 1, "max": 100},
-                    {"key": "ensemble", "label": "Ensemble Passes", "type": "int", "default": 3, "min": 1, "max": 20},
-                    {"key": "processing_res", "label": "Internal Resolution", "type": "choice", "options": ["512", "768", "1024", "Native"], "default": "768"},
+                    {"key": "ensemble", "label": "Ensemble passes", "type": "int", "default": 3, "min": 1, "max": 20},
+                    {"key": "processing_res", "label": "Internal resolution", "type": "choice", "options": ["512", "768", "1024", "Native"], "default": "768"},
                 ]
             },
             {
-                "section": "Optimization & Flip",
+                "section": "Optimization & flip",
                 "items": [
-                    {"key": "fp16", "label": "Use FP16 (VRAM Save)", "type": "bool", "default": True},
-                    {"key": "flip_y", "label": "Flip Normal Y (DirectX)", "type": "bool", "default": False},
-                    {"key": "invert_rough", "label": "Invert Roughness (Gloss)", "type": "bool", "default": False},
+                    {"key": "fp16", "label": "Use FP16 (VRAM save)", "type": "bool", "default": True},
+                    {"key": "flip_y", "label": "Flip normal Y (DirectX)", "type": "bool", "default": False},
+                    {"key": "invert_rough", "label": "Invert roughness (gloss)", "type": "bool", "default": False},
                 ]
             }
         ]
