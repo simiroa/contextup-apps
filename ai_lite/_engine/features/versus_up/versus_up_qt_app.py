@@ -4,22 +4,23 @@ import sys
 from pathlib import Path
 
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
     apply_app_icon,
     build_shell_stylesheet,
     get_shell_accent_cycle,
-    get_shell_metrics,
     get_shell_palette,
     refresh_runtime_preferences,
     runtime_settings_signature,
+    set_button_role,
 )
 from features.versus_up import versus_up_matrix_controller as matrix_controller
 from features.versus_up import versus_up_project_controller as project_controller
 from features.versus_up import versus_up_workspace_controller as workspace_controller
 from features.versus_up.versus_up_service import PROJECT_EXTENSION, VersusUpService
+from shared._engine.components.shell_layout import build_frame, space
 from shared._engine.runtime.base_window import BaseAppWindow
 from features.versus_up.versus_up_qt_panels import (
+    GALLERY_ICON_SIZE,
+    GalleryTile,
     HeaderUtilityPanel,
     WorkspacePanel,
 )
@@ -29,14 +30,14 @@ from features.versus_up.versus_up_qt_widgets import (
     EdgeAddButton,
     ProductMatrixCellWidget,
     VisionWorker,
+    dialog_stylesheet,
+    role_button,
 )
 from features.versus_up.versus_up_state import CriterionRecord, ProductRecord
 from features.versus_up.versus_up_qt_window_support import (
     PanelDialog,
-    apply_explicit_base_font,
     build_window_dialogs,
     install_qt_warning_probe,
-    normalize_font_tree,
     open_panel_dialog,
     selection_summary,
 )
@@ -63,7 +64,8 @@ except ImportError as exc:  # pragma: no cover
 APP_ID = "versus_up"
 APP_TITLE = "VersusUp"
 APP_SUBTITLE = "Weighted decision support with OCR and hover vision review."
-LAYOUT_STATE_VERSION = 3
+# Bumped when the layout changes enough that a saved window size no longer fits (4: 1280 x 800 default).
+LAYOUT_STATE_VERSION = 4
 
 
 class VersusUpWindow(BaseAppWindow):
@@ -82,15 +84,11 @@ class VersusUpWindow(BaseAppWindow):
         self._history_mode = "recent"
         install_qt_warning_probe()
         self.setWindowTitle(APP_TITLE)
-        self.resize(1560, 940)
-        self.setMinimumSize(1380, 920)
-        apply_explicit_base_font(self)
+        self.resize(1280, 800)
+        self.setMinimumSize(900, 600)
         self.setStyleSheet(build_shell_stylesheet())
         self._build_dialogs()
         self._build_ui()
-        normalize_font_tree(self.window_shell)
-        for dialog in self._all_dialogs():
-            normalize_font_tree(dialog)
         self._bind_actions()
         self._build_history_menu()
         self._build_product_palette()
@@ -113,46 +111,24 @@ class VersusUpWindow(BaseAppWindow):
         self.vision_panel = dialogs.vision_panel
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        p = get_shell_palette()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(m.section_gap)
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
-        self.header_surface = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root, show_webui=False)
-        self.header_surface.set_header_visibility(
-            show_subtitle=False,
-            show_asset_count=False,
-            show_runtime_status=False,
-        )
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        self.header_surface = frame.header
+        self.header_surface.open_webui_btn.hide()
         self.runtime_status_badge = self.header_surface.runtime_status_badge
         self.asset_count_badge = self.header_surface.asset_count_badge
-        shell_layout.addWidget(self.header_surface)
         self.utility_panel = HeaderUtilityPanel()
-        shell_layout.addWidget(self.utility_panel, 0)
+        frame.add_section(self.utility_panel)
         self.workspace_panel = WorkspacePanel()
-        shell_layout.addWidget(self.workspace_panel, 1)
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        root.addWidget(self.window_shell)
-        self.workspace_panel.matrix_table.setStyleSheet(
-            f"QTableWidget {{ background: {p.field_bg}; border: 1px solid {p.border}; border-radius: 14px; gridline-color: {p.border}; }}"
-            f"QTableWidget::item {{ padding: 6px; }}"
-            f"QTableWidget::item:selected {{ background: {p.card_bg}; color: {p.text}; }}"
-        )
-        self.workspace_panel.matrix_table.setWordWrap(True)
-        list_style = (
-            f"QListWidget {{ background:{p.field_bg}; border:1px solid {p.control_border}; border-radius:14px; padding:6px; }}"
-            f"QListWidget::item {{ margin:4px 2px; padding:10px 10px; border-radius:10px; }}"
-            f"QListWidget::item:selected {{ background:{p.card_bg}; }}"
-        )
-        self.history_panel.recent_list.setStyleSheet(list_style)
-        self.history_panel.preset_list.setStyleSheet(list_style)
+        frame.add_section(self.workspace_panel, 1)
+        # Status text on the left of the bottom row; the window's one primary on the right.
+        # The project saves itself on every edit, so the primary is the deliverable: the report.
+        self.status_label = frame.status
+        self.export_btn = role_button("Export report", "primary")
+        self.export_btn.setToolTip("Write the ranking and matrix as a Markdown report next to the project")
+        frame.add_footer_buttons(self.export_btn)
 
     def _bind_actions(self) -> None:
         self.history_panel.new_btn.clicked.connect(self._new_project)
@@ -165,6 +141,7 @@ class VersusUpWindow(BaseAppWindow):
         self.utility_panel.detail_btn.clicked.connect(self._open_detail_dialog)
         self.utility_panel.radar_btn.clicked.connect(self._open_radar_dialog)
         self.utility_panel.server_btn.clicked.connect(self._open_server_dialog)
+        self.export_btn.clicked.connect(self._export_report)
         self.detail_panel.criterion_label_edit.editingFinished.connect(self._commit_criterion_detail)
         self.detail_panel.criterion_description_edit.textChanged.connect(self._commit_criterion_detail)
         self.detail_panel.criterion_type_combo.currentTextChanged.connect(self._commit_criterion_detail)
@@ -178,7 +155,6 @@ class VersusUpWindow(BaseAppWindow):
         self.detail_panel.product_favorite_box.toggled.connect(self._commit_product_detail)
         self.detail_panel.cell_value_edit.editingFinished.connect(self._commit_cell_detail)
         self.detail_panel.product_image_btn.clicked.connect(self._attach_image)
-        self.detail_panel.product_vision_btn.clicked.connect(self._run_selected_product_vision)
         self.detail_panel.open_vision_btn.clicked.connect(self._run_selected_product_vision)
         self.detail_panel.product_delete_btn.clicked.connect(self._remove_selected_product)
         self.detail_panel.product_remove_image_btn.clicked.connect(self._remove_selected_product_image)
@@ -219,9 +195,13 @@ class VersusUpWindow(BaseAppWindow):
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
+        size = space("icon_button_size")
         for color in product_palette:
             button = QPushButton("")
-            button.setFixedSize(34, 34)
+            set_button_role(button, "icon")
+            button.setFixedSize(size, size)
+            button.setToolTip(color)
+            button.setAccessibleName(f"Product color {color}")
             button.clicked.connect(lambda _=False, c=color: self._select_product_color(c))
             button.setProperty("swatchColor", color)
             self.detail_panel.product_palette_row.addWidget(button)
@@ -240,7 +220,6 @@ class VersusUpWindow(BaseAppWindow):
         self._refresh_server_status()
         self._refresh_compare_summary()
         self._refresh_vision_panel()
-        normalize_font_tree(self.window_shell)
 
     def _all_dialogs(self) -> list[QWidget]:
         return [self.history_dialog, self.detail_dialog, self.radar_dialog, self.server_dialog, self.vision_dialog]
@@ -280,11 +259,10 @@ class VersusUpWindow(BaseAppWindow):
             item.setData(Qt.UserRole, preset["id"])
             self.history_panel.preset_list.addItem(item)
         self.history_panel.list_stack.setCurrentIndex(0 if self._history_mode == "recent" else 1)
-        self.history_panel.recent_tab_btn.setObjectName("primary" if self._history_mode == "recent" else "")
-        self.history_panel.presets_tab_btn.setObjectName("primary" if self._history_mode == "presets" else "")
+        # setChecked emits no clicked signal, so this cannot re-enter _set_history_mode.
+        self.history_panel.recent_tab_btn.setChecked(self._history_mode == "recent")
+        self.history_panel.presets_tab_btn.setChecked(self._history_mode == "presets")
         self.history_panel.remove_preset_btn.setVisible(self._history_mode == "presets")
-        self.history_panel.project_menu_btn.setText("More")
-        self.history_panel.add_preset_btn.setText("Preset")
 
     def _current_selection_summary(self) -> str:
         return selection_summary(self)
@@ -478,28 +456,28 @@ class VersusUpWindow(BaseAppWindow):
             item = self.detail_panel.product_gallery_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()  # out of the layout but still a child until deleteLater runs
                 widget.deleteLater()
 
     def _append_gallery_item(self, product: ProductRecord, image_path: str, is_main: bool) -> None:
         index = self.detail_panel.product_gallery_layout.count()
-        button = QPushButton()
+        # A checkable tile: the main image is the checked one. Only clicked is connected,
+        # so setChecked here never selects an image (which would write the project).
+        button = GalleryTile()  # square at GALLERY_TILE_SIZE
+        button.setProperty("iconOnly", True)  # the shell drops the padding, so the image fits
+        set_button_role(button, "segment")
+        button.setCheckable(True)
+        button.setChecked(is_main)
         button.setCursor(Qt.PointingHandCursor)
-        button.setFixedSize(88, 88)
         button.setProperty("imagePath", image_path)
+        button.setToolTip(Path(image_path).name + (" (main image)" if is_main else ""))
         pixmap = QPixmap(image_path)
-        accent = self._product_accent(product)
         if not pixmap.isNull():
-            button.setIcon(QIcon(pixmap.scaled(72, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
-            button.setIconSize(QSize(72, 72))
+            button.setIcon(QIcon(pixmap.scaled(GALLERY_ICON_SIZE, GALLERY_ICON_SIZE, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+            button.setIconSize(QSize(GALLERY_ICON_SIZE, GALLERY_ICON_SIZE))
             button.setText("")
         else:
             button.setText(Path(image_path).name[:10] or "IMG")
-        palette = get_shell_palette()
-        border = f"2px solid {palette.text}" if is_main else f"1px solid {accent}55"
-        button.setStyleSheet(
-            f"QPushButton {{ background:{palette.field_bg}; border:{border}; border-radius:16px; padding:6px; text-align:center; }}"
-            f"QPushButton:hover {{ border-color:{accent}; background:{palette.control_bg}; }}"
-        )
         button.clicked.connect(self._select_gallery_image)
         row = index // 4
         col = index % 4
@@ -570,8 +548,13 @@ class VersusUpWindow(BaseAppWindow):
 
     def on_runtime_preferences_changed(self) -> None:
         for dialog in self._all_dialogs():
-            dialog.setStyleSheet(build_shell_stylesheet())
-            normalize_font_tree(dialog)
+            dialog.setStyleSheet(dialog_stylesheet())
+
+    def _restore_window_state(self) -> None:
+        # A size saved by an older layout (minimum 1380 x 920) would hide the new default; drop it once.
+        if self._settings.value("layout_state_version", 0, int) != LAYOUT_STATE_VERSION:
+            return
+        super()._restore_window_state()
 
     def closeEvent(self, event) -> None:
         self._settings.setValue("layout_state_version", LAYOUT_STATE_VERSION)

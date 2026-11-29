@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contexthub.ui.qt.shell import get_shell_palette
+from contexthub.ui.qt.shell import get_shell_metrics, get_shell_palette
 
 try:
     from PySide6.QtCore import QPoint
@@ -22,14 +22,22 @@ def sync_selection_from_product_list(window) -> None:
 
 
 def refresh_palette_selection(window, selected_color: str | None) -> None:
+    """Colour swatches: the fill is the product colour; the chosen one gets a ring in the text colour."""
     normalized = (selected_color or "").lower()
     palette = get_shell_palette()
+    metrics = get_shell_metrics()
+    radius = int(getattr(metrics, "field_radius", 6))
+    # The same 2px border in both states, and the size in the sheet itself: a polish re-applies the
+    # icon role's min/max size, so a thicker ring would make the chosen swatch bigger than the rest.
+    inner = int(getattr(metrics, "icon_button_size", 36)) - 4
     for button in window.detail_panel.product_color_buttons:
         color = str(button.property("swatchColor"))
         is_selected = color.lower() == normalized
+        ring = palette.text if is_selected else palette.border
         button.setStyleSheet(
-            f"background:{color}; border:{'3px solid ' + palette.text if is_selected else '1px solid ' + color}; "
-            f"border-radius:17px; {'padding:1px;' if is_selected else ''}"
+            f"QPushButton {{ background: {color}; border: 2px solid {ring}; border-radius: {radius}px; padding: 0px;"
+            f" min-width: {inner}px; max-width: {inner}px; min-height: {inner}px; max-height: {inner}px; }}"
+            f"QPushButton:hover {{ background: {color}; border-color: {palette.text}; }}"
         )
 
 

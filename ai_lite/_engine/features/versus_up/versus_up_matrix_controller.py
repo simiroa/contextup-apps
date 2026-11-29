@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from contexthub.ui.qt.shell import get_shell_palette
-from features.versus_up.versus_up_qt_widgets import DONUT_COLORS, CriterionMatrixCellWidget, EdgeAddButton, ProductMatrixCellWidget
+from features.versus_up.versus_up_qt_widgets import DONUT_COLORS, CriterionMatrixCellWidget, EdgeAddButton, ProductMatrixCellWidget, matrix_tones
+from shared._engine.components.shell_layout import space
 
 try:
     from PySide6.QtCore import Qt
@@ -86,13 +87,14 @@ def apply_data_cell_style(window, item: QTableWidgetItem, criterion, raw_value: 
         if values and current is not None:
             best = max(values) if criterion.direction == "high" else min(values)
             worst = min(values) if criterion.direction == "high" else max(values)
+            best_fill, worst_fill, _ = matrix_tones(palette)
             if current == best:
-                item.setBackground(QColor(palette.success))
+                item.setBackground(QColor(best_fill))
                 return
             if current == worst and len(values) > 1:
-                item.setBackground(QColor(palette.error))
+                item.setBackground(QColor(worst_fill))
                 return
-    item.setBackground(QColor(palette.field_bg))
+    item.setBackground(QColor(matrix_tones(palette)[2]))
 
 
 def rebuild_matrix(window) -> None:
@@ -104,13 +106,14 @@ def rebuild_matrix(window) -> None:
     table.setColumnCount(matrix_col_count(window))
     window._product_header_cards = {}
     window._criterion_header_cards = {}
-    context_parts = [window.service.state.project_meta.name.strip(), window.service.state.project_meta.category.strip()]
-    window.workspace_panel.matrix_context_label.setText(" / ".join(part for part in context_parts if part))
     products = window._display_products()
     product_count = max(1, len(products))
     product_width = 178 if product_count <= 2 else 158 if product_count <= 4 else 144
+    # Rows are at least a control and a gap tall; header rows grow to fit their cell widgets below.
+    min_row = space("control_height") + space("inline_gap")
     for row in range(matrix_row_count(window)):
-        table.setRowHeight(row, 84 if row == 0 else 50)
+        table.setRowHeight(row, min_row)
+    header_height = min_row
     for column in range(matrix_col_count(window)):
         if column == 0:
             table.setColumnWidth(column, 214)
@@ -128,6 +131,7 @@ def rebuild_matrix(window) -> None:
         widget.rename_requested.connect(window._rename_product)
         table.setCellWidget(0, product_index, widget)
         window._product_header_cards[product.id] = widget
+        header_height = max(header_height, _widget_height(widget))
     table.setItem(0, matrix_col_count(window) - 1, make_table_item(window, "", role="add_product"))
     add_product_button = EdgeAddButton("+ Product", table)
     add_product_button.clicked.connect(window._add_product)
@@ -139,6 +143,7 @@ def rebuild_matrix(window) -> None:
         criterion_widget.rename_requested.connect(window._rename_criterion)
         table.setCellWidget(row_index, 0, criterion_widget)
         window._criterion_header_cards[criterion.id] = criterion_widget
+        table.setRowHeight(row_index, max(min_row, _widget_height(criterion_widget)))
         for col_index, product in enumerate(products, start=1):
             raw = window.service.cell_value(product.id, criterion.id)
             data_item = make_table_item(window, display_cell_value(window, product.id, criterion), role="data", raw_value=raw, criterion=criterion)
@@ -151,10 +156,17 @@ def rebuild_matrix(window) -> None:
     table.setCellWidget(matrix_row_count(window) - 1, 0, add_criterion_button)
     for column in range(1, matrix_col_count(window)):
         table.setItem(matrix_row_count(window) - 1, column, make_table_item(window, "", role="filler"))
+    table.setRowHeight(0, header_height)
     table.blockSignals(False)
     window._building_matrix = False
     window._refresh_product_header_selection()
     window._refresh_criterion_header_selection()
+
+
+def _widget_height(widget) -> int:
+    """Height a matrix cell widget needs once the shell's styles apply to it."""
+    widget.ensurePolished()
+    return widget.sizeHint().height()
 
 
 def refresh_detail_panel(window) -> None:
@@ -193,35 +205,22 @@ def refresh_detail_panel(window) -> None:
     panel.product_notes_edit.setPlainText(product.notes if product else "")
     panel.product_favorite_box.setChecked(product.favorite if product else False)
     product_color = window._product_accent(product)
-    palette = get_shell_palette()
     window._clear_product_gallery()
-    if product:
-        for image_path in product.image_paths or ([product.image_path] if product.image_path else []):
-            window._append_gallery_item(product, image_path, image_path == product.image_path)
-    if product and product.image_path:
-        pixmap = QPixmap(product.image_path)
-        if not pixmap.isNull():
-            panel.product_thumbnail.setPixmap(pixmap.scaled(360, 188, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            panel.product_thumbnail.setText("")
-            panel.product_thumbnail.setStyleSheet("background:transparent; border:none; border-radius:18px; padding:0px;")
-        else:
-            panel.product_thumbnail.setPixmap(QPixmap())
-            panel.product_thumbnail.setText("Image unavailable")
-            panel.product_thumbnail.setStyleSheet(f"background:{palette.field_bg}; border:1px solid {product_color}88; border-radius:18px; color:{product_color}; font-weight:600; padding:8px;")
+    images = (product.image_paths or ([product.image_path] if product.image_path else [])) if product else []
+    for image_path in images:
+        window._append_gallery_item(product, image_path, image_path == product.image_path)
+    panel.product_gallery_host.setVisible(bool(images))
+    # The thumbnail sits in the images well; it shows the main image, or a muted placeholder.
+    pixmap = QPixmap(product.image_path) if product and product.image_path else QPixmap()
+    if not pixmap.isNull():
+        panel.product_thumbnail.setPixmap(pixmap.scaled(360, 188, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        panel.product_thumbnail.setText("")
     else:
         panel.product_thumbnail.setPixmap(QPixmap())
-        panel.product_thumbnail.setText("No image")
-        panel.product_thumbnail.setStyleSheet(f"background:{palette.field_bg}; border:1px solid {product_color}88; border-radius:18px; color:{product_color}; font-weight:600; padding:8px;")
-    panel.product_color_chip.setText("Color")
-    panel.product_color_chip.setStyleSheet(f"background:{palette.button_bg}; color:{product_color}; border:1px solid {product_color}66; border-radius:10px; padding:4px 8px; font-weight:600;")
-    panel.product_preview_card.setStyleSheet(f"QFrame#card {{ background: {palette.card_bg}; border:1px solid {product_color}44; border-radius:18px; }}")
-    panel.product_identity_card.setStyleSheet("QFrame#subtlePanel { border-radius:18px; }")
-    panel.product_notes_edit.setStyleSheet(f"QPlainTextEdit {{ background:{palette.field_bg}; border:1px solid {palette.control_border}; border-radius:14px; padding:10px; color:{palette.text}; }}")
-    panel.product_image_btn.setStyleSheet(f"QPushButton {{ background:{palette.control_bg}; border:1px solid {palette.control_border}; border-radius:16px; padding:10px 14px; }}")
-    panel.product_remove_image_btn.setStyleSheet(f"QPushButton {{ background:{palette.control_bg}; border:1px solid {palette.control_border}; border-radius:16px; padding:10px 14px; }}")
-    panel.product_delete_btn.setStyleSheet(f"QPushButton {{ background:{palette.card_bg}; border:1px solid {palette.control_border}; border-radius:16px; padding:10px 14px; }}")
-    panel.criterion_card.setStyleSheet(f"QFrame#subtlePanel {{ background:{palette.surface_subtle}; border:1px solid {palette.control_border}; border-radius:18px; }}")
-    panel.criterion_description_edit.setStyleSheet(f"QPlainTextEdit {{ background:{palette.field_bg}; border:1px solid {palette.control_border}; border-radius:14px; padding:10px; color:{palette.text}; }}")
+        if product and product.image_path:
+            panel.product_thumbnail.setText("Image unavailable")
+        else:
+            panel.product_thumbnail.setText("No image. Click here or use Add images.")
     panel.criterion_label_edit.setText(criterion.label if criterion else "")
     panel.criterion_description_edit.setPlainText(criterion.description if criterion else "")
     panel.criterion_type_combo.setCurrentText(criterion.type if criterion else "number")
@@ -233,16 +232,16 @@ def refresh_detail_panel(window) -> None:
     panel.weight_value_label.setText(f"{(weight / 100):.2f}")
     criterion_enabled = criterion is not None and not product_mode
     product_enabled = product is not None and product_mode
-    for widget in (panel.product_name_edit, panel.product_color_edit, panel.product_notes_edit, panel.product_favorite_box, panel.product_image_btn, panel.product_vision_btn, panel.product_delete_btn):
+    for widget in (panel.product_name_edit, panel.product_color_edit, panel.product_notes_edit, panel.product_favorite_box, panel.product_image_btn, panel.product_delete_btn):
         widget.setEnabled(product_enabled)
     panel.product_thumbnail.setEnabled(product_enabled)
-    panel.product_gallery_scroll.setEnabled(product_enabled)
+    panel.product_gallery_host.setEnabled(product_enabled)
     panel.product_remove_image_btn.setEnabled(product_enabled and product is not None and bool(product.image_path))
     panel.cell_value_edit.setEnabled(product is not None and criterion is not None)
     panel.open_vision_btn.setEnabled(product is not None)
     for widget in (panel.criterion_label_edit, panel.criterion_description_edit, panel.criterion_type_combo, panel.criterion_direction_combo, panel.criterion_unit_edit, panel.criterion_include_box, panel.criterion_weight_slider):
         widget.setEnabled(criterion_enabled)
-    panel.detail_stack.setCurrentIndex(0 if product_mode else 1)
+    panel.show_page(0 if product_mode else 1)
     window._refresh_palette_selection(product_color if product_mode else None)
     window._refresh_product_header_selection()
     window._refresh_criterion_header_selection()
@@ -310,6 +309,10 @@ def refresh_header(window) -> None:
 
 def refresh_server_status(window) -> None:
     window.server_panel.server_runtime_label.setText(window.service.state.status_text)
+    # Every status change (save, export, preset, load) ends here, so the bottom row follows it.
+    status_label = getattr(window, "status_label", None)
+    if status_label is not None:
+        status_label.setText(window.service.state.status_text)
     product = window._selected_product()
     error = product.vision_cache.error if product and product.vision_status == "error" else ""
     window.server_panel.server_last_error.setText(error or "No active issue.")
@@ -374,6 +377,7 @@ def commit_criterion_detail(window) -> None:
     rebuild_matrix(window)
     refresh_compare_summary(window)
     refresh_header(window)
+    refresh_server_status(window)
 
 
 def commit_product_detail(window) -> None:

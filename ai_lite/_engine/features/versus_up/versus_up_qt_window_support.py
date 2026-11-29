@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from contexthub.ui.qt.shell import build_shell_stylesheet
 from features.versus_up.versus_up_qt_panels import (
     CompareSummaryPanel,
     CriterionDetailPanel,
@@ -11,11 +10,12 @@ from features.versus_up.versus_up_qt_panels import (
     ServerStatusPanel,
     VisionProcessingPanel,
 )
+from features.versus_up.versus_up_qt_widgets import style_dialog
+from shared._engine.components.shell_layout import space
 
 try:
     from PySide6.QtCore import QSettings, qInstallMessageHandler
-    from PySide6.QtGui import QFontInfo
-    from PySide6.QtWidgets import QDialog, QFrame, QVBoxLayout, QWidget
+    from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
 except ImportError as exc:  # pragma: no cover
     raise ImportError("PySide6 is required for versus_up.") from exc
 
@@ -41,17 +41,13 @@ class PanelDialog(QDialog):
         self.setWindowTitle(title)
         self.setModal(False)
         self.resize(*size)
-        self.setStyleSheet(build_shell_stylesheet())
+        # The dialog is the window surface; the panel's sections sit straight on it.
+        style_dialog(self)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        pad = space("window_padding")
+        outer.setContentsMargins(pad, pad, pad, pad)
         outer.setSpacing(0)
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(0)
-        layout.addWidget(self.panel)
-        outer.addWidget(card)
+        outer.addWidget(self.panel)
         self._restore_geometry()
 
     def _restore_geometry(self) -> None:
@@ -98,11 +94,11 @@ def install_qt_warning_probe() -> None:
 
 
 def build_window_dialogs(parent: QWidget, settings: QSettings) -> WindowDialogs:
-    history_dialog = PanelDialog("History", HistoryPanel(), settings, "history_dialog", parent=parent, size=(420, 720))
-    detail_dialog = PanelDialog("Cell Detail", CriterionDetailPanel(), settings, "detail_dialog", parent=parent, size=(520, 760))
-    radar_dialog = PanelDialog("Radar Compare", CompareSummaryPanel(), settings, "radar_dialog", parent=parent, size=(760, 620))
-    server_dialog = PanelDialog("Server Status", ServerStatusPanel(), settings, "server_dialog", parent=parent, size=(540, 420))
-    vision_dialog = PanelDialog("Vision Processing", VisionProcessingPanel(), settings, "vision_dialog", parent=parent, size=(560, 520))
+    history_dialog = PanelDialog("History", HistoryPanel(), settings, "history_dialog", parent=parent, size=(460, 640))
+    detail_dialog = PanelDialog("Cell detail", CriterionDetailPanel(), settings, "detail_dialog", parent=parent, size=(520, 760))
+    radar_dialog = PanelDialog("Radar compare", CompareSummaryPanel(), settings, "radar_dialog", parent=parent, size=(760, 620))
+    server_dialog = PanelDialog("Server status", ServerStatusPanel(), settings, "server_dialog", parent=parent, size=(540, 420))
+    vision_dialog = PanelDialog("Vision processing", VisionProcessingPanel(), settings, "vision_dialog", parent=parent, size=(560, 520))
     return WindowDialogs(
         history_dialog=history_dialog,
         detail_dialog=detail_dialog,
@@ -115,28 +111,6 @@ def build_window_dialogs(parent: QWidget, settings: QSettings) -> WindowDialogs:
         server_panel=server_dialog.panel,
         vision_panel=vision_dialog.panel,
     )
-
-
-def apply_explicit_base_font(widget: QWidget) -> None:
-    font = widget.font()
-    resolved_size = QFontInfo(font).pointSize()
-    if resolved_size <= 0:
-        resolved_size = 11
-    font.setPointSize(resolved_size)
-    widget.setFont(font)
-
-
-def normalize_font_tree(root: QWidget) -> None:
-    widgets = [root, *root.findChildren(QWidget)]
-    for widget in widgets:
-        font = widget.font()
-        if font.pointSize() > 0:
-            continue
-        resolved_size = QFontInfo(font).pointSize()
-        if resolved_size <= 0:
-            resolved_size = 11
-        font.setPointSize(resolved_size)
-        widget.setFont(font)
 
 
 def selection_summary(window) -> str:
