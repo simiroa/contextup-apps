@@ -11,7 +11,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from runtime_bootstrap import resolve_shared_runtime
-from contexthub.utils.startup_errors import format_startup_error
 # A market ZIP carries the category _engine inside the app folder; the source tree keeps it beside the app.
 LEGACY_ROOT = APP_ROOT / "_engine" if (APP_ROOT / "_engine").is_dir() else APP_ROOT.parent / "_engine"
 for path in (LEGACY_ROOT,):
@@ -29,6 +28,9 @@ for path in (SHARED_PATH, SHARED_PACKAGE_ROOT):
         path_str = str(path)
         if path_str not in sys.path:
             sys.path.insert(0, path_str)
+
+# Only importable once the shared runtime is on sys.path (a direct launch has no PYTHONPATH).
+from contexthub.utils.startup_errors import format_startup_error  # noqa: E402
 
 try:
     from utils.i18n import load_extra_strings

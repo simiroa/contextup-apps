@@ -5,39 +5,30 @@ import threading
 import time
 from pathlib import Path
 
-from contexthub.ui.qt.panels import FixedParameterPanel
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
-    apply_app_icon,
+    ElidedLabel,
     build_shell_stylesheet,
     get_shell_metrics,
-    get_shell_palette,
     qt_t,
-    refresh_runtime_preferences,
-    runtime_settings_signature,
-    set_button_role,
     set_surface_role,
-    set_transparent_surface,
 )
 from shared._engine.components.icon_button import build_icon_button
+from shared._engine.components.shell_layout import build_frame, field, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
 from features.video.youtube_downloader_service import DownloadItem, YoutubeDownloaderService
 
 try:
-    from PySide6.QtCore import QByteArray, QObject, QSettings, QSize, Qt, QTimer, Signal
-    from PySide6.QtGui import QPixmap
+    from PySide6.QtCore import QByteArray, QObject, QRectF, QSize, Qt, QTimer, Signal
+    from PySide6.QtGui import QPainter, QPainterPath, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
         QCheckBox,
+        QComboBox,
         QFrame,
-        QHBoxLayout,
         QLabel,
         QLineEdit,
-        QMainWindow,
-        QPushButton,
-        QSizePolicy,
         QScrollArea,
+        QSizePolicy,
         QVBoxLayout,
         QWidget,
         QProgressBar,
@@ -49,6 +40,33 @@ except ImportError as exc:
 APP_ID = "youtube_downloader"
 APP_TITLE = qt_t("youtube_downloader.title", "Video Downloader")
 APP_SUBTITLE = qt_t("youtube_downloader.subtitle", "Download videos from YouTube and other sites.")
+THUMB_SIZE = QSize(224, 126)  # 16:9 preview
+QUEUE_MIN_HEIGHT = 140  # about two download rows
+
+
+def _as_well(widget: QWidget) -> QWidget:
+    """A well on hubs that have the role; older hubs only know the "subtle" panel."""
+    if hasattr(get_shell_metrics(), "section_padding"):
+        return well(widget)
+    set_surface_role(widget, "subtle")
+    return widget
+
+
+def _rounded(pix: QPixmap) -> QPixmap:
+    """The thumbnail clipped to the well's corner radius (less its 1px border)."""
+    if pix.isNull():
+        return pix
+    radius = max(0, int(getattr(get_shell_metrics(), "panel_radius", 8)) - 1)
+    out = QPixmap(pix.size())
+    out.fill(Qt.transparent)
+    painter = QPainter(out)
+    painter.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(out.rect()), radius, radius)
+    painter.setClipPath(path)
+    painter.drawPixmap(0, 0, pix)
+    painter.end()
+    return out
 
 
 class WorkerSignals(QObject):
@@ -66,7 +84,7 @@ class YoutubeDownloaderWindow(BaseAppWindow):
     def __init__(self, service: YoutubeDownloaderService, app_root: str | Path, targets: list[str] | None = None) -> None:
         super().__init__(app_root)
         self.service = service
-        self._default_window_size = QSize(650, 920)
+        self._default_window_size = QSize(520, 820)
         self._queue_widgets: dict[int, dict[str, QWidget]] = {}
         self._engine_prepare_started = False
 
@@ -80,10 +98,16 @@ class YoutubeDownloaderWindow(BaseAppWindow):
 
         self.setWindowTitle(APP_TITLE)
         self.resize(self._default_window_size)
-        self.setMinimumSize(620, 840)
+        self.setMinimumSize(460, 780)
 
         self.setStyleSheet(build_shell_stylesheet())
         self._build_ui()
+        # Older hubs pad their cards more: never let the window be smaller than its content.
+        # sizeHint, measured after polishing, includes wrapped text; minimumSizeHint does not.
+        self.ensurePolished()
+        self.setMinimumSize(self.minimumSize().expandedTo(self.sizeHint()))
+        self._default_window_size = self._default_window_size.expandedTo(self.minimumSize())
+        self.resize(self._default_window_size)
         self._restore_window_state()
         self._bind_actions()
         self._refresh_form()
@@ -99,80 +123,60 @@ class YoutubeDownloaderWindow(BaseAppWindow):
                 QTimer.singleShot(0, self._on_analyze_clicked)
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
-
-        self.header_surface = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        self.header_surface = frame.header
         self.header_surface.set_header_visibility(
             show_subtitle=False,
             show_asset_count=False,
             show_runtime_status=False,
         )
-        shell_layout.addWidget(self.header_surface)
 
-        self.body_container = QWidget()
-        set_surface_role(self.body_container, "content")
-        body = QVBoxLayout(self.body_container)
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(m.section_gap)
+        frame.add_section(self._build_source_section())
+        frame.add_section(self._build_download_section())
+        frame.add_section(self._build_queue_section(), 1)
 
-        body.addWidget(self._build_url_card())
-        body.addWidget(self._build_preview_card())
-        body.addWidget(self._build_download_card())
-        body.addWidget(self._build_queue_card())
-        shell_layout.addWidget(self.body_container, 1)
+        # Overall progress ends the body; status and the one primary action share the bottom row.
+        self.download_progress = QProgressBar()
+        self.download_progress.setRange(0, 100)
+        self.download_progress.setValue(0)
+        self.download_progress.setTextVisible(False)
+        frame.body.addWidget(self.download_progress)
+        self.download_status_label = frame.status
+        if not isinstance(self.download_status_label, ElidedLabel):
+            # Older hubs give a plain label: wrap long yt-dlp messages instead of widening the window.
+            self.download_status_label.setWordWrap(True)
+        self.download_status_label.setText(qt_t("youtube_downloader.status_ready", "Ready"))
+        self.download_btn = build_icon_button(qt_t("youtube_downloader.download_now", "Download"), icon_name="download", role="primary")
+        frame.add_footer_buttons(self.download_btn)
 
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        root.addWidget(self.window_shell)
+    def _build_source_section(self) -> QWidget:
+        card, layout = section(qt_t("youtube_downloader.url_title", "Source URL"))
 
-    def _build_url_card(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
-
-        title = QLabel(qt_t("youtube_downloader.url_title", "Source URL"))
-        title.setObjectName("sectionTitle")
-        layout.addWidget(title)
-
-        row = QHBoxLayout()
-        row.setSpacing(8)
+        url_row = row()
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText(qt_t("youtube_downloader.url_placeholder", "Paste a video URL and analyze it"))
-        self.analyze_btn = build_icon_button(qt_t("youtube_downloader.search_btn", "Analyze"), icon_name="search", role="primary")
-        row.addWidget(self.url_edit, 1)
-        row.addWidget(self.analyze_btn)
-        layout.addLayout(row)
-        return card
+        self.analyze_btn = build_icon_button(qt_t("youtube_downloader.search_btn", "Analyze"), icon_name="search", role="secondary")
+        url_row.addWidget(self.url_edit, 1)
+        url_row.addWidget(self.analyze_btn)
+        layout.addLayout(url_row)
 
-    def _build_preview_card(self) -> QWidget:
-        p = get_shell_palette()
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QHBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(14)
-
+        # What the analysis found: thumbnail (a well) beside the title and details.
+        preview_row = row()
         self.thumb_label = QLabel()
-        self.thumb_label.setFixedSize(224, 126)
+        self.thumb_label.setObjectName("summaryText")
+        self.thumb_label.setFixedSize(THUMB_SIZE)
         self.thumb_label.setAlignment(Qt.AlignCenter)
-        self.thumb_label.setStyleSheet(f"background: {p.surface_subtle}; border-radius: 10px;")
-        layout.addWidget(self.thumb_label, 0)
+        _as_well(self.thumb_label)
+        preview_row.addWidget(self.thumb_label, 0, Qt.AlignTop)
 
         info = QVBoxLayout()
-        info.setSpacing(6)
+        info.setContentsMargins(0, 0, 0, 0)
+        info.setSpacing(space("label_gap"))
         self.video_title_label = QLabel(qt_t("youtube_downloader.title_placeholder", "Analyze a link to inspect the media"))
-        self.video_title_label.setObjectName("sectionTitle")
+        self.video_title_label.setObjectName("title")
         self.video_title_label.setWordWrap(True)
         self.video_meta_label = QLabel("")
         self.video_meta_label.setObjectName("summaryText")
@@ -184,104 +188,76 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         info.addWidget(self.video_meta_label)
         info.addWidget(self.analysis_status_label)
         info.addStretch(1)
-        layout.addLayout(info, 1)
+        preview_row.addLayout(info, 1)
+        layout.addLayout(preview_row)
         return card
 
-    def _build_download_card(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+    def _build_download_section(self) -> QWidget:
+        card, layout = section(qt_t("youtube_downloader.export_and_run", "Download"))
 
-        title = QLabel(qt_t("youtube_downloader.export_and_run", "Download"))
-        title.setObjectName("sectionTitle")
-        layout.addWidget(title)
-
-        self.param_panel = FixedParameterPanel(
-            title="",
-            description="",
-            preset_label=qt_t("youtube_downloader.format_label", "Format"),
-        )
-        set_transparent_surface(self.param_panel)
-        self.param_panel.setObjectName("downloadOptions")
-        self.param_panel.title_label.hide()
-        self.param_panel.description_label.hide()
-        self.param_panel.preset_combo.addItems(self.service.get_workflow_names())
+        self.format_combo = QComboBox()
+        self.format_combo.addItems(self.service.get_workflow_names())
+        layout.addWidget(field(qt_t("youtube_downloader.format_label", "Format"), self.format_combo))
 
         self.subs_check = QCheckBox(qt_t("youtube_downloader.subs", "Download subtitles"))
-        self.param_panel.add_field("", self.subs_check)
-        self.param_panel.layout().setSpacing(8)
-        self.subs_check.setContentsMargins(2, 2, 0, 2)
-        layout.addWidget(self.param_panel)
+        layout.addWidget(self.subs_check)
 
-        output_row = QHBoxLayout()
-        output_row.setSpacing(8)
-        output_label = QLabel(qt_t("youtube_downloader.output_dir", "Output"))
-        output_label.setObjectName("summaryText")
-        output_row.addWidget(output_label, 0)
+        output_host = QWidget()
+        output_host.setProperty("transparentSurface", True)
+        output_row = row()
+        output_host.setLayout(output_row)
         self.output_dir_edit = QLineEdit()
-        self.output_dir_edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        output_row.addWidget(self.output_dir_edit, 1)
         self.open_folder_btn = build_icon_button(qt_t("common.open_folder", "Open Folder"), icon_name="folder-open", role="secondary")
-        output_row.addWidget(self.open_folder_btn, 0)
-        layout.addLayout(output_row)
-
-        self.download_progress = QProgressBar()
-        self.download_progress.setRange(0, 100)
-        self.download_progress.setValue(0)
-        layout.addWidget(self.download_progress)
-
-        footer = QHBoxLayout()
-        footer.setSpacing(8)
-        self.download_status_label = QLabel(qt_t("youtube_downloader.status_ready", "Ready"))
-        self.download_status_label.setObjectName("summaryText")
-        footer.addWidget(self.download_status_label, 1)
-        self.download_btn = build_icon_button(qt_t("youtube_downloader.download_now", "Download"), icon_name="download", role="primary")
-        footer.addWidget(self.download_btn, 0)
-        layout.addLayout(footer)
+        output_row.addWidget(self.output_dir_edit, 1)
+        output_row.addWidget(self.open_folder_btn)
+        layout.addWidget(field(qt_t("youtube_downloader.output_dir", "Output folder"), output_host))
         return card
 
-    def _build_queue_card(self) -> QWidget:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 14, 14, 14)
-        layout.setSpacing(10)
+    def _build_queue_section(self) -> QWidget:
+        card, layout = section()
 
-        header = QHBoxLayout()
+        head = row()
         self.queue_title_label = QLabel(qt_t("youtube_downloader.downloads", "Queue"))
         self.queue_title_label.setObjectName("sectionTitle")
         self.queue_count_label = QLabel("0")
         self.queue_count_label.setObjectName("summaryText")
         self.clear_queue_btn = build_icon_button(qt_t("common.clear", "Clear"), icon_name="trash-2", role="ghost")
-        header.addWidget(self.queue_title_label)
-        header.addStretch(1)
-        header.addWidget(self.queue_count_label)
-        header.addWidget(self.clear_queue_btn)
-        layout.addLayout(header)
+        head.addWidget(self.queue_title_label)
+        head.addWidget(self.queue_count_label)
+        head.addStretch(1)
+        head.addWidget(self.clear_queue_btn)
+        layout.addLayout(head)
 
+        # One well holds the rows; the rows themselves have no surface of their own.
         self.queue_scroll = QScrollArea()
         self.queue_scroll.setWidgetResizable(True)
         self.queue_scroll.setFrameShape(QFrame.NoFrame)
-        self.queue_scroll.setMinimumHeight(84)
-        self.queue_scroll.setMaximumHeight(108)
+        self.queue_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # Older hubs pad every section card more; one row keeps the window within a laptop screen.
+        new_shell = hasattr(get_shell_metrics(), "section_padding")
+        self.queue_scroll.setMinimumHeight(QUEUE_MIN_HEIGHT if new_shell else QUEUE_MIN_HEIGHT // 2)
+        _as_well(self.queue_scroll)
         self.queue_container = QWidget()
-        set_surface_role(self.queue_scroll.viewport(), "subtle")
-        set_surface_role(self.queue_container, "subtle")
         self.queue_layout = QVBoxLayout(self.queue_container)
-        self.queue_layout.setContentsMargins(10, 10, 10, 10)
-        self.queue_layout.setSpacing(8)
+        pad = space("group_padding")
+        self.queue_layout.setContentsMargins(pad, pad, pad, pad)
+        self.queue_layout.setSpacing(space("row_gap"))
+        self.queue_empty_label = QLabel(qt_t("youtube_downloader.queue_hint", "Downloads you start appear here."))
+        self.queue_empty_label.setObjectName("summaryText")
+        self.queue_empty_label.setAlignment(Qt.AlignCenter)
+        # Rows are inserted at the top; with no rows the hint sits in the middle of the well.
+        self.queue_layout.addStretch(1)
+        self.queue_layout.addWidget(self.queue_empty_label)
         self.queue_layout.addStretch(1)
         self.queue_scroll.setWidget(self.queue_container)
-        layout.addWidget(self.queue_scroll)
+        layout.addWidget(self.queue_scroll, 1)
         return card
 
     def _bind_actions(self) -> None:
         self.url_edit.returnPressed.connect(self._on_analyze_clicked)
         self.analyze_btn.clicked.connect(self._on_analyze_clicked)
         self.clear_queue_btn.clicked.connect(self._clear_queue)
-        self.param_panel.preset_combo.currentTextChanged.connect(self._on_quality_changed)
+        self.format_combo.currentTextChanged.connect(self._on_quality_changed)
         self.subs_check.stateChanged.connect(lambda state: self.service.update_parameter("subs", bool(state)))
         self.open_folder_btn.clicked.connect(self.service.reveal_output_dir)
         self.download_btn.clicked.connect(self._on_download_clicked)
@@ -289,9 +265,9 @@ class YoutubeDownloaderWindow(BaseAppWindow):
 
     def _refresh_form(self) -> None:
         quality = str(self.service.state.parameter_values.get("quality", self.service.get_workflow_names()[0]))
-        index = self.param_panel.preset_combo.findText(quality)
+        index = self.format_combo.findText(quality)
         if index >= 0:
-            self.param_panel.preset_combo.setCurrentIndex(index)
+            self.format_combo.setCurrentIndex(index)
         self.subs_check.setChecked(bool(self.service.state.parameter_values.get("subs", False)))
 
     def _sync_output_panel(self) -> None:
@@ -340,7 +316,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
 
     def _on_analysis_finished(self, success: bool, message: str) -> None:
         self.analyze_btn.setEnabled(True)
-        self.analyze_btn.setText(qt_t("youtube_downloader.search_btn", "Analyze"))
         info = self.service.state.video_info or {}
 
         if success and info:
@@ -364,7 +339,9 @@ class YoutubeDownloaderWindow(BaseAppWindow):
     def _on_thumb_ready(self, b64: str) -> None:
         pix = QPixmap()
         pix.loadFromData(QByteArray.fromBase64(b64.encode()))
-        self.thumb_label.setPixmap(pix.scaled(self.thumb_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        # Inside the well's border, with corners rounded to match it.
+        scaled = pix.scaled(self.thumb_label.contentsRect().size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.thumb_label.setPixmap(_rounded(scaled))
         self.thumb_label.setText("")
 
     def _on_download_clicked(self) -> None:
@@ -380,16 +357,18 @@ class YoutubeDownloaderWindow(BaseAppWindow):
             threading.Thread(target=self._queue_worker, daemon=True).start()
 
     def _add_queue_widget(self, item: DownloadItem) -> None:
-        widget = QFrame()
-        widget.setObjectName("subtlePanel")
+        # A plain row inside the queue well: no surface of its own. Rows keep their height and
+        # the well scrolls, instead of rows being squeezed into each other.
+        widget = QWidget()
+        widget.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         layout = QVBoxLayout(widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(6)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(space("label_gap"))
 
-        header = QHBoxLayout()
-        title = QLabel(item.title)
+        header = row()
+        # One line, elided, full title in the tooltip, so every row has the same height.
+        title = ElidedLabel(item.title)
         title.setObjectName("title")
-        title.setWordWrap(True)
         status = QLabel(qt_t("youtube_downloader.status_queued", "Queued"))
         status.setObjectName("summaryText")
         header.addWidget(title, 1)
@@ -403,7 +382,6 @@ class YoutubeDownloaderWindow(BaseAppWindow):
         progress.setRange(0, 100)
         progress.setValue(0)
         progress.setTextVisible(False)
-        progress.setFixedHeight(6)
 
         layout.addLayout(header)
         layout.addWidget(meta)
@@ -474,6 +452,7 @@ class YoutubeDownloaderWindow(BaseAppWindow):
 
     def _update_queue_summary(self) -> None:
         self.queue_count_label.setText(str(len(self._queue_widgets)))
+        self.queue_empty_label.setVisible(not self._queue_widgets)
 
     def _prepare_engine(self) -> None:
         """Install yt-dlp/Deno on first use and let yt-dlp update itself once a day, in the
