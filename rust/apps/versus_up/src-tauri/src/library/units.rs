@@ -1,11 +1,59 @@
-//! Turning what someone typed ("2.84 lb", "1 TB", "5000만 화소") into the spec's stored value.
+//! Turning what someone typed ("2.84 lb", "1 TB", "5000만 화소", "159만원") into the spec's
+//! stored value.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::error::{Error, Result};
-use super::model::{Spec, SpecType};
+use super::model::{Amount, Product, Spec, SpecType};
 
 const MAX_TEXT: usize = 500;
+
+/// Won per dollar until the user sets their own.
+pub const DEFAULT_KRW_PER_USD: f64 = 1400.0;
+/// The rates the settings accept: a typo such as 14000 or 140 is refused, not used.
+pub const KRW_PER_USD_RANGE: std::ops::RangeInclusive<f64> = 100.0..=10_000.0;
+
+/// The currency prices are typed and shown in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Currency {
+    #[serde(rename = "USD")]
+    Usd,
+    #[serde(rename = "KRW")]
+    Krw,
+}
+
+impl Currency {
+    pub fn code(self) -> &'static str {
+        match self {
+            Currency::Usd => "USD",
+            Currency::Krw => "KRW",
+        }
+    }
+}
+
+/// How prices are read: the currency of a bare number, and the rate that turns won into the
+/// dollars every template price scale is in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Money {
+    pub currency: Currency,
+    pub krw_per_usd: f64,
+}
+
+impl Default for Money {
+    fn default() -> Self {
+        Money { currency: Currency::Usd, krw_per_usd: DEFAULT_KRW_PER_USD }
+    }
+}
+
+/// Price specs are stored in dollars; that is the unit their scales are written in.
+pub fn is_price(spec: &Spec) -> bool {
+    spec.kind == SpecType::Number && key(&spec.unit) == "usd"
+}
+
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
 
 /// Unit families: every name with how many base units it is.
 const FAMILIES: &[&[(&str, f64)]] = &[
@@ -115,6 +163,98 @@ pub fn parse_number(input: &str, canonical: &str) -> Result<f64> {
     Ok((value * factor * 1000.0).round() / 1000.0)
 }
 
+const DOLLAR_PREFIXES: &[&str] = &["us$", "usd", "$"];
+const WON_PREFIXES: &[&str] = &["krw", "₩", "￦"];
+const DOLLAR_SUFFIXES: &[&str] = &["usd", "dollars", "dollar", "달러", "불"];
+const WON_SUFFIXES: &[&str] = &["krw", "won", "원"];
+/// Korean counting words: "159만", "1억 2,000만", "3천".
+const COUNTING_WORDS: &[(char, f64)] = &[('억', 1e8), ('만', 1e4), ('천', 1e3)];
+
+/// A price as typed: the amount and its currency. A bare number is in `default`; counting
+/// words without a currency mean won.
+fn parse_amount(input: &str, default: Currency) -> Result<(f64, Currency)> {
+    let raw = input.trim();
+    let mut text = raw.to_lowercase();
+    let mut said = None;
+    let mut mark = |currency: Currency| -> Result<()> {
+        match said {
+            Some(other) if other != currency => Err(Error::new("unknown_unit", raw)),
+            _ => {
+                said = Some(currency);
+                Ok(())
+            }
+        }
+    };
+    for (prefixes, currency) in [(DOLLAR_PREFIXES, Currency::Usd), (WON_PREFIXES, Currency::Krw)] {
+        if let Some(rest) = prefixes.iter().find_map(|p| text.strip_prefix(p)) {
+            text = rest.trim_start().to_string();
+            mark(currency)?;
+        }
+    }
+    for (suffixes, currency) in [(DOLLAR_SUFFIXES, Currency::Usd), (WON_SUFFIXES, Currency::Krw)] {
+        if let Some(rest) = suffixes.iter().find_map(|s| text.strip_suffix(s)) {
+            text = rest.trim_end().to_string();
+            mark(currency)?;
+        }
+    }
+
+    let mut total = 0.0;
+    let mut counted = false;
+    let mut rest = text.trim();
+    if rest.is_empty() {
+        return Err(Error::new("not_a_number", raw));
+    }
+    while !rest.is_empty() {
+        let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == ',')).unwrap_or(rest.len());
+        if end == 0 {
+            return Err(Error::new(if total == 0.0 && !counted { "not_a_number" } else { "unknown_unit" }, rest));
+        }
+        let number = number_value(&rest[..end]).ok_or_else(|| Error::new("not_a_number", raw))?;
+        rest = rest[end..].trim_start();
+        match COUNTING_WORDS.iter().find(|(word, _)| rest.starts_with(*word)) {
+            Some((word, size)) => {
+                total += number * size;
+                counted = true;
+                rest = rest[word.len_utf8()..].trim_start();
+            }
+            None if rest.is_empty() => total += number,
+            None => return Err(Error::new("unknown_unit", rest)),
+        }
+    }
+    let currency = said.unwrap_or(if counted { Currency::Krw } else { default });
+    Ok((total, currency))
+}
+
+/// A price for a dollar spec: dollars as typed, or won converted at the library's rate with the
+/// won amount kept beside it.
+pub fn parse_price(input: &str, money: &Money) -> Result<(f64, Option<Amount>)> {
+    match parse_amount(input, money.currency)? {
+        (dollars, Currency::Usd) => Ok((round2(dollars), None)),
+        (won, Currency::Krw) => Ok((round2(won / money.krw_per_usd), Some(Amount { value: won, currency: Currency::Krw.code().into() }))),
+    }
+}
+
+/// The stored value and, for a price typed in won, the amount as typed.
+pub fn parse_spec(spec: &Spec, input: &str, money: &Money) -> Result<(Value, Option<Amount>)> {
+    if is_price(spec) {
+        let (dollars, amount) = parse_price(input, money)?;
+        return Ok((json!(dollars), amount));
+    }
+    Ok((parse_value(spec, input)?, None))
+}
+
+/// Prices typed in won follow the current rate: their dollar value is worked out again on every
+/// read, so changing the rate needs no rewrite of the library.
+pub fn reprice(product: &mut Product, money: &Money) {
+    for stored in product.specs.values_mut() {
+        if let Some(amount) = &stored.amount {
+            if amount.currency == Currency::Krw.code() && amount.value.is_finite() {
+                stored.value = Some(json!(round2(amount.value / money.krw_per_usd)));
+            }
+        }
+    }
+}
+
 fn squash(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>().to_lowercase()
 }
@@ -203,8 +343,49 @@ mod tests {
             assert_eq!(parse_number(input, unit).unwrap_err().code, "not_a_number", "{input:?}");
         }
         assert_eq!(parse_number("12 kg", "GB").unwrap_err().code, "unknown_unit");
-        // Won is not dollars: refuse rather than store a wrong price.
+        // Won is not dollars here (the importer's path): refuse rather than store a wrong price.
+        // Prices typed in the app go through parse_price, which knows the rate.
         assert_eq!(parse_number("1590000원", "USD").unwrap_err().code, "unknown_unit");
+    }
+
+    #[test]
+    fn reads_prices_in_won_and_dollars() {
+        use Currency::{Krw, Usd};
+        for (input, default, amount, currency) in [
+            ("1,590,000원", Usd, 1_590_000.0, Krw),
+            ("₩1,590,000", Usd, 1_590_000.0, Krw),
+            ("KRW 1590000", Usd, 1_590_000.0, Krw),
+            ("159만원", Usd, 1_590_000.0, Krw),
+            ("159만 9천 원", Usd, 1_599_000.0, Krw),
+            ("1억 2,000만", Usd, 120_000_000.0, Krw),
+            ("1.5만", Usd, 15_000.0, Krw),
+            ("1590000", Krw, 1_590_000.0, Krw),
+            ("1299", Usd, 1299.0, Usd),
+            ("$1,299", Krw, 1299.0, Usd),
+            ("US$ 1,299.50", Krw, 1299.5, Usd),
+            ("1299 달러", Krw, 1299.0, Usd),
+            ("1299 USD", Krw, 1299.0, Usd),
+        ] {
+            assert_eq!(parse_amount(input, default).unwrap(), (amount, currency), "{input:?}");
+        }
+        for input in ["", "원", "about 12", "-5"] {
+            assert_eq!(parse_amount(input, Krw).unwrap_err().code, "not_a_number", "{input:?}");
+        }
+        for input in ["$100원", "12 kg", "159만 kg"] {
+            assert_eq!(parse_amount(input, Krw).unwrap_err().code, "unknown_unit", "{input:?}");
+        }
+
+        let money = Money { currency: Krw, krw_per_usd: 1400.0 };
+        let (dollars, amount) = parse_price("1,590,000", &money).unwrap();
+        assert_eq!(dollars, 1135.71);
+        assert_eq!(amount, Some(Amount { value: 1_590_000.0, currency: "KRW".into() }));
+        assert_eq!(parse_price("$1,299", &money).unwrap(), (1299.0, None));
+
+        // Only dollar specs are prices; a user template that counts in won keeps its plain unit.
+        let price = spec(SpecType::Number, "USD", &[]);
+        assert_eq!(parse_spec(&price, "159만원", &money).unwrap().0, json!(1135.71));
+        let won_spec = spec(SpecType::Number, "원", &[]);
+        assert_eq!(parse_spec(&won_spec, "1590000", &money).unwrap(), (json!(1_590_000.0), None));
     }
 
     #[test]

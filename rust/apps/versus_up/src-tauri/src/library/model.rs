@@ -164,10 +164,21 @@ pub struct SpecValue {
     /// The text as it was typed or read, before unit conversion.
     #[serde(default)]
     pub original: String,
+    /// A price typed in another currency than the spec's (won into a dollar spec). `value` is
+    /// it converted at the library's rate, worked out again whenever the product is read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<Amount>,
 }
 
 fn one() -> f64 {
     1.0
+}
+
+/// An amount of money in its own currency ("KRW").
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Amount {
+    pub value: f64,
+    pub currency: String,
 }
 
 /// A sentence someone wrote: a verdict, a pro or a con.

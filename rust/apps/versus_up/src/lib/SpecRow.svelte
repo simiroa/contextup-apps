@@ -2,7 +2,7 @@
   // One spec on the product page: the value and its score, or in edit mode the input for it.
   // Typed text goes to the service as is; the service converts units and says what it cannot read.
   import type { Spec, SpecValue } from './api';
-  import { errorText, label, oneDecimal, optionLabel, optionValue, shown, tone, unitLabel } from './format';
+  import { errorText, isPrice, label, oneDecimal, optionLabel, optionValue, priceDraft, priceReading, shown, tone, unitLabel } from './format';
   import SourceChip from './SourceChip.svelte';
   import type { Strings } from '../strings';
 
@@ -15,8 +15,10 @@
     onsave: (input: string) => Promise<void>;
   } = $props();
 
-  /** The text an input starts from: the stored number, or what was typed if it was not read. */
-  const current = $derived(stored ? (stored.value === null ? stored.original : String(stored.value)) : '');
+  const price = $derived(isPrice(spec));
+  /** The text an input starts from: the stored number (a price with its currency), or what was
+   * typed if it was not read. */
+  const current = $derived(!stored ? '' : stored.value === null ? stored.original : price ? priceDraft(stored) : String(stored.value));
   let draft = $state('');
   let error = $state('');
   let input = $state<HTMLInputElement>();
@@ -42,6 +44,8 @@
   const pick = (value: string) => save(String(stored?.value ?? '') === value ? '' : value);
   const missing = $derived(!stored || stored.value === null);
   const typedDiffers = $derived(spec.type === 'number' && stored && stored.value !== null && stored.original !== String(stored.value));
+  /** A price shows how it was read in both currencies, so a won/dollar mix-up is seen at once. */
+  const reading = $derived(price && stored ? priceReading(stored, t) : null);
 </script>
 
 <div class="spec" class:highlight={editing && missing}>
@@ -66,7 +70,7 @@
         placeholder={t.missing} aria-label={label(spec.label, t)}
         onchange={() => save(draft)}
         onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      {#if spec.type === 'number' && spec.unit}<span class="muted unit">{unitLabel(spec.unit, t)}</span>{/if}
+      {#if spec.type === 'number' && spec.unit}<span class="muted unit">{unitLabel(spec, t)}</span>{/if}
     </span>
   {/if}
 
@@ -80,6 +84,8 @@
 
   {#if editing && error}
     <span class="note error" role="alert">{error}</span>
+  {:else if editing && reading}
+    <span class="note muted">{t.priceRead(reading[0], reading[1])}</span>
   {:else if editing && typedDiffers && stored}
     <span class="note muted">{t.typedAs(stored.original)}</span>
   {/if}

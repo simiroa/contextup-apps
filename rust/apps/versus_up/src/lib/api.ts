@@ -18,7 +18,9 @@ export type Template = {
   builtin: boolean;
 };
 export type Value = string | number | boolean;
-export type SpecValue = { value: Value | null; source: Source; confidence: number; original: string };
+/** A price typed in won into a dollar spec; `value` is it in dollars at the current rate. */
+export type Amount = { value: number; currency: Currency };
+export type SpecValue = { value: Value | null; source: Source; confidence: number; original: string; amount?: Amount | null };
 export type Remark = { text: string; source: Source };
 export type Product = {
   id: string;
@@ -77,7 +79,10 @@ export type ComparisonPageData = {
   addable: { id: string; name: string }[];
 };
 
-export type Settings = { output_dir: string };
+export type Currency = 'USD' | 'KRW';
+export type Settings = { output_dir: string; currency: Currency | null; krw_per_usd: number };
+/** The rates the service accepts (units::KRW_PER_USD_RANGE). */
+export const RATE_RANGE: [number, number] = [100, 10000];
 export type AppInfo = { version: string; lang: string | null; manual: string; downloads_dir: string; settings: Settings; old_projects: number; open: string | null };
 export type ServiceError = { code: string; detail: string };
 export type ExportPage = { title: string; lang: string; css: string; body: string };

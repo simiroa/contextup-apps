@@ -1,5 +1,5 @@
 // Turning stored values into what the page shows.
-import type { Label, ProductPageData, ServiceError, Spec, SpecValue, Template, Value, ComparisonPageData } from './api';
+import type { Amount, Currency, Label, ProductPageData, ServiceError, Spec, SpecValue, Template, Value, ComparisonPageData } from './api';
 import type { Strings } from '../strings';
 
 export function label(l: Label | null | undefined, t: Strings): string {
@@ -27,31 +27,79 @@ const UNITS: Record<string, [string, string]> = {
   '%': ['%', '%'],
 };
 
-/** The unit written beside an input. */
-export const unitLabel = (unit: string, t: Strings) => (unit === '%' || unit === 'x' ? UNITS[unit][0] : (UNITS[unit]?.[t.lang === 'ko' ? 1 : 0].trim() ?? unit));
+/** Price specs are stored in dollars, the unit of every template price scale. */
+export const isPrice = (spec: Spec) => spec.type === 'number' && spec.unit === 'USD';
+
+/** The unit written beside an input. A price field reads a bare number in the chosen currency. */
+export function unitLabel(spec: Spec, t: Strings): string {
+  const unit = spec.unit ?? '';
+  if (isPrice(spec)) return t.money.currency === 'KRW' ? t.wonUnit : 'USD';
+  return unit === '%' || unit === 'x' ? UNITS[unit][0] : (UNITS[unit]?.[t.lang === 'ko' ? 1 : 0].trim() ?? unit);
+}
+
+const plain = (v: number, digits = 2) => v.toLocaleString('en-US', { maximumFractionDigits: digits });
 
 export function formatNumber(n: number, unit: string, t: Strings): string {
   // Stored values keep three decimals (unit conversion); two are enough to read.
-  const text = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  if (unit === 'USD') return `$${text(n)}`;
-  if (unit === 'GB' && n >= 1024) return `${text(n / 1024)} TB`;
-  if (!unit) return text(n);
+  if (unit === 'GB' && n >= 1024) return `${plain(n / 1024)} TB`;
+  if (!unit) return plain(n);
   const known = UNITS[unit];
-  return known ? `${text(n)}${known[t.lang === 'ko' ? 1 : 0]}` : `${text(n)} ${unit}`;
+  return known ? `${plain(n)}${known[t.lang === 'ko' ? 1 : 0]}` : `${plain(n)} ${unit}`;
 }
 
-export function formatValue(spec: Spec, value: Value | null | undefined, t: Strings): string {
+/** An amount in its currency; a converted one is an estimate, rounded and marked ≈ unless the
+ * sentence around it already says so. */
+function money(n: number, currency: Currency, t: Strings, converted: boolean, marked = converted): string {
+  const mark = marked ? '≈' : '';
+  if (currency === 'KRW') {
+    const won = plain(converted ? Number(n.toPrecision(4)) : n, 0);
+    return t.lang === 'ko' ? `${mark}${won}원` : `${mark}₩${won}`;
+  }
+  return `${mark}$${plain(converted ? Math.round(n) : n)}`;
+}
+
+/** A price in the chosen currency: as typed when it was typed in that currency, else converted. */
+export function formatPrice(dollars: number, amount: Amount | null | undefined, t: Strings): string {
+  const { currency, rate } = t.money;
+  if (amount && amount.currency === currency) return money(amount.value, currency, t, false);
+  if (currency === 'KRW') return money(dollars * rate, 'KRW', t, true);
+  return money(dollars, 'USD', t, !!amount);
+}
+
+/** For the note under a price input: what was typed, read in its own currency, then the other. */
+export function priceReading(stored: SpecValue, t: Strings): [string, string] | null {
+  if (typeof stored.value !== 'number') return null;
+  const { currency, rate } = t.money;
+  // Dollars typed and shown in dollars: nothing to explain.
+  if (!stored.amount && currency === 'USD') return null;
+  // t.priceRead puts the ≈ between the two.
+  if (stored.amount?.currency === 'KRW') return [money(stored.amount.value, 'KRW', t, false), money(stored.value, 'USD', t, true, false)];
+  return [money(stored.value, 'USD', t, false), money(stored.value * rate, 'KRW', t, true, false)];
+}
+
+/** What a price input starts from, with its currency written out so saving it again never
+ * changes what it means. */
+export function priceDraft(stored: SpecValue): string {
+  if (stored.amount?.currency === 'KRW') return `${stored.amount.value}원`;
+  return `$${stored.value}`;
+}
+
+export function formatValue(spec: Spec, value: Value | null | undefined, t: Strings, amount?: Amount | null): string {
   if (value === null || value === undefined) return '—';
+  if (isPrice(spec) && typeof value === 'number') return formatPrice(value, amount, t);
   if (spec.type === 'number' && typeof value === 'number') return formatNumber(value, spec.unit ?? '', t);
   if (spec.type === 'bool') return value ? t.yes : t.no;
   if (spec.type === 'choice') return optionLabel(spec, String(value), t);
   return String(value);
 }
 
+/** A stored spec as the page shows it. */
+export const formatStored = (spec: Spec, stored: SpecValue | undefined, t: Strings) => formatValue(spec, stored?.value, t, stored?.amount);
+
 /** What a spec row shows: the value, or what was typed when it could not be read. */
 export function shown(spec: Spec, stored: SpecValue | undefined, t: Strings): string {
   if (stored && stored.value === null && stored.original) return `“${stored.original}”`;
-  return formatValue(spec, stored?.value, t);
+  return formatStored(spec, stored, t);
 }
 
 export const oneDecimal = (score: number | null | undefined) => (score === null || score === undefined ? '—' : score.toFixed(1));
@@ -72,7 +120,7 @@ export const spec = (template: Template, id: string) => template.specs.find((s) 
 export function priceOf(template: Template, specs: Record<string, SpecValue>, t: Strings): string {
   const price = template.price_spec ? spec(template, template.price_spec) : undefined;
   const value = price ? specs[price.id]?.value : undefined;
-  return price && value !== null && value !== undefined ? formatValue(price, value, t) : '';
+  return price && value !== null && value !== undefined ? formatStored(price, specs[price.id], t) : '';
 }
 
 /** The category name used inside sentences. An imported list is named after its project, not a kind of thing. */
@@ -84,7 +132,7 @@ export const usageText = (text: string, t: Strings) => (t.lang === 'ko' ? text :
 export function autoRemarkText(template: Template, specs: Record<string, SpecValue>, specId: string, score: number, pro: boolean, t: Strings): string {
   const s = spec(template, specId);
   if (!s) return specId;
-  const head = s.type === 'bool' ? `${label(s.label, t)}: ${formatValue(s, specs[specId]?.value, t)}` : `${label(s.label, t)} ${formatValue(s, specs[specId]?.value, t)}`;
+  const head = s.type === 'bool' ? `${label(s.label, t)}: ${formatStored(s, specs[specId], t)}` : `${label(s.label, t)} ${formatStored(s, specs[specId], t)}`;
   if (s.type === 'bool') return head;
   const cat = categoryName(template, t);
   const why =
@@ -119,7 +167,7 @@ export function comparisonVerdict(page: ComparisonPageData, usageName: string, t
     if (second) {
       const edges = verdict.edges.map((id) => {
         const s = spec(template, id)!;
-        const value = (product: string) => formatValue(s, columns.find((c) => c.id === product)?.specs[id]?.value, t);
+        const value = (product: string) => formatStored(s, columns.find((c) => c.id === product)?.specs[id], t);
         return t.vEdge(usageText(label(s.label, t), t), value(top.product), value(second.product));
       });
       parts.push(t.vBeats(name(second.product), oneDecimal(second.score), edges.join(t.and)));

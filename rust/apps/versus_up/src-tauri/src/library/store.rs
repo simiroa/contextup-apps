@@ -26,7 +26,7 @@ use serde_json::Value;
 use super::error::{Error, Result};
 use super::model::{Comparison, Product, Remark, Source, SpecType, SpecValue, Template, MAX_COMPARED, MY_USAGE, SCHEMA};
 use super::templates::{self, safe_id};
-use super::units;
+use super::units::{self, Currency, Money};
 
 const MAX_NAME: usize = 120;
 const MAX_REMARK: usize = 300;
@@ -105,11 +105,29 @@ pub struct ComparisonPatch {
     pub my_weights: Option<BTreeMap<String, u8>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
     /// Where exported pages go; empty means the Downloads folder.
     pub output_dir: String,
+    /// The currency prices are typed and shown in. None until the first start picks one from
+    /// the hub's language.
+    pub currency: Option<Currency>,
+    /// Won per dollar, for prices typed in won: template price scales are in dollars.
+    pub krw_per_usd: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { output_dir: String::new(), currency: None, krw_per_usd: units::DEFAULT_KRW_PER_USD }
+    }
+}
+
+impl Settings {
+    pub fn money(&self) -> Money {
+        let rate = if units::KRW_PER_USD_RANGE.contains(&self.krw_per_usd) { self.krw_per_usd } else { units::DEFAULT_KRW_PER_USD };
+        Money { currency: self.currency.unwrap_or(Currency::Usd), krw_per_usd: rate }
+    }
 }
 
 pub struct Library {
@@ -289,6 +307,10 @@ impl Library {
 
     pub fn products(&self) -> (Vec<Product>, Vec<String>) {
         let (mut items, problems) = self.read_all(&self.products_dir(), |p: &mut Product, id| p.id = id);
+        let money = self.settings().money();
+        for product in &mut items {
+            units::reprice(product, &money);
+        }
         items.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.name.cmp(&b.name)));
         (items, problems)
     }
@@ -296,6 +318,7 @@ impl Library {
     pub fn product(&self, id: &str) -> Result<Product> {
         let mut product: Product = self.read_one(&self.products_dir(), id)?;
         product.id = id.to_string();
+        units::reprice(&mut product, &self.settings().money());
         Ok(product)
     }
 
@@ -389,16 +412,17 @@ impl Library {
     }
 
     /// Set a spec from typed text: converted to the spec's unit, the text kept. Empty clears it.
+    /// A bare number in a price is in the settings' currency.
     pub fn set_spec(&self, id: &str, spec_id: &str, input: &str, source: Source, confidence: f64) -> Result<Product> {
         let template = self.template(&self.product(id)?.template)?;
         let spec = template.spec(spec_id).ok_or_else(|| Error::new("no_spec", spec_id))?;
         let input = input.trim().to_string();
-        let value = if input.is_empty() { None } else { Some(units::parse_value(spec, &input)?) };
+        let value = if input.is_empty() { None } else { Some(units::parse_spec(spec, &input, &self.settings().money())?) };
         let confidence = if confidence.is_finite() { confidence.clamp(0.0, 1.0) } else { 0.0 };
         self.edit_product(id, |p| {
             match value {
-                Some(value) => {
-                    p.specs.insert(spec_id.to_string(), SpecValue { value: Some(value), source, confidence, original: input });
+                Some((value, amount)) => {
+                    p.specs.insert(spec_id.to_string(), SpecValue { value: Some(value), source, confidence, original: input, amount });
                 }
                 None => {
                     p.specs.remove(spec_id);
@@ -597,6 +621,9 @@ impl Library {
     }
 
     pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        if !units::KRW_PER_USD_RANGE.contains(&settings.krw_per_usd) {
+            return Err(Error::new("bad_rate", settings.krw_per_usd.to_string()));
+        }
         self.write_json(&self.root.join("settings.json"), settings)
     }
 
@@ -707,6 +734,53 @@ mod tests {
 
         library.set_spec(&p.id, "weight", "", Source::You, 1.0).unwrap();
         assert!(library.product(&p.id).unwrap().specs.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn prices_typed_in_won_keep_the_amount_and_follow_the_rate() {
+        let (library, dir) = open("won");
+        let p = library.create_product("laptop", "Aero 14").unwrap();
+        let won = Settings { currency: Some(Currency::Krw), krw_per_usd: 1400.0, ..Default::default() };
+        library.save_settings(&won).unwrap();
+
+        // A bare number is in the settings' currency.
+        library.set_spec(&p.id, "price", "1,590,000", Source::You, 1.0).unwrap();
+        let stored = library.product(&p.id).unwrap().specs["price"].clone();
+        assert_eq!(stored.amount, Some(crate::library::model::Amount { value: 1_590_000.0, currency: "KRW".into() }));
+        assert_eq!(stored.value, Some(json!(1135.71)));
+
+        // A new rate moves the dollar value on the next read; the file is not rewritten.
+        let file = std::fs::read(library.product_path(&p.id)).unwrap();
+        library.save_settings(&Settings { krw_per_usd: 1500.0, ..won.clone() }).unwrap();
+        assert_eq!(library.product(&p.id).unwrap().specs["price"].value, Some(json!(1060.0)));
+        assert_eq!(library.products().0[0].specs["price"].value, Some(json!(1060.0)));
+        assert_eq!(std::fs::read(library.product_path(&p.id)).unwrap(), file);
+
+        // Dollars stay dollars, whatever the setting.
+        library.set_spec(&p.id, "price", "$1,299", Source::You, 1.0).unwrap();
+        let stored = library.product(&p.id).unwrap().specs["price"].clone();
+        assert_eq!((stored.value, stored.amount), (Some(json!(1299.0)), None));
+
+        // Other number specs ignore the currency.
+        library.set_spec(&p.id, "weight", "1290", Source::You, 1.0).unwrap();
+        assert_eq!(library.product(&p.id).unwrap().specs["weight"].value, Some(json!(1290.0)));
+
+        for rate in [0.0, 14.0, 14_000.0, f64::NAN] {
+            assert_eq!(library.save_settings(&Settings { krw_per_usd: rate, ..won.clone() }).unwrap_err().code, "bad_rate");
+        }
+        assert_eq!(library.settings().krw_per_usd, 1500.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn settings_from_before_prices_had_a_currency_still_load() {
+        let (library, dir) = open("old-settings");
+        std::fs::write(dir.join("settings.json"), r#"{"output_dir":"D:\\out"}"#).unwrap();
+        let settings = library.settings();
+        assert_eq!(settings.output_dir, "D:\\out");
+        assert_eq!(settings.currency, None);
+        assert_eq!(settings.money(), Money::default());
         let _ = std::fs::remove_dir_all(dir);
     }
 

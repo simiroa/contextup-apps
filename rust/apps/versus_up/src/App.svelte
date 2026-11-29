@@ -3,7 +3,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { open as openDialog } from '@tauri-apps/plugin-dialog';
   import { AppFrame, Button, Checkbox, Field, OutputButton } from '@contextup/web-shell';
-  import { api, type AppInfo, type ComparisonPageData, type Home, type ProductPageData } from './lib/api';
+  import { api, RATE_RANGE, type AppInfo, type ComparisonPageData, type Currency, type Home, type ProductPageData, type Settings } from './lib/api';
   import { snapshot } from './lib/export';
   import { errorText, label } from './lib/format';
   import ComparePage from './lib/ComparePage.svelte';
@@ -19,10 +19,14 @@
     | { kind: 'new-product'; template: string; name: string; addTo?: string }
     | { kind: 'rename'; name: string }
     | { kind: 'compare-menu' }
-    | { kind: 'confirm'; title: string; text: string; run: () => Promise<void> };
+    | { kind: 'confirm'; title: string; text: string; run: () => Promise<void> }
+    | { kind: 'prices'; currency: Currency; rate: string; error: string };
 
   let t = $state<Strings>(stringsFor(null));
   let info = $state<AppInfo | null>(null);
+  const CURRENCIES: Currency[] = ['KRW', 'USD'];
+  /** Always saved whole: the service fills a missing field with its default. */
+  let settings = $state<Settings>({ output_dir: '', currency: null, krw_per_usd: 1400 });
   let route = $state<Route>({ page: 'home' });
   let trail: Route[] = [];
   let tab = $state<'comparisons' | 'library'>('comparisons');
@@ -113,9 +117,16 @@
     await load();
   }
 
+  /** The strings for the language, with prices shown the way the settings say. */
+  function useSettings(lang: string | null, next: Settings) {
+    settings = next;
+    const base = stringsFor(lang);
+    t = { ...base, money: { currency: next.currency ?? base.money.currency, rate: next.krw_per_usd } };
+  }
+
   async function start() {
     const v = await api.appInfo();
-    t = stringsFor(v.lang);
+    useSettings(v.lang, v.settings);
     document.documentElement.lang = t.lang;
     info = v;
     oldProjects = v.old_projects;
@@ -324,7 +335,33 @@
   }
 
   function saveOutput() {
-    api.saveSettings({ output_dir: place === 'custom' ? customDir : '' }).catch((e) => (status = errorText(e, t)));
+    const next = { ...settings, output_dir: place === 'custom' ? customDir : '' };
+    api.saveSettings(next).then(() => (settings = next), (e) => (status = errorText(e, t)));
+  }
+
+  function openPrices() {
+    dialog = { kind: 'prices', currency: t.money.currency, rate: String(settings.krw_per_usd), error: '' };
+  }
+
+  async function savePrices() {
+    if (dialog?.kind !== 'prices') return;
+    const d = dialog;
+    const rate = Number(d.rate.replace(/,/g, '').trim());
+    // The service checks this too; NaN would not even reach it as a number.
+    if (!d.rate.trim() || !Number.isFinite(rate) || rate < RATE_RANGE[0] || rate > RATE_RANGE[1]) {
+      d.error = t.errors.bad_rate(d.rate.trim());
+      return;
+    }
+    const next: Settings = { ...settings, currency: d.currency, krw_per_usd: rate };
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      d.error = errorText(e, t);
+      return;
+    }
+    useSettings(info?.lang ?? null, next);
+    dialog = null;
+    await load();
   }
 
   async function chooseFolder() {
@@ -354,6 +391,7 @@
       </div>
       <span class="spacer"></span>
       <span class="muted small">{home ? t.productsInLibrary(home.products.length) : ''}</span>
+      <Button role="ghost" label={t.currencyButton(t.money.currency, t.money.rate)} onclick={openPrices} />
       <Button role="ghost" icon="folder-open" label={t.templatesFolder} onclick={() => api.revealTemplates()} />
     {:else}
       <button class="back" type="button" onclick={goBack}><Glyph name="back" /> {t.back}</button>
@@ -523,6 +561,27 @@
       <Button role="primary" label={t.save} disabled={!d.name.trim()} onclick={renameComparison} />
     {/snippet}
   </Dialog>
+{:else if dialog?.kind === 'prices'}
+  {@const d = dialog}
+  <Dialog title={t.priceSettings} onclose={() => (dialog = null)}>
+    <Field label={t.currencyField}>
+      <select class="field" bind:value={d.currency}>
+        {#each CURRENCIES as c (c)}
+          <option value={c}>{t.currencyNames[c]}</option>
+        {/each}
+      </select>
+    </Field>
+    <Field label={t.rateField}>
+      <input class="field" inputmode="decimal" aria-invalid={!!d.error} bind:value={d.rate} oninput={() => (d.error = '')}
+        onkeydown={(e) => e.key === 'Enter' && savePrices()} />
+    </Field>
+    {#if d.error}<span class="error small" role="alert">{d.error}</span>{/if}
+    <span class="muted small">{t.priceNote}</span>
+    {#snippet buttons()}
+      <Button role="ghost" label={t.cancel} onclick={() => (dialog = null)} />
+      <Button role="primary" label={t.save} onclick={savePrices} />
+    {/snippet}
+  </Dialog>
 {:else if dialog?.kind === 'confirm'}
   {@const d = dialog}
   <Dialog title={d.title} onclose={() => (dialog = null)}>
@@ -550,6 +609,9 @@
   }
   .small {
     font-size: var(--text-label);
+  }
+  .error {
+    color: var(--error-fore);
   }
   .crumb {
     min-width: 0;

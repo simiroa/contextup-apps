@@ -3,8 +3,22 @@
 const one = (cat: string) => (cat.endsWith('s') ? cat : `a ${cat}`);
 const many = (cat: string) => (cat.endsWith('s') ? cat : `${cat}s`);
 
+import type { Currency } from './lib/api';
+
+const rateText = (rate: number) => rate.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
 const en = {
   lang: 'en',
+  /** How prices are shown; App puts the user's settings here. */
+  money: { currency: 'USD' as Currency, rate: 1400 },
+  wonUnit: 'KRW',
+  priceSettings: 'Prices',
+  currencyButton: (c: Currency, rate: number) => (c === 'KRW' ? `Prices in won · $1 = ₩${rateText(rate)}` : 'Prices in dollars'),
+  currencyField: 'Currency',
+  currencyNames: { KRW: 'Won (₩)', USD: 'Dollars ($)' } as Record<Currency, string>,
+  rateField: 'Won per dollar',
+  priceNote: 'Price scores use the templates’ dollar scales. Prices typed in won are converted at this rate and follow it when it changes. A bare number in a price field is read in the currency chosen here.',
+  priceRead: (exact: string, other: string) => `Read as ${exact} ≈ ${other}`,
   comparisons: 'Comparisons',
   library: 'Library',
   comparisonsHint: 'Pick one to see the review page, or start a new one.',
@@ -160,6 +174,7 @@ const en = {
     not_found: () => 'It no longer exists.',
     no_template: (d: string) => `The template “${d}” is missing.`,
     changed_outside: () => 'The file changed meanwhile. Try again.',
+    bad_rate: (d: string) => `${d} is not a usable rate. Enter the won per dollar, between 100 and 10,000.`,
     other: (d: string) => `Something went wrong: ${d}`,
   },
 };
@@ -168,6 +183,15 @@ export type Strings = typeof en;
 
 const ko: Strings = {
   lang: 'ko',
+  money: { currency: 'KRW', rate: 1400 },
+  wonUnit: '원',
+  priceSettings: '가격',
+  currencyButton: (c, rate) => (c === 'KRW' ? `가격: 원화 · 1달러 = ${rateText(rate)}원` : '가격: 달러'),
+  currencyField: '통화',
+  currencyNames: { KRW: '원화 (₩)', USD: '달러 ($)' },
+  rateField: '1달러당 원',
+  priceNote: '가격 점수는 템플릿의 달러 기준으로 매깁니다. 원화로 입력한 가격은 이 환율로 환산하고, 환율을 바꾸면 함께 바뀝니다. 가격 칸에 숫자만 넣으면 여기서 고른 통화로 읽습니다.',
+  priceRead: (exact, other) => `읽은 값: ${exact} ≈ ${other}`,
   comparisons: '비교',
   library: '라이브러리',
   comparisonsHint: '하나를 골라 리뷰 페이지를 보거나 새로 만드세요.',
@@ -323,6 +347,7 @@ const ko: Strings = {
     not_found: () => '더 이상 없습니다.',
     no_template: (d) => `템플릿 “${d}”이(가) 없습니다.`,
     changed_outside: () => '그사이 파일이 바뀌었습니다. 다시 시도하세요.',
+    bad_rate: (d) => `환율 ${d}은(는) 쓸 수 없습니다. 1달러당 원을 100에서 10,000 사이로 입력하세요.`,
     other: (d) => `문제가 생겼습니다: ${d}`,
   },
 };

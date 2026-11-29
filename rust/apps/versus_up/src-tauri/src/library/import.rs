@@ -271,7 +271,7 @@ fn import_project(library: &Library, path: &Path) -> Result<usize> {
                 SpecType::Number => units::parse_number(original, &c.spec.unit).ok().map(|v| json!(v)),
                 _ => Some(json!(original)),
             };
-            specs.insert(c.spec.id.clone(), SpecValue { value, source: Source::You, confidence: 1.0, original: original.clone() });
+            specs.insert(c.spec.id.clone(), SpecValue { value, source: Source::You, confidence: 1.0, original: original.clone(), amount: None });
         }
         let mut notes: Vec<String> = [text(old, "notes"), text(old, "vision_summary")].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect();
         let id = new_id(&product_name);

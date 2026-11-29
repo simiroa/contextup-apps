@@ -14,6 +14,7 @@ use versus_up_core::library::import::{self, Report};
 use versus_up_core::library::model::{Comparison, Product, Source};
 use versus_up_core::library::store::{ComparisonPatch, Library, Page, RemarkKind, Settings};
 use versus_up_core::library::views::{self, ComparisonPage, Home, ProductPage};
+use versus_up_core::library::units::Currency;
 use versus_up_core::library::{templates, watch};
 
 const APP_ID: &str = "versus_up";
@@ -183,6 +184,20 @@ fn reveal_templates(app: Shared) -> Result<()> {
     ctx_app::reveal_folder(&app.library.templates_dir()).map_err(Error::from)
 }
 
+/// The first start picks the price currency from the hub's language: won for Korean, dollars
+/// otherwise. After that it is the user's setting.
+fn pick_currency(library: &Library, lang: Option<&str>) {
+    let mut settings = library.settings();
+    if settings.currency.is_some() {
+        return;
+    }
+    let korean = lang.is_some_and(|l| l.to_lowercase().starts_with("ko"));
+    settings.currency = Some(if korean { Currency::Krw } else { Currency::Usd });
+    if let Err(e) = library.save_settings(&settings) {
+        log::warn!("could not save the price currency: {e}");
+    }
+}
+
 fn open_with_default_app(path: &Path) -> Result<()> {
     std::process::Command::new("explorer.exe").arg(path).spawn()?;
     Ok(())
@@ -205,6 +220,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    pick_currency(&library, env.lang.as_deref());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(App { env, library, watcher: Mutex::new(None) })
