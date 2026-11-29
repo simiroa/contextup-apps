@@ -18,7 +18,7 @@
    - **Remove Background**: 배경 제거 여부
    - **Mode**: 일반 / 리깅용
 3. **Start** 버튼으로 변환 시작
-4. 결과 SVG가 같은 폴더에 저장됨
+4. 저장 위치는 하단의 출력 버튼(→ Next to source (_vector folder) ▾)에서 정합니다. 기본값은 원본 이미지 옆의 `이미지이름_vector` 폴더이고, "Choose folder…"로 다른 폴더를 고를 수 있습니다. "Open folder when done"과 "Open output folder"도 같은 메뉴에 있습니다.
 
 ## 출력 파일
 | 파일 | 설명 |

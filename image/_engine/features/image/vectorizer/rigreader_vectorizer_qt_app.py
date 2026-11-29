@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Dict, Callable
 
+from shared._engine.components.output_button import OutputButton
 from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel, ComparativePreviewWidget
 from contexthub.ui.qt.shell import (
     build_shell_stylesheet,
@@ -291,8 +292,8 @@ class VectorizerWindow(BaseAppWindow):
         self.param_panel = FixedParameterPanel("Tracer config", "Tweak rigging and path generation.")
         rp_layout.addWidget(self.param_panel)
 
-        # Output folder and the open-when-done option. Run and reveal are footer buttons; the
-        # panel's progress widgets are not driven by this app, and status shows in the bottom row.
+        # Kept for its signals, status label and open-when-done check box, but not shown: the
+        # output target is the button in the bottom row, and status shows there too.
         self.export_panel = ExportFoldoutPanel("Output")
         for w in [self.export_panel.output_prefix_label, self.export_panel.output_prefix_edit,
                   self.export_panel.toggle_btn, self.export_panel.export_btn, self.export_panel.export_session_checkbox,
@@ -300,7 +301,7 @@ class VectorizerWindow(BaseAppWindow):
                   self.export_panel.summary_label, self.export_panel.progress_bar, self.export_panel.progress_label,
                   self.export_panel.status_label]:
             w.hide()
-        self.export_panel.set_expanded(True)
+        self.export_panel.hide()
         rp_layout.addWidget(self.export_panel)
         rp_layout.addStretch(1)
         self.config_scroll.setWidget(self.right_panel)
@@ -317,11 +318,18 @@ class VectorizerWindow(BaseAppWindow):
         frame.add_section(self.main_splitter, 1)
 
         # Bottom row: status on the left, the one primary action at the right.
-        self.open_output_btn = QPushButton(qt_t("rigreader_vectorizer.open_output", "Open output"))
-        set_button_role(self.open_output_btn, "secondary")
+        # Where results go, as one button beside the primary action. "default" keeps the
+        # service's own fallback (an empty output folder).
+        self.output_btn = OutputButton(
+            [("default", "Next to source (_vector folder)")],
+            place="default",
+            custom_key="custom_folder",
+            open_when_done=self.export_panel.open_folder_checkbox.isChecked(),
+            reveal=self.service.reveal_output_dir,
+        )
         self.run_button = QPushButton(qt_t("rigreader_vectorizer.run", "Vectorize"))
         set_button_role(self.run_button, "primary")
-        frame.add_footer_buttons(self.open_output_btn, self.run_button)
+        frame.add_footer_buttons(self.output_btn, self.run_button)
 
     def _bind_actions(self) -> None:
         self.open_artwork_btn.clicked.connect(self._pick_source)
@@ -329,12 +337,9 @@ class VectorizerWindow(BaseAppWindow):
         self.param_panel.preset_combo.currentTextChanged.connect(self.service.select_workflow)
         # The footer buttons drive the export panel's signals, so its wiring stays the single path.
         self.run_button.clicked.connect(self.export_panel.run_requested.emit)
-        self.open_output_btn.clicked.connect(self.export_panel.reveal_requested.emit)
         self.export_panel.run_requested.connect(self._run_vectorization)
         self.export_panel.reveal_requested.connect(self.service.reveal_output_dir)
-        browse_btn = getattr(self.export_panel, "browse_btn", None)
-        if browse_btn is not None:
-            browse_btn.clicked.connect(self._pick_output_dir)
+        self.output_btn.changed.connect(self._on_output_changed)
 
     def _set_status(self, text: str) -> None:
         """Status text in the bottom row (the export panel's label is kept in step for older code)."""
@@ -348,10 +353,12 @@ class VectorizerWindow(BaseAppWindow):
             self.service.add_inputs([path])
             self._refresh_ui()
 
-    def _pick_output_dir(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Output Folder", self.export_panel.output_dir_edit.text())
-        if folder:
-            self.export_panel.output_dir_edit.setText(folder)
+    def _on_output_changed(self) -> None:
+        """The output button changed place, folder or open-when-done: copy it into the hidden panel."""
+        button = self.output_btn
+        custom = button.place() == "custom_folder" and button.custom_dir() is not None
+        self.export_panel.output_dir_edit.setText(str(button.custom_dir()) if custom else "")
+        self.export_panel.open_folder_checkbox.setChecked(button.open_when_done())
 
     def _on_navigator_selection(self) -> None:
         uid = self.navigator.current_uid()
@@ -395,6 +402,7 @@ class VectorizerWindow(BaseAppWindow):
             self.inspector.set_pixmap_list([])
 
     def _run_vectorization(self) -> None:
+        self._on_output_changed()
         self.service.update_output_options(self.export_panel.output_dir_edit.text(), "", self.export_panel.open_folder_checkbox.isChecked(), False)
         self._set_status("Vectorizing...")
         def _on_finish(success, message):

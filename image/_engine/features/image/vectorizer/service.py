@@ -161,9 +161,27 @@ class VectorizerService:
         self.state.output_options.open_folder_after_run = open_folder
         self.state.output_options.export_session_json = export_json
 
+    def default_output_dir(self) -> Path:
+        """Where results go when no folder is chosen: `<image>_vector` next to the source.
+
+        It used to be `vect_output` in the working directory, which for a hub launch is the
+        app's own install folder (replaced on every app update).
+        """
+        source = self.state.source_path
+        if source:
+            source = Path(source)
+            return source.parent / f"{source.stem}_vector"
+        return Path("vect_output")
+
+    def output_dir(self) -> Path:
+        return Path(self.state.output_options.output_dir) if self.state.output_options.output_dir else self.default_output_dir()
+
     def reveal_output_dir(self):
-        if self.state.output_options.output_dir:
-            os.startfile(self.state.output_options.output_dir)
+        folder = self.output_dir()
+        if not folder.exists() and self.state.source_path:
+            folder = Path(self.state.source_path).parent  # nothing written yet: open the source folder
+        if folder.exists():
+            os.startfile(str(folder))
 
     def run_workflow(self, on_complete: Callable = None) -> tuple[bool, str, any]:
         # Convert state to dict for run_vectorization
@@ -182,7 +200,7 @@ class VectorizerService:
         if not selected_layers:
             return False, "No layers selected", None
             
-        output_path = Path(self.state.output_options.output_dir or "vect_output")
+        output_path = self.output_dir()
         self.state.is_processing = True
         
         def _local_complete(success, message):
@@ -204,6 +222,12 @@ class VectorizerService:
                 self.state.current_mode = "output"
                 if self.state.output_assets:
                     self.state.preview_uid = self.state.output_assets[0].uid
+                # "Open folder when done" was stored but never acted on.
+                if self.state.output_options.open_folder_after_run and output_path.exists():
+                    try:
+                        os.startfile(str(output_path))
+                    except OSError:
+                        pass
             if on_complete:
                 on_complete(success, message)
 
