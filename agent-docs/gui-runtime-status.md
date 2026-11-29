@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document tracks the current Qt GUI cleanup state across the 10 apps in `contextup-apps` (9 Python Qt apps + 1 external native app).
+This document tracks the current Qt GUI cleanup state across the 5 Python Qt apps in `contextup-apps`. The 4 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
 It is a working inventory, not a final release checklist.
 
 Use it together with:
@@ -45,14 +45,15 @@ Manifested apps: none left. `cad_to_obj`, `extract_textures`, `mesh_convert` and
 `open_with_mayo` were removed in 2026-11 (stubs or duplicates), and `comfyui_dashboard`
 was replaced by `utilities/local_servers`.
 
-### Special GUI (2 Apps)
+### Special GUI (1 App)
 
 Apps that are still Qt-based but should be treated as their own interaction class.
 
 Manifested apps:
 
 - `subtitle_qc`
-- `local_servers` (Qt shell app with its own `localsrv/window.py`; placed here as a dashboard-type app, a judgment call)
+
+`versus_up` (3.0.0) and `local_servers` (2.0.0) were rewritten as Rust + Tauri apps (`native-apps.md`).
 
 No manifest declares `ui.template`; the buckets are inferred.
 
@@ -77,7 +78,7 @@ These are not part of the generic Qt template pass.
 - Some apps use `field_bg`, `surface_subtle`, or `preview_min_height` directly, so removing those names too early will break them.
 - `special` apps should not be forced into a single generic template before their panel model is understood.
 - `ui.template` should be filled on the apps we consider structurally special so the bucket is declared in manifest, not inferred from file names.
-- **BaseAppWindow alignment**: 4 of the 7 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, audio_toolbox, rigreader_vectorizer). `youtube_downloader` (2.0.0) and `versus_up` (3.0.0) are Rust + Tauri apps (`native-apps.md`).
+- **BaseAppWindow alignment**: 4 of the 5 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, audio_toolbox, rigreader_vectorizer); `doc_scan` does not.
 
 ## Theme Drift
 

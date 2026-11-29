@@ -154,7 +154,7 @@ ROLE_RE = re.compile(r"set_button_role\(|setProperty\(\s*[\"']buttonRole[\"']|bu
 
 def _is_qt_ui_file(rel: Path) -> bool:
     name = rel.name
-    return "_qt_" in name or name.endswith("_qt.py") or rel.parts[-2:] == ("localsrv", "window.py")
+    return "_qt_" in name or name.endswith("_qt.py")
 
 
 def check_design_rules() -> list[CheckMessage]:

@@ -69,6 +69,15 @@ def discover_apps(root, category):
     return apps
 
 
+def is_native_app(app_path):
+    """A Rust + Tauri app (manifest `native_build`) ships an exe and needs no category venv."""
+    try:
+        with open(os.path.join(app_path, "manifest.json"), encoding="utf-8") as f:
+            return "native_build" in json.load(f)
+    except (OSError, ValueError):
+        return False
+
+
 def check_requirements_file(path, location, findings):
     if not os.path.exists(path):
         return
@@ -129,10 +138,11 @@ def validate(root):
         cat_req_path = os.path.join(cat_path, "requirements.txt")
         check_requirements_file(cat_req_path, category, findings)
 
-        if apps and not os.path.exists(cat_req_path) and category not in NO_CATEGORY_REQ_EXEMPT:
+        python_apps = [a for a in apps if not is_native_app(os.path.join(cat_path, a))]
+        if python_apps and not os.path.exists(cat_req_path) and category not in NO_CATEGORY_REQ_EXEMPT:
             findings.append(Finding(
                 "WARN", category,
-                "category contains apps but has no category-level requirements.txt"
+                "category contains Python apps but has no category-level requirements.txt"
             ))
 
         # Empty category dir / only .gitkeep
