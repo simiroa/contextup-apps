@@ -9,11 +9,12 @@ from contexthub.ui.qt.shell import (
     set_transparent_surface,
 )
 from shared._engine.components.icon_button import build_icon_button
+from shared._engine.components.output_button import OutputButton
 from shared._engine.components.shell_layout import build_frame, field, section, space
 from shared._engine.runtime.base_window import BaseAppWindow
 from shared._engine.runtime.service_bridge import ServiceBridge
 from features.audio.audio_toolbox_panels import build_option_panels
-from features.audio.audio_toolbox_run_widget import AudioRunWidget
+from features.audio.audio_toolbox_run_widget import AudioTrimWidget
 from features.audio.audio_toolbox_workspace import build_player_card, build_queue_card
 from features.audio.audio_toolbox_service import AudioToolboxService
 from features.audio.audio_toolbox_state import AudioToolboxState
@@ -101,8 +102,18 @@ class AudioToolboxWindow(BaseAppWindow):
         self.status_label = frame.status
         # Ignored: a long status never widens the window (older hubs use a plain QLabel here).
         self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        # Where results go, as one button beside the primary action.
+        self.output_btn = OutputButton(
+            [("source_folder", "Next to source"), ("task_folder", "Separated_Audio folder")],
+            place=self.state.output_mode,
+            custom_key="custom_folder",
+            custom_dir=self.state.custom_output_dir,
+            formats=export_formats_for_task(self.state.task_type),
+            format=self.state.separator_output_format,
+            reveal=self.service.reveal_output_dir,
+        )
         self.run_btn = build_icon_button(qt_t("audio_toolbox.run", "Run task"), icon_name="play", role="primary")
-        frame.add_footer_buttons(self.run_btn)
+        frame.add_footer_buttons(self.output_btn, self.run_btn)
 
     def _build_left_panel(self) -> QWidget:
         panel = QWidget()
@@ -129,7 +140,7 @@ class AudioToolboxWindow(BaseAppWindow):
         return panel
 
     def _build_right_panel(self) -> QWidget:
-        """Task settings and Output, two flat sections that scroll when the window is short."""
+        """Task settings, a flat section that scrolls when the window is short."""
         content = QWidget()
         set_transparent_surface(content)
         layout = QVBoxLayout(content)
@@ -148,10 +159,9 @@ class AudioToolboxWindow(BaseAppWindow):
         self.stem_mode_combo = panels.stem_mode_combo
         self.chunk_spin = panels.chunk_spin
         task_layout.addWidget(self.task_stack)
+        self.trim_settings = AudioTrimWidget()
+        task_layout.addWidget(self.trim_settings)
         layout.addWidget(task_section)
-
-        self.output_settings = AudioRunWidget()
-        layout.addWidget(self.output_settings)
         layout.addStretch(1)
 
         scroll = QScrollArea()
@@ -178,16 +188,11 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo.currentTextChanged.connect(self._on_model_changed)
         self.stem_mode_combo.currentTextChanged.connect(self._on_stem_mode_changed)
         self.chunk_spin.valueChanged.connect(self._on_chunk_changed)
-        output = self.output_settings
-        output.output_dir_edit.textChanged.connect(self._on_output_dir_text_changed)
-        output.export_format_combo.currentTextChanged.connect(self._on_export_format_changed)
-        output.browse_requested.connect(self._browse_output_dir)
-        output.source_requested.connect(lambda: self._set_output_mode("source_folder"))
-        output.task_folder_requested.connect(lambda: self._set_output_mode("task_folder"))
-        output.custom_requested.connect(lambda: self._set_output_mode("custom_folder"))
-        output.trim_check.toggled.connect(self._on_trim_toggled)
-        output.trim_start_edit.textChanged.connect(self._on_trim_start_changed)
-        output.trim_end_edit.textChanged.connect(self._on_trim_end_changed)
+        self.output_btn.changed.connect(self._on_output_changed)
+        trim = self.trim_settings
+        trim.trim_check.toggled.connect(self._on_trim_toggled)
+        trim.trim_start_edit.textChanged.connect(self._on_trim_start_changed)
+        trim.trim_end_edit.textChanged.connect(self._on_trim_end_changed)
         self.run_btn.clicked.connect(self._run_task)
 
     def _sync_controls_from_state(self) -> None:
@@ -195,10 +200,10 @@ class AudioToolboxWindow(BaseAppWindow):
         self.model_combo.setCurrentText(self.state.model)
         self.stem_mode_combo.setCurrentText(self.state.stem_mode)
         self.chunk_spin.setValue(self.state.chunk_duration)
-        self.output_settings.output_dir_edit.setText(str(self.state.custom_output_dir or ""))
-        self.output_settings.trim_start_edit.setText(self.state.trim_start)
-        self.output_settings.trim_end_edit.setText(self.state.trim_end)
-        self.output_settings.set_trim_enabled(self.state.trim_enabled)
+        self.output_btn.set_custom_dir(self.state.custom_output_dir)
+        self.trim_settings.trim_start_edit.setText(self.state.trim_start)
+        self.trim_settings.trim_end_edit.setText(self.state.trim_end)
+        self.trim_settings.set_trim_enabled(self.state.trim_enabled)
         self._refresh_export_format_controls()
 
     def _refresh_all(self) -> None:
@@ -237,23 +242,13 @@ class AudioToolboxWindow(BaseAppWindow):
         self.task_stack.setCurrentIndex(0)
 
     def _refresh_export_format_controls(self) -> None:
-        combo = self.output_settings.export_format_combo
-        combo.blockSignals(True)
-        combo.clear()
         task = self.state.task_type
-        formats = export_formats_for_task(task)
-        combo.addItems(formats)
-        if task in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
-            combo.setCurrentText(self.state.separator_output_format)
-        combo.blockSignals(False)
-        self.output_settings.format_field.setVisible(bool(formats))
+        current = self.state.separator_output_format if task in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM} else None
+        self.output_btn.set_formats(export_formats_for_task(task), current)
 
     def _refresh_output_mode(self) -> None:
-        self.output_settings.source_btn.setChecked(self.state.output_mode == "source_folder")
-        self.output_settings.task_folder_btn.setChecked(self.state.output_mode == "task_folder")
-        self.output_settings.custom_btn.setChecked(self.state.output_mode == "custom_folder")
-        self.output_settings.output_dir_edit.setEnabled(self.state.output_mode == "custom_folder")
-        self.output_settings.set_trim_enabled(self.state.trim_enabled)
+        self.output_btn.set_place(self.state.output_mode)
+        self.trim_settings.set_trim_enabled(self.state.trim_enabled)
 
     def _status_text(self) -> str:
         """One line for the bottom row: the run state, then the queue count or progress."""
@@ -273,7 +268,6 @@ class AudioToolboxWindow(BaseAppWindow):
         self.remove_btn.setEnabled(self._current_path() is not None and not self.state.is_processing)
         self.clear_btn.setEnabled(bool(self.state.files) and not self.state.is_processing)
         self.run_btn.setToolTip(self._build_summary_tooltip())
-        self.output_settings.export_format_combo.setToolTip("Export format")
 
     def _current_path(self) -> Path | None:
         if 0 <= self.state.selected_index < len(self.state.files):
@@ -291,13 +285,15 @@ class AudioToolboxWindow(BaseAppWindow):
     def _clear_inputs(self) -> None:
         self.service.clear_inputs()
 
-    def _browse_output_dir(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Choose output folder")
-        if not folder:
-            return
-        self.state.custom_output_dir = Path(folder)
-        self.output_settings.output_dir_edit.setText(folder)
-        self._set_output_mode("custom_folder")
+    def _on_output_changed(self) -> None:
+        """The output button changed place, folder or format: copy it into the state."""
+        button = self.output_btn
+        self.state.output_mode = button.place()
+        if button.place() == "custom_folder":
+            self.state.custom_output_dir = button.custom_dir()
+        if self.state.task_type in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM} and button.format():
+            self.state.separator_output_format = button.format().lower()
+        self._refresh_status()
 
     def _on_row_changed(self, index: int) -> None:
         self.state.selected_index = index
@@ -321,13 +317,9 @@ class AudioToolboxWindow(BaseAppWindow):
     def _on_chunk_changed(self, value: int) -> None:
         self.state.chunk_duration = int(value)
 
-    def _on_export_format_changed(self, value: str) -> None:
-        if self.state.task_type in {TASK_EXTRACT_VOICE, TASK_EXTRACT_BGM}:
-            self.state.separator_output_format = value.lower()
-
     def _on_trim_toggled(self, checked: bool) -> None:
         self.state.trim_enabled = checked
-        self.output_settings.set_trim_enabled(checked)
+        self.trim_settings.set_trim_enabled(checked)
         self._refresh_status()
 
     def _on_trim_start_changed(self, value: str) -> None:
@@ -338,34 +330,10 @@ class AudioToolboxWindow(BaseAppWindow):
         self.state.trim_end = value.strip()
         self._refresh_status()
 
-    def _set_output_mode(self, mode: str) -> None:
-        self.state.output_mode = mode
-        if mode != "custom_folder":
-            self.state.custom_output_dir = None
-            self.output_settings.output_dir_edit.blockSignals(True)
-            self.output_settings.output_dir_edit.setText("")
-            self.output_settings.output_dir_edit.blockSignals(False)
-        elif not self.output_settings.output_dir_edit.text().strip() and self.state.custom_output_dir:
-            self.output_settings.output_dir_edit.blockSignals(True)
-            self.output_settings.output_dir_edit.setText(str(self.state.custom_output_dir))
-            self.output_settings.output_dir_edit.blockSignals(False)
-        self._refresh_output_mode()
-        self._refresh_preview()
-
-    def _on_output_dir_text_changed(self) -> None:
-        if self.state.output_mode != "custom_folder":
-            return
-        raw_path = self.output_settings.output_dir_edit.text().strip()
-        self.state.custom_output_dir = Path(raw_path) if raw_path else None
-        self._refresh_status()
-
     def _run_task(self) -> None:
-        if self.state.output_mode == "custom_folder":
-            raw_path = self.output_settings.output_dir_edit.text().strip()
-            if not raw_path:
-                QMessageBox.warning(self, APP_TITLE, "Choose a custom output folder first.")
-                return
-            self.state.custom_output_dir = Path(raw_path)
+        if self.state.output_mode == "custom_folder" and self.state.custom_output_dir is None:
+            QMessageBox.warning(self, APP_TITLE, "Choose an output folder first (the button next to Run task).")
+            return
         self.service.start()
 
     def _on_service_update(self, payload: dict) -> None:

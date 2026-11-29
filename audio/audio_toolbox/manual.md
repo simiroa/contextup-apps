@@ -14,15 +14,18 @@
 - 입력 파일은 왼쪽 `Queued audio` 목록에 표시됩니다.
 - 선택한 파일은 왼쪽 위 `Selected audio`에서 재생해 확인할 수 있습니다.
 - 작업 종류, 분리 모델, 스템 모드, 청크 길이는 오른쪽 `Task settings`에서 고릅니다.
-- 출력 폴더 모드(`Save to`)와 출력 포맷(wav, flac, mp3, m4a)은 오른쪽 `Output`에서 선택합니다.
-- `Output`에서 `Trim selection`을 켜면 지정한 구간만 분리합니다.
+- `Task settings`에서 `Trim selection`을 켜면 지정한 구간만 분리합니다.
+- 출력 위치와 포맷(wav, flac, mp3, m4a)은 창 맨 아래 `Run task` 왼쪽의 출력 버튼(예: `→ Next to source · WAV`)을 눌러 바꿉니다.
 - 진행 상태와 대기 중인 파일 수는 창 아래쪽 왼쪽에 표시됩니다.
 
 ## 출력 위치
 
-- `Source folder`: 원본 파일과 같은 위치
-- `Task folder`: `Separated_Audio` 하위 폴더
-- `Custom`: 사용자가 지정한 폴더 (`Custom folder`에 입력하거나 `Browse`로 고름)
+출력 버튼을 누르면 메뉴에서 고릅니다.
+
+- `Next to source`: 원본 파일과 같은 위치
+- `Separated_Audio folder`: 원본 옆 `Separated_Audio` 하위 폴더
+- `Choose folder…`: 사용자가 고른 폴더 (고른 폴더는 메뉴에 남아 다시 고를 수 있습니다)
+- `Open output folder`: 지금 설정된 출력 폴더를 엽니다
 
 ## 사용 방법
 
