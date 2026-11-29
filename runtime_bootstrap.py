@@ -4,6 +4,17 @@ import os
 from pathlib import Path
 
 
+# Hub checkouts looked for next to this repo, newest name first: the hub repository is
+# `contextup` now; `Contexthub` is the older checkout name and is kept as a fallback.
+HUB_CHECKOUT_NAMES = ("contextup", "Contexthub")
+
+
+def _hub_checkouts(app_root: Path) -> list[Path]:
+    repo_root = app_root.parents[1]
+    bases = (repo_root.parent, app_root.parent.parent)
+    return [base / name for name in HUB_CHECKOUT_NAMES for base in bases]
+
+
 def _candidate_shared_roots(app_root: Path) -> list[Path | None]:
     repo_root = app_root.parents[1]
     env_shared_runtime_root = os.environ.get("CTX_SHARED_RUNTIME_ROOT")
@@ -11,8 +22,7 @@ def _candidate_shared_roots(app_root: Path) -> list[Path | None]:
     return [
         Path(env_shared_runtime_root) if env_shared_runtime_root else None,
         Path(env_shared_root).parent if env_shared_root else None,
-        repo_root.parent / "Contexthub" / "Runtimes" / "Shared",
-        app_root.parent.parent / "Contexthub" / "Runtimes" / "Shared",
+        *(hub / "Runtimes" / "Shared" for hub in _hub_checkouts(app_root)),
         app_root / "Runtimes" / "Shared",
         repo_root / "dev-tools" / "runtime" / "Shared",
     ]
@@ -25,8 +35,7 @@ def _candidate_runtime_roots(app_root: Path) -> list[Path | None]:
     return [
         Path(env_runtime_root) if env_runtime_root else None,
         Path(env_dev_runtime_root) if env_dev_runtime_root else None,
-        repo_root.parent / "Contexthub" / "Runtimes",
-        app_root.parent.parent / "Contexthub" / "Runtimes",
+        *(hub / "Runtimes" for hub in _hub_checkouts(app_root)),
         repo_root / "dev-tools" / "runtime",
     ]
 

@@ -73,7 +73,7 @@ These are not part of the generic Qt template pass.
 2. Preserve `ConfirmDialog`, `HeaderSurface.manual_btn`, `PreviewListPanel.set_comparative_mode`, and the common palette/metrics fields until no caller depends on them.
 3. Verify the low-risk full/compact apps first.
 4. Move only the proven mini/special apps after the common template contract is stable.
-5. Mirror any shared-runtime changes to `Contexthub\Runtimes\Shared`.
+5. Make shared-runtime changes in the hub repository (`contextup\Runtimes\Shared`).
 
 ## Current Risks
 

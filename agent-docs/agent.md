@@ -77,7 +77,7 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
   - 기본 모드: `prefer_conda`
   - 기본 env 이름: `contexthub-ai`
   - Conda 미설치 또는 env 미검출 시 경고 후 기존 Python으로 fallback
-- 공유 런타임을 수정했다면 `Contexthub\Runtimes\Shared` 원본 반영 여부까지 확인한다.
+- 공유 런타임을 수정했다면 허브 저장소(`contextup`) `Runtimes\Shared` 원본 반영 여부까지 확인한다.
 
 ## 9. 공유 런타임 동기화 및 릴리즈 규칙 (Two-Plane SSOT)
 
@@ -86,7 +86,7 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 1. **Product Shared runtime original** = `Hub Runtimes/Shared`
    - 실제 서비스 환경에서 구동되는 프로덕션 런타임 소스의 원본(Original)이다.
 2. **Local dev** = 허브 체크아웃의 `Runtimes/Shared`
-   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../Contexthub/Runtimes/Shared`를 찾는다.
+   - 이 저장소에는 미러가 없다. 앱의 `runtime_bootstrap.py`가 저장소 옆 `../contextup/Runtimes/Shared`를 찾고, 없으면 예전 체크아웃 이름 `../Contexthub/Runtimes/Shared`를 찾는다.
 3. **Market ZIP never contains Shared runtime code.**
    - 배포 마켓에 업로드되는 각 개별 앱의 ZIP 파일은 어떠한 경우에도 Shared runtime 코드를 내장하거나 포함해서는 안 된다. Shared runtime은 플랫폼 서비스(Hub)에서 공통으로 로드하고 제공한다.
 4. **Release Gate (K13) requirement:**

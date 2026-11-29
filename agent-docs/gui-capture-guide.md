@@ -12,7 +12,7 @@ GUI Capture Tool은 저장소 내의 모든 Python GUI 앱을 자동으로 실�
 2.  **환경 설정**: 앱 실행 전 다음 환경 변수를 설정합니다.
     - `CTX_CAPTURE_MODE=1`: 앱이 캡처 모드로 동작하도록 지시합니다. (UI 배치 최적화 등)
     - `CTX_HEADLESS=1`: 일부 앱에서 불필요한 팝업을 차단하거나 초기화 후 대기하도록 합니다.
-    - `PYTHONPATH`: 공유 런타임(기본값: 허브 체크아웃의 `..\Contexthub\Runtimes\Shared`, `-SharedRoot`로 변경)을 가리킵니다.
+    - `PYTHONPATH`: 공유 런타임(기본값: 저장소 옆 허브 체크아웃의 `..\contextup\Runtimes\Shared`, 없으면 `..\Contexthub\Runtimes\Shared`. `-SharedRoot`로 변경)을 가리킵니다.
     - `CTX_SHARED_ROOT`: `<SharedRoot>\contextup`
 3.  **앱 실행**: 허브의 `Runtimes\Envs\<category>\Scripts\python.exe`가 있으면 그것을, 없으면 `-PythonExe`(기본 `python`)로 실행합니다.
 4.  **창 감지 및 캡처**:

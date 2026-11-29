@@ -10,7 +10,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Shared runtime: parent of CTX_SHARED_ROOT when set, else the hub checkout next to this repo.
 _env_shared = os.environ.get("CTX_SHARED_ROOT")
-SHARED = Path(_env_shared).parent if _env_shared else REPO_ROOT.parent / "Contexthub" / "Runtimes" / "Shared"
+_hub_shared = [REPO_ROOT.parent / name / "Runtimes" / "Shared" for name in ("contextup", "Contexthub")]
+SHARED = Path(_env_shared).parent if _env_shared else next((p for p in _hub_shared if p.exists()), _hub_shared[0])
 for entry in (SHARED, REPO_ROOT / "3d" / "_engine" / "features" / "mesh"):
     sys.path.insert(0, str(entry))
 

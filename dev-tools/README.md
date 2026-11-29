@@ -5,7 +5,7 @@
 ## 전제 조건
 
 - Python 3.11, PySide6, 대상 앱의 카테고리 의존성이 현재 Python 환경에 설치되어 있어야 함
-- 허브 체크아웃이 이 저장소 옆에 있어야 함: `..\Contexthub\Runtimes\Shared` (앱의 `runtime_bootstrap.py`도 이 경로를 찾는다)
+- 허브 체크아웃이 이 저장소 옆에 있어야 함: `..\contextup\Runtimes\Shared`, 없으면 예전 이름 `..\Contexthub\Runtimes\Shared` (앱의 `runtime_bootstrap.py`도 같은 순서로 찾는다)
 
 ## 포함 스크립트
 

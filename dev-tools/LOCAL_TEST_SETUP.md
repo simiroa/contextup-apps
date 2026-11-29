@@ -11,12 +11,12 @@
 공유 런타임 원본은 허브 체크아웃의 `Runtimes\Shared`다. 앱 `main.py`는 `runtime_bootstrap.resolve_shared_runtime()`으로 이 경로를 찾는다.
 
 1. `CTX_SHARED_RUNTIME_ROOT` 또는 `CTX_SHARED_ROOT`(의 부모)가 있으면 그것을 쓴다.
-2. 없으면 저장소 옆의 `..\Contexthub\Runtimes\Shared`를 찾는다.
+2. 없으면 저장소 옆의 `..\contextup\Runtimes\Shared`를, 그것도 없으면 예전 체크아웃 이름 `..\Contexthub\Runtimes\Shared`를 찾는다.
 
 허브 체크아웃이 다른 위치에 있으면 직접 지정한다.
 
 ```powershell
-$env:CTX_SHARED_ROOT = "D:\src\Contexthub\Runtimes\Shared\contextup"
+$env:CTX_SHARED_ROOT = "D:\src\contextup\Runtimes\Shared\contextup"
 ```
 
 ## 추천 절차
