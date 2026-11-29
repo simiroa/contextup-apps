@@ -83,6 +83,19 @@ export type Currency = 'USD' | 'KRW';
 export type Settings = { output_dir: string; currency: Currency | null; krw_per_usd: number };
 /** The rates the service accepts (units::KRW_PER_USD_RANGE). */
 export const RATE_RANGE: [number, number] = [100, 10000];
+export type VisionModel = { name: string; size: number };
+export type Reading = {
+  spec: string;
+  quote: string;
+  input: string;
+  value: Value | null;
+  amount: Amount | null;
+  error: ServiceError | null;
+  warning: 'unit_assumed' | 'not_in_quote' | 'differs' | null;
+  confidence: number;
+};
+export type Capture = { readings: Reading[]; image: string; model: string; seconds: number };
+export type Accepted = { spec: string; input: string; quote: string; confidence: number; expected: SpecValue | null };
 export type AppInfo = { version: string; lang: string | null; manual: string; downloads_dir: string; settings: Settings; old_projects: number; open: string | null };
 export type ServiceError = { code: string; detail: string };
 export type ExportPage = { title: string; lang: string; css: string; body: string };
@@ -95,6 +108,10 @@ export const api = {
   createProduct: (template: string, name: string) => invoke<Product>('create_product', { template, name }),
   renameProduct: (id: string, name: string) => invoke<Product>('rename_product', { id, name }),
   setSpec: (id: string, spec: string, input: string) => invoke<Product>('set_spec', { id, spec, input }),
+  captureModels: () => invoke<{ models: VisionModel[]; chosen: string | null }>('capture_models'),
+  captureRead: (id: string, path: string, model: string) => invoke<Capture>('capture_read', { id, path, model }),
+  captureCancel: () => invoke<void>('capture_cancel'),
+  captureApply: (id: string, accepted: Accepted[]) => invoke<Product>('capture_apply', { id, accepted }),
   setNotes: (id: string, notes: string) => invoke<Product>('set_notes', { id, notes }),
   setVerdict: (id: string, text: string) => invoke<Product>('set_verdict', { id, text }),
   addRemark: (id: string, kind: 'pro' | 'con', text: string) => invoke<Product>('add_remark', { id, kind, text }),

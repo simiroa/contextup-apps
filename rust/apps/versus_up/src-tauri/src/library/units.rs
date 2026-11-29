@@ -60,7 +60,7 @@ const FAMILIES: &[&[(&str, f64)]] = &[
     // mass, base gram
     &[("g", 1.0), ("kg", 1000.0), ("lb", 453.59237), ("lbs", 453.59237), ("pound", 453.59237), ("pounds", 453.59237), ("oz", 28.349523125), ("그램", 1.0), ("킬로", 1000.0), ("킬로그램", 1000.0)],
     // length, base millimetre
-    &[("mm", 1.0), ("cm", 10.0), ("in", 25.4), ("inch", 25.4), ("inches", 25.4), ("\"", 25.4), ("″", 25.4), ("인치", 25.4)],
+    &[("mm", 1.0), ("cm", 10.0), ("in", 25.4), ("inch", 25.4), ("inches", 25.4), ("\"", 25.4), ("″", 25.4), ("”", 25.4), ("인치", 25.4)],
     // storage, base gigabyte (binary steps, as products are sold)
     &[("gb", 1.0), ("tb", 1024.0), ("mb", 1.0 / 1024.0), ("기가", 1.0), ("테라", 1024.0)],
     // long time, base minute
@@ -96,6 +96,12 @@ pub fn canonical_unit(unit: &str) -> String {
 
 fn key(unit: &str) -> String {
     unit.to_lowercase().replace(' ', "").trim_end_matches('.').to_string()
+}
+
+/// Every unit name that converts into `canonical`, for finding one in running text.
+pub fn spellings(canonical: &str) -> Vec<&'static str> {
+    let target = key(canonical);
+    FAMILIES.iter().find(|family| family.iter().any(|(name, _)| *name == target)).map(|family| family.iter().map(|(name, _)| *name).collect()).unwrap_or_default()
 }
 
 fn factor(unit: &str, canonical: &str) -> Option<f64> {

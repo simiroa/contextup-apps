@@ -115,11 +115,15 @@ pub struct Settings {
     pub currency: Option<Currency>,
     /// Won per dollar, for prices typed in won: template price scales are in dollars.
     pub krw_per_usd: f64,
+    /// The vision model last used to read a capture; the app writes it.
+    pub capture_model: String,
+    /// Where Ollama listens; empty means this computer's. Only edited in the file.
+    pub ollama_url: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { output_dir: String::new(), currency: None, krw_per_usd: units::DEFAULT_KRW_PER_USD }
+        Settings { output_dir: String::new(), currency: None, krw_per_usd: units::DEFAULT_KRW_PER_USD, capture_model: String::new(), ollama_url: String::new() }
     }
 }
 
@@ -128,6 +132,19 @@ impl Settings {
         let rate = if units::KRW_PER_USD_RANGE.contains(&self.krw_per_usd) { self.krw_per_usd } else { units::DEFAULT_KRW_PER_USD };
         Money { currency: self.currency.unwrap_or(Currency::Usd), krw_per_usd: rate }
     }
+}
+
+/// A value read from a capture that the user accepted.
+#[derive(Debug, Deserialize)]
+pub struct Accepted {
+    pub spec: String,
+    /// The text for the unit converter ("2.84 lb").
+    pub input: String,
+    /// The words in the capture, kept as the original.
+    pub quote: String,
+    pub confidence: f64,
+    /// What the user saw there when accepting; a value that changed since is not replaced.
+    pub expected: Option<SpecValue>,
 }
 
 pub struct Library {
@@ -432,6 +449,36 @@ impl Library {
         })
     }
 
+    /// Store accepted capture readings in one write: all of them, or none.
+    pub fn apply_capture(&self, id: &str, accepted: &[Accepted]) -> Result<Product> {
+        let template = self.template(&self.product(id)?.template)?;
+        let money = self.settings().money();
+        let mut values: BTreeMap<&str, (SpecValue, Option<&SpecValue>)> = BTreeMap::new();
+        for row in accepted {
+            let spec = template.spec(&row.spec).ok_or_else(|| Error::new("no_spec", &row.spec))?;
+            let input = row.input.trim();
+            let original = Some(row.quote.trim()).filter(|q| !q.is_empty()).unwrap_or(input);
+            let confidence = if row.confidence.is_finite() { row.confidence.clamp(0.0, 1.0) } else { 0.0 };
+            let (parsed, amount) = units::parse_spec(spec, input, &money)?;
+            let value = SpecValue { value: Some(parsed), source: Source::Capture, confidence, original: original.chars().take(MAX_REMARK).collect(), amount };
+            if values.insert(&row.spec, (value, row.expected.as_ref())).is_some() {
+                return Err(Error::new("exists", &row.spec));
+            }
+        }
+        self.edit_product(id, |p| {
+            let same = |now: Option<&SpecValue>, seen: Option<&SpecValue>| match (now, seen) {
+                (Some(a), Some(b)) => a.source == b.source && a.original == b.original && a.amount == b.amount && (a.amount.is_some() || a.value == b.value),
+                (None, None) => true,
+                _ => false,
+            };
+            if values.iter().any(|(spec, (_, seen))| !same(p.specs.get(*spec), *seen)) {
+                return Err(Error::new("changed_outside", ""));
+            }
+            p.specs.extend(values.into_iter().map(|(spec, (value, _))| (spec.to_string(), value)));
+            Ok(())
+        })
+    }
+
     pub fn delete_product(&self, id: &str) -> Result<()> {
         let product = self.product(id)?;
         let (comparisons, _) = self.comparisons();
@@ -471,16 +518,10 @@ impl Library {
 
     /// Copy a picture into the library and point the product at it.
     pub(super) fn copy_image(&self, product_id: &str, source: &Path) -> Result<String> {
+        let (bytes, _) = read_picture(source)?;
         let extension = source.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-        if image_mime(source).is_none() {
-            return Err(Error::new("not_an_image", &extension));
-        }
-        let size = std::fs::metadata(source)?.len();
-        if size > MAX_IMAGE {
-            return Err(Error::new("image_too_big", (MAX_IMAGE / 1024 / 1024).to_string()));
-        }
         let name = format!("{}.{extension}", new_id(product_id));
-        self.write_atomic(&self.images_dir().join(&name), &std::fs::read(source)?)?;
+        self.write_atomic(&self.images_dir().join(&name), &bytes)?;
         Ok(name)
     }
 
@@ -624,7 +665,17 @@ impl Library {
         if !units::KRW_PER_USD_RANGE.contains(&settings.krw_per_usd) {
             return Err(Error::new("bad_rate", settings.krw_per_usd.to_string()));
         }
-        self.write_json(&self.root.join("settings.json"), settings)
+        let _lock = self.guard();
+        // The screen saves its copy of the settings; the capture fields are not its to change.
+        let kept = self.settings();
+        let settings = Settings { capture_model: kept.capture_model, ollama_url: kept.ollama_url, ..settings.clone() };
+        self.write_json(&self.root.join("settings.json"), &settings)
+    }
+
+    pub fn remember_capture_model(&self, model: &str) -> Result<()> {
+        let _lock = self.guard();
+        let settings = Settings { capture_model: model.to_string(), ..self.settings() };
+        self.write_json(&self.root.join("settings.json"), &settings)
     }
 
     /// Save an exported page as a new file in `dir`, never over an existing one.
@@ -680,6 +731,16 @@ pub(super) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
 fn image_mime(path: &Path) -> Option<&'static str> {
     let extension = path.extension()?.to_string_lossy().to_lowercase();
     IMAGE_TYPES.iter().find(|(e, _)| *e == extension).map(|(_, mime)| *mime)
+}
+
+/// A picture file the user pointed at, with its type.
+pub(super) fn read_picture(path: &Path) -> Result<(Vec<u8>, &'static str)> {
+    let extension = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    let mime = image_mime(path).ok_or_else(|| Error::new("not_an_image", &extension))?;
+    if std::fs::metadata(path)?.len() > MAX_IMAGE {
+        return Err(Error::new("image_too_big", (MAX_IMAGE / 1024 / 1024).to_string()));
+    }
+    Ok((std::fs::read(path)?, mime))
 }
 
 /// A file name Windows accepts.
@@ -781,6 +842,49 @@ mod tests {
         assert_eq!(settings.output_dir, "D:\\out");
         assert_eq!(settings.currency, None);
         assert_eq!(settings.money(), Money::default());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn accepted_capture_values_are_stored_together_and_never_over_a_newer_one() {
+        let (library, dir) = open("accept");
+        let id = library.create_product("laptop", "A").unwrap().id;
+        library.set_spec(&id, "memory", "8", Source::You, 1.0).unwrap();
+        let seen = library.product(&id).unwrap().specs["memory"].clone();
+        let row = |spec: &str, input: &str, quote: &str, expected: Option<&SpecValue>| Accepted {
+            spec: spec.into(),
+            input: input.into(),
+            quote: quote.into(),
+            confidence: 0.9,
+            expected: expected.cloned(),
+        };
+
+        // One bad row, or one that no longer matches what was shown, and nothing is written.
+        let bad = [row("weight", "2.84 lb", "", None), row("memory", "plenty", "", Some(&seen))];
+        assert_eq!(library.apply_capture(&id, &bad).unwrap_err().code, "not_a_number");
+        let unseen = [row("weight", "2.84 lb", "", None), row("memory", "16 GB", "16GB", None)];
+        assert_eq!(library.apply_capture(&id, &unseen).unwrap_err().code, "changed_outside");
+        let twice = [row("weight", "1 kg", "", None), row("weight", "2 kg", "", None)];
+        assert_eq!(library.apply_capture(&id, &twice).unwrap_err().code, "exists");
+        assert_eq!(library.product(&id).unwrap().specs.len(), 1);
+
+        let good = [row("weight", "2.84 lb", "무게 2.84 lb", None), row("memory", "16 GB", "", Some(&seen))];
+        let product = library.apply_capture(&id, &good).unwrap();
+        let weight = &product.specs["weight"];
+        assert_eq!((weight.value.clone(), weight.source, weight.original.as_str()), (Some(json!(1.288)), Source::Capture, "무게 2.84 lb"));
+        assert_eq!(weight.confidence, 0.9);
+        assert_eq!(product.specs["memory"].original, "16 GB");
+
+        // A price in won keeps its amount, whatever currency the settings are in.
+        let price = [row("price", "1590000원", "₩1,590,000", None)];
+        let price = library.apply_capture(&id, &price).unwrap().specs["price"].clone();
+        assert_eq!((price.value, price.amount.map(|a| a.value)), (Some(json!(1135.71)), Some(1_590_000.0)));
+
+        // The screen saving its settings keeps what the capture side wrote.
+        let seen_by_screen = library.settings();
+        library.remember_capture_model("m").unwrap();
+        library.save_settings(&Settings { output_dir: "d".into(), ..seen_by_screen }).unwrap();
+        assert_eq!((library.settings().capture_model.as_str(), library.settings().output_dir.as_str()), ("m", "d"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

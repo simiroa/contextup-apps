@@ -29,8 +29,8 @@
     {
         "id": "versus_up",
         "name": "VersusUp",
-        "description": "Review-site style spec pages and side-by-side comparisons with usage scores, a product library and HTML export.",
-        "version": "3.0.0",
+        "description": "Review-site style spec pages and side-by-side comparisons with usage scores, a product library, spec reading from captures (Ollama) and HTML export.",
+        "version": "3.1.0",
         "category": "ai_lite",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai_lite/versus_up/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/versus_up.zip"

@@ -1,6 +1,7 @@
 //! The headless library service: every read and write of VersusUp's data goes through here.
 //! It knows nothing about the window, so another front end (an MCP server) can use it as is.
 
+pub mod capture;
 pub mod error;
 pub mod import;
 pub mod model;

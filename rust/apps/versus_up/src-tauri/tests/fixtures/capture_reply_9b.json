@@ -1,0 +1,16 @@
+{
+  "size": { "quote": "14인치 (35.6cm)", "value": "14인치", "confidence": 0.98 },
+  "res": { "quote": "2880 x 1800 (3K) OLED, 400니트, 주사율 120Hz", "value": "3K", "confidence": 0.95 },
+  "bright": { "quote": "400니트", "value": "400 nits", "confidence": 0.97 },
+  "refresh": { "quote": "주사율 120Hz", "value": "120 Hz", "confidence": 0.96 },
+  "cpu": { "quote": "Intel Core Ultra 7 258V", "value": "Intel Core Ultra 7 258V", "confidence": 0.99 },
+  "gpu": { "quote": "Intel Arc 140V", "value": "Intel Arc 140V", "confidence": 0.99 },
+  "memory": { "quote": "16GB LPDDR5X", "value": "16 GB", "confidence": 0.98 },
+  "storage": { "quote": "512GB NVMe SSD", "value": "512 GB", "confidence": 0.98 },
+  "battery": { "quote": "72Wh, 동영상 재생 최대 18시간", "value": "18 h", "confidence": 0.94 },
+  "weight": { "quote": "2.84 lb", "value": "2.84 lb", "confidence": 0.97 },
+  "ports": { "quote": "Thunderbolt 4 x 2, USB-A x 1, HDMI 2.1 x 1", "value": "5", "confidence": 0.93 },
+  "wifi": { "quote": "Wi-Fi 6E (802.11ax), Bluetooth 5.4", "value": "Wi-Fi 6E", "confidence": 0.97 },
+  "tb": { "quote": "Thunderbolt 4 x 2", "value": "yes", "confidence": 0.98 },
+  "price": { "quote": "₩1,590,000", "value": "1,590,000 KRW", "confidence": 0.96 }
+}

@@ -21,6 +21,7 @@
       removeRemark: (kind: 'pro' | 'con', index: number, text: string) => void;
       chooseImage: () => void;
       removeImage: () => void;
+      readCapture: () => void;
       deleteProduct: () => void;
     };
   } = $props();
@@ -74,6 +75,7 @@
     <div class="banner" data-noexport>
       <Glyph name="pencil" />
       <span>{t.editing(product.name)}</span>
+      <span class="from-capture"><Button label={t.captureButton} onclick={actions.readCapture} /></span>
     </div>
   {/if}
 
@@ -232,6 +234,10 @@
     padding: 10px 14px;
     background: var(--accent-soft);
     border-radius: var(--radius-panel);
+  }
+  .from-capture {
+    margin-left: auto;
+    flex: none;
   }
   .hero {
     display: grid;

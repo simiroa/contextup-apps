@@ -4,15 +4,17 @@
 //! The window around the library service: every command is a thin call into it.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ctx_app::HubEnv;
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
+use versus_up_core::library::capture::{self, Capture, Models};
 use versus_up_core::library::error::{Error, Result};
 use versus_up_core::library::import::{self, Report};
 use versus_up_core::library::model::{Comparison, Product, Source};
-use versus_up_core::library::store::{ComparisonPatch, Library, Page, RemarkKind, Settings};
+use versus_up_core::library::store::{Accepted, ComparisonPatch, Library, Page, RemarkKind, Settings};
 use versus_up_core::library::views::{self, ComparisonPage, Home, ProductPage};
 use versus_up_core::library::units::Currency;
 use versus_up_core::library::{templates, watch};
@@ -24,6 +26,18 @@ struct App {
     library: Arc<Library>,
     /// Kept alive for as long as the app runs.
     watcher: Mutex<Option<Box<dyn std::any::Any + Send>>>,
+    /// Stops the capture being read; only one is read at a time.
+    reading: Mutex<Arc<AtomicBool>>,
+}
+
+impl App {
+    /// A fresh stop flag; whatever was being read before is told to stop.
+    fn next_reading(&self) -> Arc<AtomicBool> {
+        let next = Arc::new(AtomicBool::new(false));
+        let mut current = self.reading.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *current, Arc::clone(&next)).store(true, Ordering::SeqCst);
+        next
+    }
 }
 
 type Shared<'a> = State<'a, App>;
@@ -91,6 +105,35 @@ fn rename_product(app: Shared, id: String, name: String) -> Result<Product> {
 #[tauri::command]
 fn set_spec(app: Shared, id: String, spec: String, input: String) -> Result<Product> {
     app.library.set_spec(&id, &spec, &input, Source::You, 1.0)
+}
+
+// Reading a capture takes the model tens of seconds, so it has a thread of its own.
+
+#[tauri::command(async)]
+fn capture_models(app: Shared) -> Result<Models> {
+    capture::models(&app.library)
+}
+
+#[tauri::command]
+async fn capture_read(app: Shared<'_>, id: String, path: PathBuf, model: String) -> Result<Capture> {
+    let library = Arc::clone(&app.library);
+    let cancel = app.next_reading();
+    let job = tauri::async_runtime::spawn_blocking(move || {
+        let capture = capture::read(&library, &id, &path, &model, &cancel)?;
+        log::info!("read a capture with {}: {} values in {} s", capture.model, capture.readings.len(), capture.seconds);
+        Ok(capture)
+    });
+    job.await.map_err(|e| Error::new("other", e.to_string()))?.inspect_err(|e: &Error| log::warn!("reading a capture: {}", e.code))
+}
+
+#[tauri::command]
+fn capture_cancel(app: Shared) {
+    app.next_reading();
+}
+
+#[tauri::command]
+fn capture_apply(app: Shared, id: String, accepted: Vec<Accepted>) -> Result<Product> {
+    app.library.apply_capture(&id, &accepted)
 }
 
 #[tauri::command]
@@ -223,7 +266,7 @@ fn main() {
     pick_currency(&library, env.lang.as_deref());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(App { env, library, watcher: Mutex::new(None) })
+        .manage(App { env, library, watcher: Mutex::new(None), reading: Mutex::default() })
         .setup(|handle| {
             let app = handle.state::<App>();
             let emitter = handle.handle().clone();
@@ -244,6 +287,10 @@ fn main() {
             create_product,
             rename_product,
             set_spec,
+            capture_models,
+            capture_read,
+            capture_cancel,
+            capture_apply,
             set_notes,
             set_verdict,
             add_remark,
