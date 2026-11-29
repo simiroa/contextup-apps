@@ -6,12 +6,16 @@ use std::collections::HashMap;
 
 use meshopt::{SimplifyOptions, SimplifyVertex};
 
-use crate::mesh::{bits, Corner, Mesh, Triangle, NONE};
+use crate::mesh::{Corner, Mesh, Triangle, NONE};
 
 /// Attribute weights, relative to the position error of a mesh scaled to unit size.
 const UV_WEIGHT: f32 = 1.0;
 const NORMAL_WEIGHT: f32 = 0.5;
 const COLOR_WEIGHT: f32 = 0.5;
+
+/// A corner of a flat-shaded face: its normal does not hold the mesh together and is recomputed
+/// from whatever face it ends up in.
+const FLAT: u32 = NONE - 1;
 
 /// Keep `ratio` of the triangles (pymeshlab's `targetperc`). May stop above the target when the
 /// boundary and the topology leave nothing else to collapse; never returns an empty mesh.
@@ -19,10 +23,7 @@ pub fn decimate(mesh: &Mesh, ratio: f64) -> Mesh {
     // Not below a tetrahedron (smaller targets collapse a solid into two coincident faces), and
     // never above the input, which meshoptimizer asserts.
     let target = ((mesh.triangles.len() as f64 * ratio) as usize).max(4).min(mesh.triangles.len());
-    // On a flat-shaded mesh every face has its own normals: they would look like seams
-    // everywhere and block the collapse, and they are recomputed afterwards anyway.
-    let flat = is_flat_shaded(mesh);
-    let wedges = Wedges::build(mesh, !flat);
+    let wedges = Wedges::build(mesh);
 
     let mut solved = wedges.simplify(target, false);
     if solved.indices.len() / 3 > target + target / 20 + 1 {
@@ -36,7 +37,7 @@ pub fn decimate(mesh: &Mesh, ratio: f64) -> Mesh {
     if solved.indices.is_empty() {
         return mesh.clone();
     }
-    wedges.rebuild(mesh, &solved, flat)
+    wedges.rebuild(mesh, &solved)
 }
 
 /// What meshoptimizer returns: the faces, and the vertex data it adjusted to fit them.
@@ -66,7 +67,7 @@ struct Wedges {
 type Seam = (u32, u32, [u32; 3]);
 
 impl Wedges {
-    fn build(mesh: &Mesh, use_normals: bool) -> Self {
+    fn build(mesh: &Mesh) -> Self {
         let mut min = [f64::MAX; 3];
         let mut max = [f64::MIN; 3];
         for p in &mesh.positions {
@@ -78,16 +79,25 @@ impl Wedges {
         // Centred before the cast to f32, so models far from the origin keep their shape.
         let center = [0, 1, 2].map(|i| (min[i] + max[i]) * 0.5);
 
+        let normals = corner_normals(mesh);
         let mut ids: HashMap<(u32, u32, u32, u32), u32> = HashMap::new();
         let mut source = Vec::new();
+        // For the flat wedges: the sum of the face normals around them, as their attribute.
+        let mut flat_sum: Vec<[f64; 3]> = Vec::new();
         let mut indices = Vec::with_capacity(mesh.triangles.len() * 3);
-        for triangle in &mesh.triangles {
-            for corner in triangle.corners {
-                let normal = if use_normals { corner.n } else { NONE };
-                let id = *ids.entry((corner.p, corner.t, normal, triangle.material)).or_insert_with(|| {
-                    source.push((Corner { n: if use_normals { corner.n } else { NONE }, ..corner }, triangle.material));
+        for (triangle, normals) in mesh.triangles.iter().zip(normals) {
+            for (corner, n) in triangle.corners.into_iter().zip(normals) {
+                let id = *ids.entry((corner.p, corner.t, n, triangle.material)).or_insert_with(|| {
+                    source.push((Corner { n, ..corner }, triangle.material));
+                    flat_sum.push([0.0; 3]);
                     (source.len() - 1) as u32
                 });
+                if n == FLAT {
+                    let own = mesh.normals[corner.n as usize];
+                    for i in 0..3 {
+                        flat_sum[id as usize][i] += own[i];
+                    }
+                }
                 indices.push(id);
             }
         }
@@ -126,13 +136,17 @@ impl Wedges {
             .collect();
 
         let mut attributes = Vec::with_capacity(source.len() * weights.len());
-        for (corner, _) in &source {
+        for ((corner, _), sum) in source.iter().zip(&flat_sum) {
             if has_uv {
                 let uv = if corner.t == NONE { [0.0; 2] } else { mesh.uvs[corner.t as usize] };
                 attributes.extend(uv.map(|v| v as f32));
             }
             if has_normal {
-                let n = if corner.n == NONE { [0.0; 3] } else { mesh.normals[corner.n as usize] };
+                let n = match corner.n {
+                    NONE => [0.0; 3],
+                    FLAT => unit(*sum).unwrap_or([0.0; 3]),
+                    n => mesh.normals[n as usize],
+                };
                 attributes.extend(n.map(|v| v as f32));
             }
             if has_color {
@@ -192,7 +206,7 @@ impl Wedges {
 
     /// The mesh the surviving faces describe. Values meshoptimizer did not touch are taken from
     /// the source as they are, so an unmoved vertex keeps every digit.
-    fn rebuild(&self, mesh: &Mesh, solved: &Solved, flat: bool) -> Mesh {
+    fn rebuild(&self, mesh: &Mesh, solved: &Solved) -> Mesh {
         let stride = self.weights.len();
         let digits = 6 - if self.extent > 0.0 { self.extent.log10().floor() as i32 } else { 0 };
         let step = 10f64.powi(digits.clamp(-12, 12));
@@ -240,7 +254,9 @@ impl Wedges {
             }
             let mut n = NONE;
             if self.has_normal {
-                if corner.n != NONE {
+                if corner.n == FLAT {
+                    n = FLAT;
+                } else if corner.n != NONE {
                     let source = mesh.normals[corner.n as usize];
                     n = out.normals.len() as u32;
                     let adjusted = moved(at, 3).then(|| unit(std::array::from_fn(|i| f64::from(after[at + i])))).flatten();
@@ -259,7 +275,6 @@ impl Wedges {
             corners_of.push(Corner { p: w as u32, t, n });
         }
 
-        let flat_normals = flat && !mesh.normals.is_empty();
         for face in solved.indices.chunks_exact(3) {
             let wedges = [face[0], face[1], face[2]].map(|i| i as usize);
             let mut corners = wedges.map(|w| corners_of[w]);
@@ -270,13 +285,16 @@ impl Wedges {
             if points[0] == points[1] || points[1] == points[2] || points[0] == points[2] {
                 continue;
             }
-            if flat_normals {
-                if let Some(normal) = face_normal(points) {
-                    let n = out.normals.len() as u32;
-                    out.normals.push(normal.map(|v| (v * 1e6).round() / 1e6));
-                    for corner in &mut corners {
-                        corner.n = n;
+            if corners.iter().any(|c| c.n == FLAT) {
+                let n = match face_normal(points) {
+                    Some(normal) => {
+                        out.normals.push(normal.map(|v| (v * 1e6).round() / 1e6));
+                        (out.normals.len() - 1) as u32
                     }
+                    None => NONE,
+                };
+                for corner in corners.iter_mut().filter(|c| c.n == FLAT) {
+                    corner.n = n;
                 }
             }
             out.triangles.push(Triangle { corners, material });
@@ -299,34 +317,51 @@ pub fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
     (length > 0.0 && length.is_finite()).then(|| v.map(|c| c / length))
 }
 
-/// The normals are the face normals, and neighbouring faces do not share them.
-fn is_flat_shaded(mesh: &Mesh) -> bool {
-    if mesh.normals.is_empty() {
-        return false;
-    }
-    let mut first: Vec<u32> = vec![NONE; mesh.positions.len()];
-    let mut split = false;
-    let (mut aligned, mut total) = (0usize, 0usize);
-    for triangle in &mesh.triangles {
-        let Some(face) = face_normal(triangle.corners.map(|c| mesh.positions[c.p as usize])) else { continue };
-        for c in triangle.corners {
-            if c.n == NONE {
-                continue;
-            }
-            let normal = mesh.normals[c.n as usize];
-            total += 1;
-            if let Some(n) = unit(normal) {
-                if face[0] * n[0] + face[1] * n[1] + face[2] * n[2] > 0.999 {
-                    aligned += 1;
-                }
-            }
-            let seen = &mut first[c.p as usize];
-            if *seen == NONE {
-                *seen = c.n;
-            } else if mesh.normals[*seen as usize].map(bits) != normal.map(bits) {
-                split = true;
+/// The normal each triangle corner contributes to the topology: an index into `mesh.normals`,
+/// `NONE`, or `FLAT`. Decided corner by corner, so a flat-shaded part and a smooth part of one
+/// model are each treated as what they are.
+fn corner_normals(mesh: &Mesh) -> Vec<[u32; 3]> {
+    // Exporters repeat a vertex normal with tiny differences, which would look like hard edges.
+    let mut first_like: HashMap<[i32; 3], u32> = HashMap::new();
+    let group: Vec<u32> = mesh
+        .normals
+        .iter()
+        .enumerate()
+        .map(|(i, n)| *first_like.entry(n.map(|v| (v * 512.0).round() as i32)).or_insert(i as u32))
+        .collect();
+
+    // Positions where the model has more than one normal.
+    let mut seen = vec![NONE; mesh.positions.len()];
+    let mut split = vec![false; mesh.positions.len()];
+    let groups: Vec<[u32; 3]> = mesh
+        .triangles
+        .iter()
+        .map(|t| t.corners.map(|c| if c.n == NONE { NONE } else { group[c.n as usize] }))
+        .collect();
+    for (triangle, normals) in mesh.triangles.iter().zip(&groups) {
+        for (corner, &n) in triangle.corners.iter().zip(normals) {
+            let first = &mut seen[corner.p as usize];
+            if *first == NONE {
+                *first = n;
+            } else if n != NONE && *first != n {
+                split[corner.p as usize] = true;
             }
         }
     }
-    split && total > 0 && aligned * 100 >= total * 95
+
+    // Flat shading: one normal over the whole face (which points the face's way), at a vertex
+    // whose neighbours have another.
+    mesh.triangles
+        .iter()
+        .zip(groups)
+        .map(|(triangle, normals)| {
+            if normals[0] == NONE || normals[0] != normals[1] || normals[1] != normals[2] {
+                return normals;
+            }
+            let face = face_normal(triangle.corners.map(|c| mesh.positions[c.p as usize]));
+            let own = unit(mesh.normals[normals[0] as usize]);
+            let aligned = face.zip(own).is_some_and(|(f, n)| f[0] * n[0] + f[1] * n[1] + f[2] * n[2] > 0.5);
+            std::array::from_fn(|i| if aligned && split[triangle.corners[i].p as usize] { FLAT } else { normals[i] })
+        })
+        .collect()
 }

@@ -422,6 +422,49 @@ fn flat_shaded_normals_do_not_pin_the_mesh() {
 }
 
 #[test]
+fn a_flat_shaded_part_is_reduced_along_with_the_smooth_ones() {
+    // Five equal balls in one model, four smooth and one flat shaded. Judged as a whole the
+    // model is "mostly smooth", which once pinned every vertex of the flat ball: the smooth
+    // balls alone could meet the target, so they took the whole reduction.
+    let tmp = tempfile::tempdir().unwrap();
+    let ball = load::load(&sphere_obj(tmp.path(), "ball.obj", 32, 16)).unwrap().mesh;
+    let count = ball.positions.len() as u32;
+    let mut text = String::new();
+    for k in 0..5 {
+        for p in &ball.positions {
+            writeln!(text, "v {} {} {}", p[0] + f64::from(k) * 3.0, p[1], p[2]).unwrap();
+        }
+    }
+    // Smooth normals: on a unit sphere, the position itself.
+    for p in &ball.positions {
+        writeln!(text, "vn {} {} {}", p[0], p[1], p[2]).unwrap();
+    }
+    for k in 0..4 {
+        for t in &ball.triangles {
+            let [a, b, c] = t.corners.map(|c| (c.p + 1 + k * count, c.p + 1));
+            writeln!(text, "f {}//{} {}//{} {}//{}", a.0, a.1, b.0, b.1, c.0, c.1).unwrap();
+        }
+    }
+    for (i, t) in ball.triangles.iter().enumerate() {
+        let p = t.corners.map(|c| ball.positions[c.p as usize]);
+        let a: [f64; 3] = std::array::from_fn(|k| p[1][k] - p[0][k]);
+        let b: [f64; 3] = std::array::from_fn(|k| p[2][k] - p[0][k]);
+        let n = crate::simplify::unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]).unwrap();
+        let [x, y, z] = t.corners.map(|c| c.p + 1 + 4 * count);
+        let k = count as usize + i + 1;
+        writeln!(text, "vn {} {} {}\nf {x}//{k} {y}//{k} {z}//{k}", n[0], n[1], n[2]).unwrap();
+    }
+    let source = put(tmp.path(), "row.obj", text);
+    let chain = run(&source, 0.5, 3);
+    for n in 1..3 {
+        let mesh = level(&chain, "row", n);
+        let flat = mesh.triangles.iter().filter(|t| mesh.positions[t.corners[0].p as usize][0] > 10.5).count();
+        let share = mesh.triangles.len() / 5;
+        assert!(flat > share / 2 && flat < share * 3 / 2, "LOD{n}: flat ball has {flat}, a fifth is {share}");
+    }
+}
+
+#[test]
 fn vertex_colours_survive() {
     let tmp = tempfile::tempdir().unwrap();
     let ball = load::load(&sphere_obj(tmp.path(), "ball.obj", 32, 16)).unwrap().mesh;
