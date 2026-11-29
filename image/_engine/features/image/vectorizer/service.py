@@ -45,13 +45,13 @@ class VectorizerService:
 
     def get_ui_definition(self) -> List[Dict]:
         return [
-            {"key": "show_comparison", "label": "Enable Split Comparison", "type": "bool", "default": False},
-            {"key": "speckle", "label": "Speckle Filter", "type": "int", "default": 4, "min": 0, "max": 100},
-            {"key": "color_precision", "label": "Color Precision", "type": "int", "default": 6, "min": 1, "max": 8},
-            {"key": "corner_threshold", "label": "Corner Threshold", "type": "int", "default": 60, "min": 0, "max": 100},
-            {"key": "remove_bg", "label": "Remove Background (AI)", "type": "bool", "default": True},
-            {"key": "use_anchor", "label": "Estimate Rigging Anchors", "type": "bool", "default": True},
-            {"key": "gen_jsx", "label": "Generate AE Script (JSX)", "type": "bool", "default": True},
+            {"key": "show_comparison", "label": "Enable split comparison", "type": "bool", "default": False},
+            {"key": "speckle", "label": "Speckle filter", "type": "int", "default": 4, "min": 0, "max": 100},
+            {"key": "color_precision", "label": "Color precision", "type": "int", "default": 6, "min": 1, "max": 8},
+            {"key": "corner_threshold", "label": "Corner threshold", "type": "int", "default": 60, "min": 0, "max": 100},
+            {"key": "remove_bg", "label": "Remove background (AI)", "type": "bool", "default": True},
+            {"key": "use_anchor", "label": "Estimate rigging anchors", "type": "bool", "default": True},
+            {"key": "gen_jsx", "label": "Generate AE script (JSX)", "type": "bool", "default": True},
         ]
 
     def update_parameter(self, key: str, value: any):

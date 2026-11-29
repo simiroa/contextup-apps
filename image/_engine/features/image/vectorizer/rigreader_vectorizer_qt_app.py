@@ -6,30 +6,26 @@ from typing import List, Optional, Dict, Callable
 
 from contexthub.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel, ComparativePreviewWidget
 from contexthub.ui.qt.shell import (
-    HeaderSurface,
-    attach_size_grip,
-    apply_app_icon,
     build_shell_stylesheet,
     get_shell_metrics,
     get_shell_palette,
     qt_t,
-    refresh_runtime_preferences,
-    runtime_settings_signature,
+    set_button_role,
 )
 from features.image.vectorizer.rigreader_vectorizer_service import RigreaderVectorizerService
+from shared._engine.components.shell_layout import build_frame, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
 
 try:
-    from PySide6.QtCore import QSettings, Qt, QTimer, QPoint, QRect, QSize, Signal
-    from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QPen, QFont
+    from PySide6.QtCore import Qt, QPoint, QRect, Signal
+    from PySide6.QtGui import QPixmap, QPainter, QColor, QPen, QFont, QFontMetrics
     from PySide6.QtWidgets import (
         QApplication,
-        QComboBox,
         QFileDialog,
         QFrame,
         QHBoxLayout,
         QLineEdit,
-        QMainWindow,
+        QScrollArea,
         QSplitter,
         QVBoxLayout,
         QWidget,
@@ -40,7 +36,6 @@ try:
         QListWidgetItem,
         QLabel,
         QPushButton,
-        QSizePolicy,
     )
 except ImportError as exc:
     raise ImportError("PySide6 is required.") from exc
@@ -48,6 +43,10 @@ except ImportError as exc:
 APP_ID = "rigreader_vectorizer"
 APP_TITLE = qt_t("rigreader_vectorizer.title", "RigReady Vectorizer")
 APP_SUBTITLE = qt_t("rigreader_vectorizer.subtitle", "Professional SVG vectorization for character rigging.")
+
+# Half-length of the anchor cross drawn over the preview, and the gap to its name.
+_ANCHOR_ARM = 12
+_ANCHOR_LABEL_OFFSET = 10
 
 class RiggingPreviewWidget(ComparativePreviewWidget):
     """Professional inspector area with rigging anchor visualization and split-slider."""
@@ -77,14 +76,34 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
         if self.comparison_enabled and self.mode == "split":
             super().mouseMoveEvent(event)
 
+    def _draw_chip(self, painter: QPainter, text: str, right_aligned: bool) -> None:
+        """A small label over the image corner, in panel colours and the shell's caption size."""
+        p = get_shell_palette()
+        m = get_shell_metrics()
+        metrics = QFontMetrics(painter.font())
+        inset = space("group_padding")
+        width = metrics.horizontalAdvance(text) + 2 * space("inline_gap")
+        height = metrics.height() + space("label_gap")
+        x = self.width() - inset - width if right_aligned else inset
+        box = QRect(x, inset, width, height)
+        radius = getattr(m, "inner_radius", 4)
+        painter.save()
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(getattr(p, "surface_subtle", p.surface_bg)))
+        painter.drawRoundedRect(box, radius, radius)
+        painter.setPen(QColor(getattr(p, "text_secondary", p.text)))
+        painter.drawText(box, Qt.AlignCenter, text)
+        painter.restore()
+
     def paintEvent(self, event):
+        p = get_shell_palette()
         if not self.pixmaps:
             painter = QPainter(self)
-            painter.setPen(QColor(255, 255, 255, 60))
-            painter.drawText(self.rect(), Qt.AlignCenter, qt_t("vectorizer.no_image", "Drop Artwork to Begin"))
+            painter.setPen(QColor(getattr(p, "text_muted", p.muted)))
+            painter.drawText(self.rect(), Qt.AlignCenter, qt_t("vectorizer.no_image", "Drop artwork to begin"))
             painter.end()
             return
-        
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         rect = self.rect()
@@ -115,22 +134,19 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
                     
                     # Slider handle
                     slider_x = draw_rect.x() + split_x
-                    painter.setPen(QPen(Qt.white, 1))
+                    painter.setPen(QPen(QColor(p.text), 1))
                     painter.drawLine(slider_x, draw_rect.y(), slider_x, draw_rect.y() + draw_rect.height())
 
-        # 2. Labels (Top/Bottom corners)
+        # 2. Labels (top corners), in the widget's own (shell) font at the caption size
         if self.mode == "split":
-            font = QFont("Inter", 10, QFont.Bold)
+            m = get_shell_metrics()
+            font = QFont(self.font())
+            font.setFamily(getattr(m, "font_family", font.family()))
+            font.setPixelSize(int(getattr(m, "font_size_caption", 11)))
+            font.setWeight(QFont.DemiBold)
             painter.setFont(font)
-            painter.setPen(QColor(255, 255, 255, 180))
-            
-            # Left: Original
-            painter.fillRect(QRect(12, 12, 45, 20), QColor(0, 0, 0, 140))
-            painter.drawText(QRect(12, 12, 45, 20), Qt.AlignCenter, "ORIG")
-            
-            # Right: SVG
-            painter.fillRect(QRect(rect.width() - 57, 12, 45, 20), QColor(0, 0, 0, 140))
-            painter.drawText(QRect(rect.width() - 57, 12, 45, 20), Qt.AlignCenter, "SVG")
+            self._draw_chip(painter, "Original", right_aligned=False)
+            self._draw_chip(painter, "SVG", right_aligned=True)
 
         # 3. Rigging Anchors
         if self.anchor_data:
@@ -138,18 +154,19 @@ class RiggingPreviewWidget(ComparativePreviewWidget):
             pm = self.pixmaps[idx]
             if not pm.isNull():
                 scaled_size = pm.size().scaled(rect.size(), Qt.KeepAspectRatio)
-                dr = QRect(rect.center() - QPoint(scaled_size.width()/2, scaled_size.height()/2), scaled_size)
-                
+                dr = QRect(rect.center() - QPoint(scaled_size.width() // 2, scaled_size.height() // 2), scaled_size)
+
                 px = dr.x() + (self.anchor_data["x"] / pm.width()) * dr.width()
                 py = dr.y() + (self.anchor_data["y"] / pm.height()) * dr.height()
-                
-                painter.setPen(QPen(QColor(0, 255, 255, 220), 2))
-                painter.drawLine(int(px - 12), int(py), int(px + 12), int(py))
-                painter.drawLine(int(px), int(py - 12), int(px), int(py + 12))
-                
-                painter.setPen(QColor(0, 255, 255))
-                painter.drawText(int(px + 10), int(py - 10), self.anchor_data["name"])
-        
+
+                anchor = QColor(getattr(p, "accent_fore", p.accent))
+                painter.setPen(QPen(anchor, 2))
+                painter.drawLine(int(px - _ANCHOR_ARM), int(py), int(px + _ANCHOR_ARM), int(py))
+                painter.drawLine(int(px), int(py - _ANCHOR_ARM), int(px), int(py + _ANCHOR_ARM))
+
+                painter.setPen(anchor)
+                painter.drawText(int(px + _ANCHOR_LABEL_OFFSET), int(py - _ANCHOR_LABEL_OFFSET), self.anchor_data["name"])
+
         painter.end()
 
 class LayerNavigatorPanel(QFrame):
@@ -158,31 +175,31 @@ class LayerNavigatorPanel(QFrame):
 
     def __init__(self, title: str = "Navigator"):
         super().__init__()
-        self.setObjectName("card")
-        m = get_shell_metrics()
-        
+        self.setObjectName("card")  # a flat section
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(m.panel_padding, m.panel_padding, m.panel_padding, m.panel_padding)
-        layout.setSpacing(8)
-        
+        pad = space("section_padding")
+        layout.setContentsMargins(pad, pad, pad, pad)
+        layout.setSpacing(space("row_gap"))
+
         self.title_label = QLabel(title)
         self.title_label.setObjectName("sectionTitle")
         layout.addWidget(self.title_label)
-        
+
+        # A well with grey selection, from the shell's list style.
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("navigatorList")
-        palette = get_shell_palette()
-        ss = "QListWidget#navigatorList { border: none; background: transparent; } "
-        ss += "QListWidget#navigatorList::item { padding: 8px; border-radius: 4px; margin-bottom: 2px; } "
-        ss += f"QListWidget#navigatorList::item:selected {{ background: {palette.accent_soft}; color: {palette.chip_text}; }} "
-        ss += f"QListWidget#navigatorList::item:hover:!selected {{ background: {palette.button_hover}; }}"
-        self.list_widget.setStyleSheet(ss)
         layout.addWidget(self.list_widget, 1)
-        
+
+        # Under the list: the window puts its source action on the left; the item count sits on the right.
+        self.footer_row = QHBoxLayout()
+        self.footer_row.setContentsMargins(0, 0, 0, 0)
+        self.footer_row.setSpacing(space("inline_gap"))
+        self.footer_row.addStretch(1)
         self.status_label = QLabel("")
-        self.status_label.setObjectName("muted")
-        layout.addWidget(self.status_label)
-        
+        self.status_label.setObjectName("summaryText")
+        self.footer_row.addWidget(self.status_label)
+        layout.addLayout(self.footer_row)
+
         self.list_widget.currentRowChanged.connect(lambda _: self.selectionChanged.emit())
 
     def set_items(self, items: List[tuple[str, str]]):
@@ -205,7 +222,8 @@ class VectorizerWindow(BaseAppWindow):
         self._field_widgets: dict[str, QWidget] = {}
 
         self.setWindowTitle(APP_TITLE)
-        self.resize(1300, 900)
+        self.resize(1240, 820)
+        self.setMinimumSize(960, 620)
 
         self.setStyleSheet(build_shell_stylesheet())
         self._build_ui()
@@ -214,88 +232,126 @@ class VectorizerWindow(BaseAppWindow):
 
         if targets:
             self.service.add_inputs(targets)
-            
+
         self._refresh_presets()
         self._refresh_parameter_form()
         self._refresh_ui()
         self._runtime_timer.start()
 
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        central = QWidget()
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(m.shell_margin-2, m.shell_margin-2, m.shell_margin-2, m.shell_margin-2)
-        
-        self.window_shell = QFrame()
-        self.window_shell.setObjectName("windowShell")
-        shell_layout = QVBoxLayout(self.window_shell)
-        shell_layout.setContentsMargins(m.shell_margin, m.shell_margin, m.shell_margin, m.shell_margin)
-        shell_layout.setSpacing(m.section_gap)
-        
-        # 1. Header with Source Loading
-        self.header_surface = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root, show_webui=True)
-        self.header_surface.set_header_visibility(show_subtitle=True, show_asset_count=True, show_runtime_status=True)
-        self.header_surface.open_webui_btn.setText("Open Artwork")
-        self.header_surface.open_webui_btn.setToolTip("Select source character artwork")
-        shell_layout.addWidget(self.header_surface)
-        
-        # 2. Main 3-Panel Splitter
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.window_shell = frame.shell
+        self.size_grip = frame.size_grip
+        self.header_surface = frame.header
+        # The title bar's web-UI button is not used; "Open artwork" lives in the Structure section.
+        self.header_surface.open_webui_btn.hide()
+        self.status_label = frame.status
+
+        # Three columns: layers | preview | settings. The preview takes the extra width.
         self.main_splitter = QSplitter(Qt.Horizontal)
-        self.main_splitter.setHandleWidth(8)
-        
-        # Left: Navigator
+        self.main_splitter.setChildrenCollapsible(False)
+        self.main_splitter.setHandleWidth(space("section_gap"))
+
+        # Left: Structure (layer list), with the source action under the list.
         self.navigator = LayerNavigatorPanel("Structure")
+        self.navigator.setMinimumWidth(200)
+        self.open_artwork_btn = QPushButton(qt_t("rigreader_vectorizer.open_artwork", "Open artwork"))
+        set_button_role(self.open_artwork_btn, "secondary")
+        self.open_artwork_btn.setToolTip("Select source character artwork")
+        self.navigator.footer_row.insertWidget(0, self.open_artwork_btn)
         self.main_splitter.addWidget(self.navigator)
-        
-        # Middle: Inspector
+
+        # Middle: the preview, in a well under its own title so the three columns line up.
+        # The "card" name keeps a frame on hubs without the well role.
+        self.preview_section, preview_layout = section(qt_t("rigreader_vectorizer.preview", "Preview"))
+        self.preview_section.setMinimumWidth(320)
         self.preview_card = QFrame()
         self.preview_card.setObjectName("card")
+        well(self.preview_card)
         pc_layout = QVBoxLayout(self.preview_card)
-        pc_layout.setContentsMargins(0, 0, 0, 0)
+        pad = space("group_padding")
+        pc_layout.setContentsMargins(pad, pad, pad, pad)
         self.inspector = RiggingPreviewWidget()
         pc_layout.addWidget(self.inspector)
-        self.main_splitter.addWidget(self.preview_card)
-        
-        # Right: Configuration
-        self.right_panel = QFrame()
-        self.right_panel.setObjectName("panelCard")
+        preview_layout.addWidget(self.preview_card, 1)
+        self.main_splitter.addWidget(self.preview_section)
+
+        # Right: flat sections in a scroll area, so nothing overlaps at small heights.
+        self.config_scroll = QScrollArea()
+        self.config_scroll.setWidgetResizable(True)
+        self.config_scroll.setFrameShape(QFrame.NoFrame)
+        self.config_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.config_scroll.setMinimumWidth(320)
+        self.right_panel = QWidget()
         rp_layout = QVBoxLayout(self.right_panel)
-        rp_layout.setContentsMargins(m.panel_padding, m.panel_padding, m.panel_padding, m.panel_padding)
-        rp_layout.setSpacing(m.section_gap)
-        
-        self.param_panel = FixedParameterPanel("Tracer Config", "Tweak rigging & path generation.")
-        rp_layout.addWidget(self.param_panel, 1)
-        
-        self.export_panel = ExportFoldoutPanel("Execution")
+        rp_layout.setContentsMargins(0, 0, 0, 0)
+        rp_layout.setSpacing(space("section_gap"))
+
+        self.param_panel = FixedParameterPanel("Tracer config", "Tweak rigging and path generation.")
+        rp_layout.addWidget(self.param_panel)
+
+        # Output folder and the open-when-done option. Run and reveal are footer buttons; the
+        # panel's progress widgets are not driven by this app, and status shows in the bottom row.
+        self.export_panel = ExportFoldoutPanel("Output")
         for w in [self.export_panel.output_prefix_label, self.export_panel.output_prefix_edit,
-                 self.export_panel.toggle_btn, self.export_panel.export_btn, self.export_panel.export_session_checkbox]:
+                  self.export_panel.toggle_btn, self.export_panel.export_btn, self.export_panel.export_session_checkbox,
+                  self.export_panel.run_btn, self.export_panel.cancel_btn, self.export_panel.reveal_btn,
+                  self.export_panel.summary_label, self.export_panel.progress_bar, self.export_panel.progress_label,
+                  self.export_panel.status_label]:
             w.hide()
         self.export_panel.set_expanded(True)
-        self.export_panel.setMinimumHeight(150)
-        rp_layout.addWidget(self.export_panel, 0)
-        
-        self.main_splitter.addWidget(self.right_panel)
-        self.main_splitter.setStretchFactor(0, 2)
-        self.main_splitter.setStretchFactor(1, 6)
-        self.main_splitter.setStretchFactor(2, 2)
-        shell_layout.addWidget(self.main_splitter, 1)
-        
-        self.size_grip = attach_size_grip(shell_layout, self.window_shell)
-        root.addWidget(self.window_shell)
+        rp_layout.addWidget(self.export_panel)
+        rp_layout.addStretch(1)
+        self.config_scroll.setWidget(self.right_panel)
+        # Keep the inputs off the scroll bar while it shows; flush with the footer otherwise.
+        self.config_scroll.verticalScrollBar().rangeChanged.connect(
+            lambda low, high: rp_layout.setContentsMargins(0, 0, space("inline_gap") if high > low else 0, 0)
+        )
+        self.main_splitter.addWidget(self.config_scroll)
+
+        self.main_splitter.setStretchFactor(0, 0)
+        self.main_splitter.setStretchFactor(1, 1)
+        self.main_splitter.setStretchFactor(2, 0)
+        self.main_splitter.setSizes([240, 600, 360])
+        frame.add_section(self.main_splitter, 1)
+
+        # Bottom row: status on the left, the one primary action at the right.
+        self.open_output_btn = QPushButton(qt_t("rigreader_vectorizer.open_output", "Open output"))
+        set_button_role(self.open_output_btn, "secondary")
+        self.run_button = QPushButton(qt_t("rigreader_vectorizer.run", "Vectorize"))
+        set_button_role(self.run_button, "primary")
+        frame.add_footer_buttons(self.open_output_btn, self.run_button)
 
     def _bind_actions(self) -> None:
-        self.header_surface.open_webui_btn.clicked.connect(self._pick_source)
+        self.open_artwork_btn.clicked.connect(self._pick_source)
         self.navigator.selectionChanged.connect(self._on_navigator_selection)
         self.param_panel.preset_combo.currentTextChanged.connect(self.service.select_workflow)
+        # The footer buttons drive the export panel's signals, so its wiring stays the single path.
+        self.run_button.clicked.connect(self.export_panel.run_requested.emit)
+        self.open_output_btn.clicked.connect(self.export_panel.reveal_requested.emit)
         self.export_panel.run_requested.connect(self._run_vectorization)
         self.export_panel.reveal_requested.connect(self.service.reveal_output_dir)
+        browse_btn = getattr(self.export_panel, "browse_btn", None)
+        if browse_btn is not None:
+            browse_btn.clicked.connect(self._pick_output_dir)
+
+    def _set_status(self, text: str) -> None:
+        """Status text in the bottom row (the export panel's label is kept in step for older code)."""
+        self.status_label.setText(text)
+        self.status_label.setToolTip(text)
+        self.export_panel.status_label.setText(text)
 
     def _pick_source(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Load Artwork", "", "Artwork (*.psd *.psb *.png *.jpg *.tga)")
         if path:
             self.service.add_inputs([path])
             self._refresh_ui()
+
+    def _pick_output_dir(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Output Folder", self.export_panel.output_dir_edit.text())
+        if folder:
+            self.export_panel.output_dir_edit.setText(folder)
 
     def _on_navigator_selection(self) -> None:
         uid = self.navigator.current_uid()
@@ -309,6 +365,7 @@ class VectorizerWindow(BaseAppWindow):
         self.navigator.title_label.setText("Results (SVG)" if state.current_mode == "output" else "Structure")
         items = [(a.display_name, a.uid) for a in assets]
         self.navigator.set_items(items)
+        self.navigator.status_label.setText(f"{len(assets)} item{'s' if len(assets) != 1 else ''}" if assets else "")
         if state.source_path:
             self.header_surface.set_asset_count(len(assets))
             self.header_surface.runtime_status_badge.setText(state.status_text or f"Source: {state.source_path.name}")
@@ -320,7 +377,7 @@ class VectorizerWindow(BaseAppWindow):
             self.navigator.list_widget.setCurrentRow(0)
         self._refresh_preview()
         self.export_panel.refresh_summary()
-        self.export_panel.status_label.setText(state.status_text)
+        self._set_status(state.status_text)
 
     def _refresh_preview(self) -> None:
         uid = self.service.state.preview_uid
@@ -339,9 +396,9 @@ class VectorizerWindow(BaseAppWindow):
 
     def _run_vectorization(self) -> None:
         self.service.update_output_options(self.export_panel.output_dir_edit.text(), "", self.export_panel.open_folder_checkbox.isChecked(), False)
-        self.export_panel.status_label.setText("Vectorizing...")
+        self._set_status("Vectorizing...")
         def _on_finish(success, message):
-            self.export_panel.status_label.setText(message)
+            self._set_status(message)
             if success:
                 self.service.state.current_mode = "output"
                 self._refresh_ui()
