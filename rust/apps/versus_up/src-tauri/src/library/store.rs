@@ -116,8 +116,9 @@ pub struct Library {
     root: PathBuf,
     lock: Mutex<()>,
     /// What this process last wrote at each path (None: removed it), so the folder watcher can
-    /// tell its own changes from other people's.
-    own: Mutex<HashMap<PathBuf, Option<u64>>>,
+    /// tell its own changes from other people's. The one before is kept too: an event can be
+    /// checked after the next write is recorded but before its rename has landed.
+    own: Mutex<HashMap<PathBuf, [Option<Option<u64>>; 2]>>,
 }
 
 impl Library {
@@ -188,21 +189,24 @@ impl Library {
     }
 
     fn remember(&self, path: &Path, hash: Option<u64>) {
-        self.own.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_path_buf(), hash);
+        let mut own = self.own.lock().unwrap_or_else(PoisonError::into_inner);
+        let recent = own.entry(path.to_path_buf()).or_default();
+        *recent = [Some(hash), recent[0]];
     }
 
-    /// Whether the file at `path` is exactly as this process left it.
+    /// Whether the file at `path` is as this process left it.
     pub fn is_own_change(&self, path: &Path) -> bool {
         if path.extension().is_some_and(|x| x == "tmp") || path.is_dir() {
             return true;
         }
         let own = self.own.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(expected) = own.get(path) else { return false };
-        match (std::fs::read(path), expected) {
-            (Ok(bytes), Some(hash)) => hash_of(&bytes) == *hash,
-            (Err(e), None) => e.kind() == std::io::ErrorKind::NotFound,
-            _ => false,
-        }
+        let Some(recent) = own.get(path) else { return false };
+        let found = match std::fs::read(path) {
+            Ok(bytes) => Some(hash_of(&bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return false,
+        };
+        recent.contains(&Some(found))
     }
 
     /// Move a file to the trash folder instead of deleting it.
@@ -781,6 +785,14 @@ mod tests {
         assert!(library.is_own_change(&path));
         let names: Vec<String> = std::fs::read_dir(dir.join("library")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         assert!(names.iter().all(|n| !n.ends_with(".tmp")), "{names:?}");
+
+        // An event for the write before the latest one is still ours.
+        let before = std::fs::read(&path).unwrap();
+        library.set_notes(&p.id, "next").unwrap();
+        let after = std::fs::read(&path).unwrap();
+        std::fs::write(&path, &before).unwrap();
+        assert!(library.is_own_change(&path));
+        std::fs::write(&path, after).unwrap();
 
         // Someone else edits the file: not ours, and the next read sees it.
         let text = std::fs::read_to_string(&path).unwrap().replace("\"A\"", "\"B\"");
