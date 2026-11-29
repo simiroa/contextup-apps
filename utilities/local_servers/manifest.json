@@ -4,7 +4,7 @@
   "name": "Local Servers",
   "description": "See the web servers running on this PC, open them in one click, and start or stop the ones you pin (ComfyUI included).",
   "author": "ContextHub",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": null,
   "runtime": {
     "category": "utilities",
