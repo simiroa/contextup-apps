@@ -13,6 +13,7 @@ from contexthub.ui.qt.shell import (
     runtime_settings_signature,
     set_button_role,
 )
+from shared._engine.components.output_button import OutputButton
 from shared._engine.components.shell_layout import build_frame, panel, row, section, space
 
 from .auto_lod_logic import AutoLodSpec, allowed_extensions, supports_path
@@ -144,11 +145,15 @@ class AutoLodWindow(QMainWindow):
         frame.body.addWidget(self.progress_bar)
         self.status_label = frame.status
         self.status_label.setText("Ready")
-        self.reveal_button = QPushButton("Open Output")
-        set_button_role(self.reveal_button, "secondary")
+        # Where the LODs go, as one button beside the primary action ("Open output folder" in its menu).
+        self.output_btn = OutputButton(
+            [("lod_folder", "Next to source (_lod folder)")],
+            custom_key=None,
+            reveal=self._reveal_output,
+        )
         self.run_button = QPushButton(self.spec.primary_action)
         set_button_role(self.run_button, "primary")
-        frame.add_footer_buttons(self.reveal_button, self.run_button)
+        frame.add_footer_buttons(self.output_btn, self.run_button)
         self.window_shell = frame.shell
         self.size_grip = frame.size_grip
 
@@ -160,7 +165,6 @@ class AutoLodWindow(QMainWindow):
         self.remove_button.clicked.connect(self._remove_selected)
         self.model_list.itemSelectionChanged.connect(self._refresh_ui)
         self.run_button.clicked.connect(self._start_run)
-        self.reveal_button.clicked.connect(self._reveal_output)
 
     def _paths(self) -> list[Path]:
         return [Path(self.model_list.item(index).data(Qt.UserRole)) for index in range(self.model_list.count())]
@@ -201,7 +205,6 @@ class AutoLodWindow(QMainWindow):
         self.run_button.setEnabled(count > 0 and available and not self.is_processing)
         self.add_button.setEnabled(not self.is_processing)
         self.remove_button.setEnabled(not self.is_processing and bool(self.model_list.selectedItems()))
-        self.reveal_button.setEnabled(bool(self.generated_paths))
 
     def _start_run(self) -> None:
         paths = self._paths()
@@ -254,8 +257,11 @@ class AutoLodWindow(QMainWindow):
         self._show_message("Run Failed", message)
 
     def _reveal_output(self) -> None:
+        # The last run's folder; before any run, the folder of the first queued model.
         if self.generated_paths:
             os.startfile(str(self.generated_paths[0].parent))
+        elif self._paths():
+            os.startfile(str(self._paths()[0].parent))
 
     def _show_message(self, title: str, message: str) -> None:
         box = QMessageBox(self)
