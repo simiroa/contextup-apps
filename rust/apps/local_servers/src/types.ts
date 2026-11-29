@@ -1,7 +1,7 @@
 // The shapes the Rust side sends (see src-tauri/src/view.rs and model.rs).
 
 export type Message =
-  | { code: 'already_starting' | 'no_command' | 'comfy_no_path' | 'comfy_no_python' | 'name_required' }
+  | { code: 'already_starting' | 'no_command' | 'comfy_no_path' | 'comfy_no_python' | 'name_required' | 'no_log' }
   | { code: 'exited_early'; exit: number | null }
   | { code: 'port_in_use'; port: number; who: string }
   | { code: 'port_reserved' | 'port_blocked'; port: number }

@@ -68,6 +68,7 @@ pub enum Message {
     ComfyNoMain { base: String, nested: String },
     ComfyNoPython,
     NameRequired,
+    NoLog,
     FolderMissing { path: String },
     Failed { error: String },
 }

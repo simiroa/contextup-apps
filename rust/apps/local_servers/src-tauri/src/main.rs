@@ -281,29 +281,34 @@ async fn read_log(app: Shared<'_>, id: String) -> Result<String, Message> {
 }
 
 #[tauri::command]
-fn open_log(app: Shared, id: String) -> Result<(), String> {
+fn open_log(app: Shared, id: String) -> Result<(), Message> {
     // The path is built from the id alone, so it needs no controller lock on the window thread.
     let path = launcher::log_path(&app.env.data_dir().join("logs"), &id);
     if !path.is_file() {
-        return Err("no log yet".into());
+        return Err(Message::NoLog);
     }
-    win::shell_open(path).map_err(|e| e.to_string())
+    open_with_shell(path)
 }
 
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+fn open_url(url: String) -> Result<(), Message> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return Err("only web addresses are opened".into());
+        return Err(Message::Failed { error: url });
     }
-    win::shell_open(url).map_err(|e| e.to_string())
+    open_with_shell(url)
 }
 
 #[tauri::command]
-fn open_folder(path: PathBuf) -> Result<(), String> {
+fn open_folder(path: PathBuf) -> Result<(), Message> {
     if !path.is_dir() {
-        return Err(format!("folder not found: {}", path.display()));
+        return Err(Message::FolderMissing { path: path.to_string_lossy().into_owned() });
     }
-    win::shell_open(path).map_err(|e| e.to_string())
+    open_with_shell(path)
+}
+
+/// The error text comes from Windows, in the system's language.
+fn open_with_shell(target: impl AsRef<std::ffi::OsStr>) -> Result<(), Message> {
+    win::shell_open(target).map_err(|e| Message::Failed { error: e.to_string() })
 }
 
 fn focus_main_window(handle: &AppHandle) {

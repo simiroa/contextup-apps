@@ -3,6 +3,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { Button, Modal, Well } from '@contextup/web-shell';
   import type { Strings } from './strings';
+  import type { Message } from './types';
 
   let { t, title, id, onclose, onerror }: { t: Strings; title: string; id: string; onclose: () => void; onerror: (why: string) => void } = $props();
 
@@ -47,7 +48,7 @@
   </Well>
 
   {#snippet actions()}
-    <Button label={t.openLogFile} onclick={() => invoke('open_log', { id }).catch((e) => onerror(String(e)))} />
+    <Button label={t.openLogFile} onclick={() => invoke('open_log', { id }).catch((e) => onerror(t.message(e as Message)))} />
     <Button role="primary" label={t.close} onclick={onclose} />
   {/snippet}
 </Modal>

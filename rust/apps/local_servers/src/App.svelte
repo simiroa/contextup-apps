@@ -76,11 +76,11 @@
   // ---------------------------------------------------------------- small actions
 
   function openUrl(url: string) {
-    invoke('open_url', { url }).catch((e) => (status = t.couldNotOpen(String(e))));
+    invoke('open_url', { url }).catch((e) => (status = t.couldNotOpen(t.message(e as Message))));
   }
 
   function openFolder(path: string) {
-    invoke('open_folder', { path }).catch((e) => (status = t.couldNotOpen(String(e))));
+    invoke('open_folder', { path }).catch((e) => (status = t.couldNotOpen(t.message(e as Message))));
   }
 
   function copy(text: string) {

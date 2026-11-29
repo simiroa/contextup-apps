@@ -119,6 +119,8 @@ const en = {
         return 'Give the entry a name.';
       case 'folder_missing':
         return `Folder not found: ${m.path}`;
+      case 'no_log':
+        return 'There is no log yet.';
       case 'failed':
         return m.error;
     }
@@ -239,6 +241,8 @@ const ko: typeof en = {
         return '항목 이름을 입력하세요.';
       case 'folder_missing':
         return `폴더를 찾을 수 없습니다: ${m.path}`;
+      case 'no_log':
+        return '아직 로그가 없습니다.';
       case 'failed':
         return m.error;
     }
