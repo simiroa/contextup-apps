@@ -12,9 +12,6 @@ use crate::entries::Entry;
 use crate::scan::normpath;
 use crate::win::{self, OpenError, Process};
 
-/// A server that dies this soon without ever listening is reported as "failed to start";
-/// one still not listening after this long is no longer shown as starting.
-pub const EARLY_EXIT: Duration = Duration::from_secs(20);
 const STOP_WAIT: Duration = Duration::from_secs(5);
 const KILL_WAIT: Duration = Duration::from_secs(2);
 
@@ -173,8 +170,10 @@ impl Launch {
         !self.restored && self.is_gone() && !self.seen_listening
     }
 
+    /// Running but not listening yet. There is no time limit: a slow server (ComfyUI loading its
+    /// nodes) must not turn back into "stopped" with Start enabled, or it gets started twice.
     pub fn still_starting(&self) -> bool {
-        !self.seen_listening && !self.is_gone() && self.started.elapsed().is_ok_and(|age| age < EARLY_EXIT)
+        !self.seen_listening && !self.is_gone()
     }
 
     pub fn exit_code(&self) -> Option<i32> {
@@ -481,17 +480,23 @@ mod tests {
         let mut processes = ProcessCache::new();
         assert!(wait_until(|| launch.refresh_tree(&processes.parents()).len() >= 2), "ping did not appear");
         assert!(launch.still_starting() && !launch.failed_to_start());
+        // Still starting however long it takes to listen.
+        launch.started -= Duration::from_secs(3600);
+        assert!(launch.still_starting());
         let targets = launch.targets();
         // A reopened window can adopt it from the record and still stop it.
-        let adopted = Launch::restore(&launch.record()).expect("restore");
+        let mut adopted = Launch::restore(&launch.record()).expect("restore");
         assert_eq!(adopted.targets(), targets);
-        assert!(adopted.restored && !adopted.failed_to_start());
+        assert!(adopted.restored && adopted.still_starting() && !adopted.failed_to_start());
+        adopted.seen_listening = true;
+        assert!(!adopted.still_starting());
         // A record whose creation time does not match is not adopted.
         let mut stale = launch.record();
         stale.members.iter_mut().for_each(|(_, created)| *created += 1);
         assert!(Launch::restore(&stale).is_none());
         assert_eq!(stop_tree(&targets, &processes.parents()), Vec::<u32>::new());
         assert!(wait_until(|| launch.refresh_tree(&processes.parents()).is_empty()));
+        assert!(!launch.still_starting());
         let log = tail(&log_path(&dir.join("logs"), "t"), 200, 65536);
         assert!(log.contains("start: cmd.exe /d /c ping"), "{log}");
     }
