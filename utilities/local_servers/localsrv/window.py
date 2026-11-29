@@ -12,9 +12,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -40,22 +38,26 @@ from .model import EntryView, ServerView, Snapshot
 
 try:
     from contextup.ui.qt.shell import (
-        ElidedLabel, HeaderSurface, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
-        get_shell_palette, qt_t, set_button_role,
+        ElidedLabel, build_shell_stylesheet, get_shell_metrics, get_shell_palette, qt_t, set_button_role,
     )
 except ImportError:  # hubs released before the contexthub -> contextup rename
     from contexthub.ui.qt.shell import (  # type: ignore[no-redef]
-        ElidedLabel, HeaderSurface, attach_size_grip, build_shell_stylesheet, get_shell_metrics,
-        get_shell_palette, qt_t, set_button_role,
+        ElidedLabel, build_shell_stylesheet, get_shell_metrics, get_shell_palette, qt_t, set_button_role,
     )
+# Shared app helpers (shipped in this app's ZIP): window frame, flat sections and spacing slots
+# on any hub version.
+from shared._engine.components.shell_layout import build_frame, field, row, section, space, well
 
 APP_TITLE = qt_t("local_servers.title", "Local Servers")
 APP_SUBTITLE = qt_t("local_servers.subtitle", "Web servers running on this PC. Click to open.")
 REFRESH_MS = 2000
 MAX_VISIBLE_ROWS = 4
-# Horizontal inset shared by section titles, rows and the first table column, so their
-# text lines up down the window.
-SIDE_PAD = 16
+# Hubs from before the shared shell rebuild draw sections as cards and have no styles for
+# trees, menus or check boxes and no font family; _legacy_stylesheet() fills those in there.
+LEGACY_SHELL = not hasattr(get_shell_metrics(), "section_padding")
+# The tree's two outer columns were spacers for the old card layout; they stay (column 0
+# holds each row's key) but are hidden.
+SPACER_COLUMNS = (0, 4)
 STATE_TEXT = {
     "running": "Running",
     "starting": "Starting…",
@@ -73,51 +75,92 @@ class Bridge(QObject):
 
 
 # --------------------------------------------------------------------------- dialogs
+def _dialog_frame(dialog: QDialog, title: str, app_root: Path):
+    """The shell's window frame on a dialog: title bar with only the close button, body,
+    and a bottom row for [Cancel][primary]. The × closes, which rejects the dialog."""
+    dialog.setWindowTitle(title)
+    dialog.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+    dialog.setAttribute(Qt.WA_TranslucentBackground, True)
+    frame = build_frame(dialog, title, "", app_root)
+    for name in ("minimize_btn", "maximize_btn"):
+        button = getattr(frame.header, name, None)
+        if button is not None:
+            button.hide()
+    if hasattr(frame.header, "set_manual_visible"):
+        frame.header.set_manual_visible(False)
+    return frame
+
+
+def _hint(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setWordWrap(True)
+    label.setObjectName("summaryText")
+    return label
+
+
+def _field_with_hint(label: str, control: QWidget, hint: str) -> QWidget:
+    """A field (label above its control) with an explanation under the control."""
+    box = field(label, control)
+    box.layout().addWidget(_hint(hint))
+    return box
+
+
+def _inline_host(*widgets: QWidget) -> QWidget:
+    """Controls on one line, as one widget for field(); the first one stretches."""
+    host = QWidget()
+    host.setProperty("transparentSurface", True)
+    line = row()
+    host.setLayout(line)
+    for index, widget in enumerate(widgets):
+        line.addWidget(widget, 1 if index == 0 else 0)
+    return host
+
+
 class EntryDialog(QDialog):
     def __init__(self, parent: QWidget, entry: Entry, title: str) -> None:
         super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setMinimumWidth(560)
+        frame = _dialog_frame(self, title, parent.app_root)
         self.entry = entry
-        form = QFormLayout()
         self.name_edit = QLineEdit(entry.name)
         self.command_edit = QLineEdit(entry.command)
         self.command_edit.setPlaceholderText('e.g. npm run dev -- --port {port}')
         self.cwd_edit = QLineEdit(entry.cwd)
         browse = QPushButton("Browse…")
+        set_button_role(browse, "secondary")
         browse.clicked.connect(self._browse)
-        cwd_row = QHBoxLayout()
-        cwd_row.addWidget(self.cwd_edit, 1)
-        cwd_row.addWidget(browse)
         self.port_spin = QSpinBox()
         self.port_spin.setRange(0, 65535)
         self.port_spin.setSpecialValueText("Any")
         self.port_spin.setValue(entry.port)
         self.match_edit = QLineEdit("; ".join(entry.match))
         self.match_edit.setPlaceholderText("Empty: recognise by working folder")
-        form.addRow("Name", self.name_edit)
-        form.addRow("Start command", self.command_edit)
-        form.addRow("", self._hint("{port} is replaced by the port when the app starts it, so it can "
-                                   "move to a free port if this one is taken."))
-        form.addRow("Working folder", cwd_row)
-        form.addRow("Port", self.port_spin)
-        form.addRow("Recognise by", self.match_edit)
-        form.addRow("", self._hint("Text that must appear in the server's folder, program path or "
-                                   "command line (separate several with ;). This is how a server "
-                                   "started elsewhere is still matched to this entry."))
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(self._accept)
-        buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(buttons)
 
-    @staticmethod
-    def _hint(text: str) -> QLabel:
-        label = QLabel(text)
-        label.setWordWrap(True)
-        label.setObjectName("mutedSmall")
-        return label
+        body, layout = section()
+        layout.addWidget(field("Name", self.name_edit))
+        layout.addWidget(_field_with_hint(
+            "Start command", self.command_edit,
+            "{port} is replaced by the port when the app starts it, so it can "
+            "move to a free port if this one is taken."))
+        layout.addWidget(field("Working folder", _inline_host(self.cwd_edit, browse)))
+        layout.addWidget(field("Port", self.port_spin))
+        layout.addWidget(_field_with_hint(
+            "Recognise by", self.match_edit,
+            "Text that must appear in the server's folder, program path or "
+            "command line (separate several with ;). This is how a server "
+            "started elsewhere is still matched to this entry."))
+        frame.add_section(body)
+
+        cancel_btn = QPushButton("Cancel")
+        set_button_role(cancel_btn, "ghost")
+        cancel_btn.clicked.connect(self.reject)
+        save_btn = QPushButton("Save")
+        set_button_role(save_btn, "primary")
+        save_btn.setDefault(True)
+        save_btn.clicked.connect(self._accept)
+        frame.add_footer_buttons(cancel_btn, save_btn)
+        frame.size_grip.hide()  # a short form: no need to resize, and the grip crowds Save
+        self.setMinimumWidth(520)
+        self.resize(600, self.sizeHint().height())
 
     def _browse(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Working folder", self.cwd_edit.text())
@@ -145,58 +188,52 @@ class EntryDialog(QDialog):
 class LogDialog(QDialog):
     def __init__(self, parent: QWidget, title: str, path: Path) -> None:
         super().__init__(parent)
-        self.setWindowTitle(title)
-        self.resize(760, 420)
+        frame = _dialog_frame(self, title, parent.app_root)
+        self.resize(760, 480)
         self.path = path
         text = QPlainTextEdit(tail(path, 200) or "(empty)")
         text.setReadOnly(True)
         text.moveCursor(QTextCursor.End)
+        if not LEGACY_SHELL:
+            well(text)  # read-only output, like a preview
+        frame.add_section(text, 1)
         open_btn = QPushButton("Open log file")
+        set_button_role(open_btn, "secondary")
         open_btn.clicked.connect(lambda: _open_path(path))
         close_btn = QPushButton("Close")
+        set_button_role(close_btn, "primary")
+        close_btn.setDefault(True)
         close_btn.clicked.connect(self.accept)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        row.addWidget(open_btn)
-        row.addWidget(close_btn)
-        layout = QVBoxLayout(self)
-        layout.addWidget(text, 1)
-        layout.addLayout(row)
+        frame.add_footer_buttons(open_btn, close_btn)
 
 
-def _extra_stylesheet() -> str:
-    """Layout rules for this window, on top of the shared shell:
-    - the header is not a card: title and window buttons sit on the window itself;
-    - no card inside a card: rows and the table are part of their section card, split by
-      lines instead of boxed;
-    - the table runs the full card width.
-    The shared shell also styles no item views or menus; they follow its palette here."""
+def _app_stylesheet() -> str:
+    """What the shared shell does not draw for this window: lines between the pinned rows
+    (the table below splits its rows the same way), and a window background for message
+    boxes, which the shell leaves to the system palette. On old hubs, see _legacy_stylesheet."""
     p = get_shell_palette()
-    return f"""
-        QFrame#appHeader {{ background: transparent; border: none; }}
-        QToolButton#windowChrome {{
-            background: transparent;
-            border: none;
-            border-radius: 6px;
-            color: {p.text_muted};
-        }}
-        QToolButton#windowChrome:hover {{ background: {p.chrome_hover}; color: {p.text}; }}
+    rules = f"""
         QFrame#entryRow {{ background: transparent; border: none; }}
-        QLabel#entryDetail {{ color: {p.text_muted}; font-size: 12px; }}
-        QLabel#mutedSmall {{ font-size: 12px; }}
-        QFrame#entryRow[divider="true"] {{ border-top: 1px solid {p.border}; }}
-        QFrame#sectionCard {{
-            background: {p.card_bg};
-            border: 1px solid {p.control_border};
-            border-radius: 12px;
-        }}
+        QFrame#entryRow[divider="true"] {{ border-top: 1px solid {getattr(p, "divider", p.border)}; }}
+        QMessageBox {{ background: {getattr(p, "app_bg", p.window_shell_bg)}; }}
+    """
+    return rules + (_legacy_stylesheet() if LEGACY_SHELL else "")
+
+
+def _legacy_stylesheet() -> str:
+    """Old hubs only. Their shell has no styles for trees, menus or check boxes yet; these
+    follow its palette. New hubs style all of this themselves."""
+    p = get_shell_palette()
+    m = get_shell_metrics()
+    radius = getattr(m, "inner_radius", 4)
+    return f"""
         QTreeWidget {{
             background: transparent;
             color: {p.text};
             border: none;
             outline: 0;
         }}
-        QTreeWidget::item {{ padding: 6px 12px 6px 0px; border: none; }}
+        QTreeWidget::item {{ padding: 6px 8px; border: none; border-bottom: 1px solid {p.border}; }}
         QTreeWidget::item:hover {{ background: {p.button_hover}; }}
         QTreeWidget::item:selected {{ background: {p.accent_soft}; color: {p.text}; }}
         QHeaderView {{ background: transparent; border: none; }}
@@ -204,10 +241,8 @@ def _extra_stylesheet() -> str:
             background: transparent;
             color: {p.text_muted};
             border: none;
-            border-top: 1px solid {p.border};
             border-bottom: 1px solid {p.border};
-            /* Item text sits a few pixels in from its cell edge; match it. */
-            padding: 6px 12px 6px 4px;
+            padding: 6px 8px;
         }}
         QMenu {{
             background: {p.card_bg};
@@ -215,19 +250,16 @@ def _extra_stylesheet() -> str:
             border: 1px solid {p.border};
             padding: 4px;
         }}
-        QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
+        QMenu::item {{ padding: 6px 18px; border-radius: {radius}px; }}
         QMenu::item:selected {{ background: {p.accent_soft}; }}
         QMenu::item:disabled {{ color: {p.text_muted}; }}
         QMenu::separator {{ height: 1px; background: {p.border}; margin: 4px 6px; }}
-        QPushButton#moreBtn::menu-indicator {{ image: none; width: 0; }}
         QCheckBox {{ color: {p.text}; spacing: 6px; }}
         QCheckBox::indicator {{
-            width: 14px; height: 14px; border-radius: 3px;
+            width: 14px; height: 14px; border-radius: {radius}px;
             border: 1px solid {p.control_border}; background: {p.field_bg};
         }}
         QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent}; }}
-        QDialog {{ background: {p.window_shell_bg}; color: {p.text}; }}
-        QDialog QLabel {{ color: {p.text}; }}
     """
 
 
@@ -263,38 +295,46 @@ class EntryRow(QFrame):
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setProperty("divider", False)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(SIDE_PAD, 8, 12, 8)
-        layout.setSpacing(8)
+        # Text starts where the table's cell text starts; buttons end at the section edge.
+        pad = space("inline_gap")
+        layout.setContentsMargins(window.row_inset, pad, 0, pad)
+        layout.setSpacing(space("inline_gap"))
         text_col = QVBoxLayout()
-        text_col.setSpacing(1)
+        text_col.setSpacing(0)
         self.name_label = QLabel()
         self.name_label.setObjectName("title")
         # One line, elided, full text in the tooltip: a wrapping message made rows uneven.
         self.detail_label = ElidedLabel("")
-        self.detail_label.setObjectName("entryDetail")
+        self.detail_label.setObjectName("summaryText")
         text_col.addWidget(self.name_label)
         text_col.addWidget(self.detail_label)
         layout.addLayout(text_col, 1)
+        # Every row has the same actions, so none of them is the window's primary action.
         self.log_btn = QPushButton("Log")
         set_button_role(self.log_btn, "secondary")
         self.main_btn = QPushButton("Start")
-        set_button_role(self.main_btn, "primary")
+        set_button_role(self.main_btn, "secondary")
         self.stop_btn = QPushButton("Stop")
         set_button_role(self.stop_btn, "secondary")
         self.more_btn = QPushButton("⋯")
-        self.more_btn.setObjectName("moreBtn")
         self.more_btn.setToolTip("More")
-        set_button_role(self.more_btn, "secondary")
+        self.more_btn.setAccessibleName("More")
+        set_button_role(self.more_btn, "icon")
+        size = space("icon_button_size")
+        self.more_btn.setFixedSize(size, size)
+        # The menu is opened by hand, not with setMenu(): a QPushButton menu under the
+        # shell's pixel font sizes makes Qt log "QFont::setPointSize: Point size <= 0".
         self.more_menu = QMenu(self)
-        self.more_btn.setMenu(self.more_menu)
         for btn in (self.log_btn, self.main_btn, self.stop_btn, self.more_btn):
-            btn.setMinimumHeight(30)
             layout.addWidget(btn)
-        self.more_btn.setFixedWidth(38)
         self.main_btn.clicked.connect(lambda: self.window_ref.on_entry_main(self.entry_id))
         self.stop_btn.clicked.connect(lambda: self.window_ref.on_entry_stop(self.entry_id))
         self.log_btn.clicked.connect(lambda: self.window_ref.show_log(self.entry_id))
+        self.more_btn.clicked.connect(self._show_menu)
         self.more_menu.aboutToShow.connect(self._fill_menu)
+
+    def _show_menu(self) -> None:
+        self.more_menu.exec(self.more_btn.mapToGlobal(self.more_btn.rect().bottomLeft()))
 
     def update_view(self, view: EntryView, lan_ip: str | None) -> None:
         self.view = view
@@ -355,6 +395,8 @@ class MainWindow(QMainWindow):
         self._snapshot: Snapshot | None = None
         self._open_when_running: set[str] = set()
         self._muted_brush = QBrush(QColor(get_shell_palette().text_muted))
+        # Left inset of a pinned row's text, so it lines up with the table's cell text.
+        self.row_inset = space("group_padding")
 
         self.setWindowTitle(APP_TITLE)
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
@@ -362,7 +404,7 @@ class MainWindow(QMainWindow):
         self.resize(780, 660)
         self.setMinimumSize(560, 420)
         self.setWindowIcon(_app_icon(app_root))
-        self.setStyleSheet(build_shell_stylesheet() + _extra_stylesheet())
+        self.setStyleSheet(build_shell_stylesheet() + _app_stylesheet())
         self._build_ui()
 
         self.timer = QTimer(self)
@@ -376,29 +418,16 @@ class MainWindow(QMainWindow):
 
     # ----- layout -----
     def _build_ui(self) -> None:
-        m = get_shell_metrics()
-        central = QWidget()
-        central.setObjectName("centralHost")
-        self.setCentralWidget(central)
-        root = QVBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        shell = QFrame()
-        shell.setObjectName("windowShell")
-        shell.setAttribute(Qt.WA_StyledBackground, True)
-        shell_layout = QVBoxLayout(shell)
-        shell_layout.setContentsMargins(14, 10, 14, 6)
-        shell_layout.setSpacing(10)
+        frame = build_frame(self, APP_TITLE, APP_SUBTITLE, self.app_root)
+        self.frame = frame
+        self.header = frame.header
+        self.status = frame.status
+        if not isinstance(self.status, ElidedLabel):
+            # Older hubs give a plain label: wrap long messages instead of widening the window.
+            self.status.setWordWrap(True)
 
-        # Header: title and window buttons straight on the window, no card around them.
-        self.header = HeaderSurface(self, APP_TITLE, APP_SUBTITLE, self.app_root)
-        self.header.setObjectName("appHeader")
-        self.header._root_layout.setContentsMargins(4, 2, 0, 2)
-        self.header.asset_count_badge.show()
-        self.header.runtime_status_badge.hide()
-        shell_layout.addWidget(self.header)
-
-        # Pinned: one card; rows are split by lines, not boxed.
-        pinned_card, pinned_layout = self._section_card()
+        # Pinned: rows split by lines, no box around each.
+        pinned, pinned_layout = section()
         head = self._section_head("Pinned")
         add_btn = QPushButton("Add…")
         set_button_role(add_btn, "secondary")
@@ -417,15 +446,17 @@ class MainWindow(QMainWindow):
         self.rows_scroll.setWidget(rows_host)
         pinned_layout.addWidget(self.rows_scroll)
         self.no_entries = QLabel("Nothing pinned. Right-click a server below and choose Pin, or use Add.")
-        self.no_entries.setObjectName("mutedSmall")
+        self.no_entries.setObjectName("summaryText")
         self.no_entries.setWordWrap(True)
-        self.no_entries.setContentsMargins(SIDE_PAD, 4, SIDE_PAD, 10)
         pinned_layout.addWidget(self.no_entries)
-        shell_layout.addWidget(pinned_card)
+        frame.add_section(pinned)
 
-        # Running: the table is part of the card and runs its full width.
-        list_card, list_layout = self._section_card()
+        # Running: a flat table with row dividers.
+        running, list_layout = section()
         head = self._section_head("Running")
+        self.count_label = QLabel("")
+        self.count_label.setObjectName("summaryText")
+        head.insertWidget(1, self.count_label)
         self.all_ports = QCheckBox("All ports")
         self.all_ports.setToolTip("Also show background programs and ports that are not web pages.")
         self.all_ports.toggled.connect(lambda _: self._render_list())
@@ -436,8 +467,6 @@ class MainWindow(QMainWindow):
         head.addWidget(refresh)
         list_layout.addLayout(head)
         self.tree = QTreeWidget()
-        # Narrow empty first and last columns give the text the same inset as the titles
-        # while row highlights still reach the card edges.
         self.tree.setColumnCount(5)
         self.tree.setHeaderLabels(["", "Name", "Port", "Process", ""])
         self.tree.setRootIsDecorated(False)
@@ -446,50 +475,26 @@ class MainWindow(QMainWindow):
         self.tree.setFrameShape(QFrame.NoFrame)
         header = self.tree.header()
         header.setStretchLastSection(False)
-        # Cell text starts ~4 px inside its cell, so the spacer column is that much narrower.
-        lead = SIDE_PAD - 4
-        header.setMinimumSectionSize(lead)
-        for col, mode in ((0, QHeaderView.Fixed), (1, QHeaderView.Stretch), (2, QHeaderView.ResizeToContents),
-                          (3, QHeaderView.Stretch), (4, QHeaderView.Fixed)):
+        for col, mode in ((1, QHeaderView.Stretch), (2, QHeaderView.ResizeToContents), (3, QHeaderView.Stretch)):
             header.setSectionResizeMode(col, mode)
-        header.resizeSection(0, lead)
-        header.resizeSection(4, lead)
+        for col in SPACER_COLUMNS:
+            self.tree.setColumnHidden(col, True)
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._tree_menu)
         self.tree.itemDoubleClicked.connect(lambda item, _col: self._open_item(item))
         self.tree.itemActivated.connect(lambda item, _col: self._open_item(item))
         list_layout.addWidget(self.tree, 1)
         self.empty_label = QLabel("No local web pages right now. Turn on All ports to see everything that is listening.")
-        self.empty_label.setObjectName("mutedSmall")
+        self.empty_label.setObjectName("summaryText")
         self.empty_label.setWordWrap(True)
-        self.empty_label.setContentsMargins(SIDE_PAD, 6, SIDE_PAD, 10)
         list_layout.addWidget(self.empty_label)
-        shell_layout.addWidget(list_card, 1)
-
-        self.status = QLabel("")
-        self.status.setObjectName("mutedSmall")
-        self.status.setWordWrap(True)
-        self.status.setContentsMargins(4, 0, 4, 0)
-        shell_layout.addWidget(self.status)
-        attach_size_grip(shell_layout, shell)
-        root.addWidget(shell)
-
-    @staticmethod
-    def _section_card() -> tuple[QFrame, QVBoxLayout]:
-        card = QFrame()
-        card.setObjectName("sectionCard")
-        card.setAttribute(Qt.WA_StyledBackground, True)
-        layout = QVBoxLayout(card)
-        # No side padding: rows and the table reach the card edges and inset their own text.
-        layout.setContentsMargins(0, 10, 0, 6)
-        layout.setSpacing(6)
-        return card, layout
+        frame.add_section(running, 1)
+        # No window-level primary action: Start/Open belong to each pinned row.
 
     @staticmethod
     def _section_head(text: str) -> QHBoxLayout:
-        head = QHBoxLayout()
-        head.setContentsMargins(SIDE_PAD, 0, 12, 0)
-        head.setSpacing(8)
+        """Section title on the left, the section's own controls on the right."""
+        head = row()
         title = QLabel(text)
         title.setObjectName("sectionTitle")
         head.addWidget(title)
@@ -610,7 +615,8 @@ class MainWindow(QMainWindow):
         self.empty_label.setVisible(not servers)
         total = len(self._snapshot.servers) if self._snapshot else 0
         pages = len([v for v in (self._snapshot.servers if self._snapshot else []) if v.is_page])
-        self.header.asset_count_badge.setText(f"{pages} pages · {total} ports")
+        # Next to the section title: the hub's title bar shows no count badges.
+        self.count_label.setText(f"{pages} pages · {total} ports")
 
     def _selected_key(self):
         item = self.tree.currentItem()
@@ -846,7 +852,8 @@ def _set_taskbar_identity() -> None:
 
 
 def ui_font(base: QFont) -> QFont:
-    """Segoe UI for Latin text, Malgun Gothic for Hangul. Korean Windows defaults the whole
+    """Old hubs only (new hubs set the font family in the shell stylesheet).
+    Segoe UI for Latin text, Malgun Gothic for Hangul. Korean Windows defaults the whole
     UI to Malgun Gothic, whose Latin letters are less crisp and which draws the path
     separator "\\" as "₩"; this window is mostly paths, ports and process names."""
     font = QFont(base)
@@ -868,7 +875,8 @@ def run(app_root: Path, store_path: Path, log_dir: Path, hub_root: Path | None) 
     _set_taskbar_identity()
     app = QApplication.instance() or QApplication([])
     app.setApplicationName("Local Servers")
-    app.setFont(ui_font(app.font()))
+    if not hasattr(get_shell_metrics(), "font_family"):
+        app.setFont(ui_font(app.font()))
     icon = _app_icon(app_root)
     if not icon.isNull():
         app.setWindowIcon(icon)
