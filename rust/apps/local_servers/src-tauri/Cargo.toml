@@ -1,0 +1,37 @@
+[package]
+name = "local_servers"
+version = "2.0.0"
+description = "Local Servers: see the web servers running on this PC, open them, and start or stop pinned ones"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ctx-app = { path = "../../../crates/ctx-app" }
+encoding_rs = "0.8"
+html-escape = "0.3"
+log = "0.4"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+socket2 = "0.6"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "network"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+ureq = "3.5.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }

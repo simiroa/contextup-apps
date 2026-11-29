@@ -1,2 +1,0 @@
-# Listening sockets and process details (folder, command line) without admin rights.
-psutil
