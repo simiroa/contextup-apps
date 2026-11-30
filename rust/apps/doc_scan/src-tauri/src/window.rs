@@ -44,25 +44,37 @@ fn current(window: &WebviewWindow) -> Option<Geometry> {
     Some(Geometry { x: position.x, y: position.y, width: size.width, height: size.height, maximized: false })
 }
 
-/// Put the window back, show it, and remember it again when it closes.
-pub fn restore(app: &tauri::App, data_dir: &Path) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
-    let path = file(data_dir);
-    let saved = read(&path);
+fn place(window: &WebviewWindow, saved: Geometry) -> tauri::Result<()> {
     let screens: Vec<(i32, i32, u32, u32)> = window
         .available_monitors()?
         .iter()
         .map(|m| (m.position().x, m.position().y, m.size().width, m.size().height))
         .collect();
-    if let Some(saved) = saved.filter(|g| reachable(g, &screens)) {
+    if reachable(&saved, &screens) {
         window.set_position(PhysicalPosition::new(saved.x, saved.y))?;
         window.set_size(PhysicalSize::new(saved.width.max(1), saved.height.max(1)))?;
         if saved.maximized {
             window.maximize()?;
         }
     }
+    Ok(())
+}
+
+/// Put the window back, show it, and remember it again when it closes.
+pub fn restore(app: &tauri::App, data_dir: &Path) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    let path = file(data_dir);
+    let saved = read(&path);
+    // The window starts hidden, so a failure here must not keep it from being shown.
+    if let Some(saved) = saved {
+        if let Err(error) = place(&window, saved) {
+            log::warn!("could not restore the window position: {error}");
+        }
+    }
     window.show()?;
-    window.set_focus()?;
+    if let Err(error) = window.set_focus() {
+        log::warn!("could not focus the window: {error}");
+    }
 
     let normal = Mutex::new(current(&window).or(saved));
     let watched = window.clone();
