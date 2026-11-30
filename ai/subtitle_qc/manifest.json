@@ -1,19 +1,20 @@
 {
   "schema_version": "1.2",
   "id": "subtitle_qc",
-  "name": "Meeting Notes AI (Qt)",
-  "description": "Transcribe meetings, review audio/video alongside the transcript, and organize summary, decisions, and action items.",
+  "name": "Meeting Notes AI",
+  "description": "Transcribe audio and video with whisper.cpp, review and fix the subtitles with playback, export SRT, VTT and TXT, and summarize with your own Ollama.",
   "author": "ContextHub Legacy",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "icon": null,
   "runtime": {
     "category": "ai",
     "environment_id": null,
-    "python_version": "3.11",
-    "required_binaries": []
+    "required_binaries": [
+      "ffmpeg"
+    ]
   },
   "execution": {
-    "entry_point": "main.py",
+    "entry_point": "${APP_ROOT}/subtitle_qc.exe",
     "arguments": "",
     "mode": "gui",
     "working_directory": "./",
@@ -22,6 +23,9 @@
     "single_instance": false,
     "self_test": true,
     "env_vars": {}
+  },
+  "native_build": {
+    "exe": "rust/target/release/subtitle_qc.exe"
   },
   "monitoring": {
     "enabled": false,
@@ -55,7 +59,6 @@
   },
   "ui": {
     "enabled": true,
-    "framework": "pyside6",
-    "shared_theme": "contexthub"
+    "framework": "tauri"
   }
 }

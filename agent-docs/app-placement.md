@@ -74,7 +74,8 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 
 | 앱 | 자리 | 근거 |
 |---|---|---|
-| `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
+| `marigold_pbr`, `audio_toolbox` | 2 | AI 모델 |
+| `subtitle_qc` | 3 | AI 모델이지만 whisper.cpp가 파이썬 없이 같은 일을 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `rigreader_vectorizer`, `doc_scan` | 2 | 분야 전용 라이브러리, 틈새 작업 |
 | `auto_lod` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(meshoptimizer), 파이썬 불필요 |
 | `versus_up` | 3 | 파일 중심이 아닌 데이터·화면 위주 앱. 3.0.0에서 Rust + Tauri로 다시 작성 |

@@ -7,7 +7,7 @@
 ## 카테고리별 역할
 
 - `3d`: 텍스처를 유지하는 LOD 메쉬 생성 (`auto_lod`)
-- `ai`: 무거운 AI 모델 기반 도구. 단일 이미지 PBR 맵 생성(`marigold_pbr`), 회의 녹취·요약(`subtitle_qc`)
+- `ai`: 무거운 AI 모델 기반 도구. 단일 이미지 PBR 맵 생성(`marigold_pbr`), 회의 녹취·자막 검수·요약(`subtitle_qc`, 2.0.0부터 Rust + Tauri, whisper.cpp)
 - `ai_lite`: 가벼운 AI를 붙일 수 있는 도구. 제품 스펙 비교(`versus_up`, 3.0.0부터 Rust + Tauri)
 - `audio`: AI 보컬/반주 분리 (`audio_toolbox`; 정규화·트랙 조작은 SystemC `av_toolbox`)
 - `document`: 문서 이미지 스캔/왜곡 보정(`doc_scan`) (문서 변환과 PDF merge/split 은 SystemC `pdf_toolkit`)

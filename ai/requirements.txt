@@ -1,9 +1,7 @@
 accelerate
 customtkinter
 diffusers
-faster-whisper
 kornia
-librosa
 numpy
 Pillow
 PySide6

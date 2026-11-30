@@ -70,6 +70,24 @@ rust/
 - `market-release.yml`: `native` 작업이 Windows에서 테스트·빌드·자가 테스트 후 exe를 넘기고, ubuntu `release` 작업이 그것을 받아 zip을 만든다.
 - `native-check.yml`: `rust/`를 바꾸는 PR에서 같은 테스트와 빌드를 돌린다.
 
+## 회의록 AI (`ai/subtitle_qc`, 2.0.0)
+
+- 받아쓰기는 whisper.cpp(`whisper-rs` 0.16, 정적 링크)다. torch·faster-whisper는 쓰지 않는다. 모델은 `ggerganov/whisper.cpp`의 ggml 파일이고, `src-tauri/src/models.rs`에 리비전·크기·SHA-256을 고정했다. 처음 쓸 때 `CTX_MODEL_CACHE_DIR/whisper.cpp`에 받는다.
+- 창과 무관한 서비스는 라이브러리 크레이트 `subtitle_qc_core`에 있고 `main.rs` 명령은 전달자다. 세션 파일(`<이름>.subtitle_qc_session.json`)은 파이썬 1.0.3 형식 그대로 읽고 쓴다.
+- 웹 화면이 못 여는 컨테이너(mkv, avi, mov 등)는 ffmpeg으로 `data_dir/cache/previews/`에 미리보기를 만든다. 원본·미리보기는 asset 프로토콜로 보여 주며, 목록에 연 파일만 허용한다.
+- **빌드 설정 `rust/.cargo/config.toml`** (whisper.cpp용):
+  - `GGML_NATIVE=OFF`: 빌드 PC에 맞춰 최적화하지 않는다. 기준은 AVX2+FMA+F16C+BMI2다. 켜지면 AVX-512 러너에서 만든 exe가 사용자 PC에서 죽는다.
+  - `/O2`: cmake-rs가 릴리스 플래그를 덮어써서, 없으면 whisper.cpp가 약 8배 느리다.
+  - `/MT`: 없으면 exe가 `msvcp140.dll`(VC++ 재배포 패키지)을 요구한다.
+  - `CL=""`: 빌드 PC에 환경 변수 `CL`이 cl.exe 경로로 잡혀 있으면 모든 C/C++ 컴파일이 실패하므로 비운다.
+  - 설정은 cargo를 `rust/` 안에서 돌릴 때만 읽힌다. 없으면 `build.rs`가 빌드를 멈춘다. 값을 바꾸면 `cargo clean -p whisper-rs-sys`(릴리스는 `--release`)를 먼저 한다.
+- **GPU 빌드는 배포하지 않는다.** CI는 CPU 전용이다. 시험용으로 만들 때는 `rust/apps/subtitle_qc`에서:
+  - Vulkan: Vulkan SDK 필요. 셰이더 생성기 경로가 260자를 넘으므로 `$env:CARGO_TARGET_DIR`를 아주 짧게 잡는다(예: `subst`한 드라이브). `pnpm tauri build --no-bundle --features vulkan`. 실행에는 그래픽 드라이버의 `vulkan-1.dll`만 필요하다.
+  - CUDA: CUDA 12.8과 VS 통합 필요. 시험할 때 `$env:CMAKE_CUDA_ARCHITECTURES='89'`로 한 세대만 만든다. `pnpm tauri build --no-bundle --features cuda`. 실행에는 `cudart64_12.dll`, `cublas64_12.dll`, `cublasLt64_12.dll`(합계 약 770 MB)이 exe 옆이나 PATH에 있어야 하고, 없으면 exe가 아예 뜨지 않는다.
+- **whisper.cpp는 `asr` 기능 뒤에 있다.** `tauri.conf.json`의 `build.features`가 앱 빌드에서 켠다. `cargo test --workspace`에서는 끈다: whisper-rs-sys가 링크 검색 경로를 100개 넘게 추가하고, cargo가 그것을 모든 테스트의 `PATH`에 붙여 cmd.exe 한도를 넘긴다(`local_servers`의 테스트가 실패했다). 기능 없이 빌드한 exe는 자가 테스트에서 실패한다.
+- 실제 whisper 시험: `SUBTITLE_QC_MODELS=<ggml-tiny-q5_1.bin이 있는 폴더> SUBTITLE_QC_MEDIA=<말소리 파일> cargo test -p subtitle_qc --features asr real_whisper -- --ignored --nocapture`.
+- 화면 자동 시험 전에 `CTX_APP_DATA_DIR/settings.json`에 `{"model":"tiny","open_folder_after_run":false}`를 써 둔다. `reveal_folder`와 대화상자는 VersusUp처럼 `window.fetch`에서 가로채고, 가로채기를 확인한 뒤에 누른다.
+
 ## VersusUp (`ai_lite/versus_up`, 3.1.0)
 
 - **데이터를 읽고 쓰는 곳은 하나다.** `rust/apps/versus_up/src-tauri/src/library/`가 창과 무관한 서비스(라이브러리 크레이트 `versus_up_core`)이고, 검증·단위 변환·원자적 쓰기·점수 계산·가져오기·내보내기가 모두 여기에 있다. `main.rs`의 명령은 얇은 전달자다. 화면은 파일을 직접 만지지 않는다.

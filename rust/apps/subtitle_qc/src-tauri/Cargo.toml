@@ -1,0 +1,37 @@
+[package]
+name = "subtitle_qc"
+version = "2.0.0"
+description = "Meeting Notes AI: whisper.cpp subtitles, review and Ollama summaries for the ContextUp marketplace"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The service (recognition, media, documents) has no Tauri in it, so it can be tested on its own.
+[lib]
+name = "subtitle_qc_core"
+path = "src/lib.rs"
+
+# `asr` is whisper.cpp; tauri.conf.json turns it on for the app. It stays off in
+# `cargo test --workspace` (see src/asr.rs). The release is CPU only; GPU builds are made by
+# hand (agent-docs/native-apps.md).
+[features]
+default = []
+asr = ["dep:whisper-rs"]
+cuda = ["asr", "whisper-rs/cuda"]
+vulkan = ["asr", "whisper-rs/vulkan"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ctx-app = { path = "../../../crates/ctx-app" }
+humantime = "2"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.2"
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+ureq = "3.5.2"
+# whisper.cpp. The CMake options it needs on Windows are in rust/.cargo/config.toml.
+whisper-rs = { version = "0.16", features = ["raw-api"], optional = true }

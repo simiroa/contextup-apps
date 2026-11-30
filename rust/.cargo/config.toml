@@ -1,0 +1,20 @@
+# Build settings for the C++ library compiled by a build script (whisper.cpp for
+# apps/subtitle_qc). Cargo passes these to every build script; only whisper-rs-sys turns
+# GGML_* and CMAKE_* into CMake options. A variable already set in the shell wins, except CL.
+#
+# whisper-rs-sys does not watch these: after changing one, run
+# `cargo clean -p whisper-rs-sys` (add `--release` for the release build).
+# apps/subtitle_qc/src-tauri/build.rs stops the build when they are missing.
+[env]
+# Never optimize for the build machine: the CI runner may have AVX-512 that users' PCs lack.
+# The baseline stays AVX2 + FMA + F16C + BMI2.
+GGML_NATIVE = "OFF"
+# cmake-rs replaces CMake's release flags with ones that have no /O2, which made whisper.cpp
+# about eight times slower. -MT: no msvcp140.dll on the user's PC (the exe links the CRT in,
+# like the other apps).
+CMAKE_C_FLAGS_RELEASE = "-nologo -MT -O2 -Ob2 -DNDEBUG -W0"
+CMAKE_CXX_FLAGS_RELEASE = "-nologo -MT -O2 -Ob2 -DNDEBUG -W0 -utf-8 -EHsc"
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+# cl.exe reads CL as extra command-line options. A build machine that has it set to the path
+# of cl.exe cannot compile any C or C++, so it is cleared for builds in this workspace.
+CL = { value = "", force = true }
