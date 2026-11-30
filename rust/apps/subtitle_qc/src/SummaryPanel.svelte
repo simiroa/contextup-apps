@@ -49,8 +49,9 @@
   });
 
   // The list and the saved choice arrive in either order: always have a listed model chosen.
+  // Without a saved one, the first that is not made for translating.
   $effect(() => {
-    if (models.length && !models.includes(model)) model = models[0];
+    if (models.length && !models.includes(model)) model = models.find((name) => !/translat/i.test(name)) ?? models[0];
   });
 
   export async function refresh() {
