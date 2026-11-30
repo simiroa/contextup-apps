@@ -91,3 +91,15 @@ rust/
 ### 남은 일
 
 - **TODO: MCP.** 보류됐다. `versus_up_core`를 그대로 쓰는 헤드리스 서버로 만들면 된다.
+
+## Vectorizer (`image/vectorizer`, 1.0.0)
+
+`rigreader_vectorizer`(1.0.3, 파이썬)를 대체한 앱이다. 리깅 우선에서 벡터 변환과 PSD 레이어 분리 중심으로 바꿨다(2026-11-30).
+
+- 모듈(`rust/apps/vectorizer/src-tauri/src/`): `psd`(레이어 트리, 마스크, 클리핑, ICC), `trace`(vtracer와 프리셋), `shapes`(단색 셰이프는 벡터 경로 그대로), `svg`, `export`(파일 출력), `rig`(앵커 추정과 AE JSX), `preview`(축소본 추적, 최신 요청 우선), `key`(단색 배경 지우기).
+- **PSD 읽기는 `rust/apps/vectorizer/ag-psd`(ag-psd 0.3.0 사본)이다.** 고친 점은 그 폴더의 `VENDORED.md`에 있다. 벡터 마스크가 읽히는 공개 버전이 나오면 사본을 지운다. cargo가 path 의존을 워크스페이스 멤버로 넣으므로 사본의 `Cargo.toml`에서 `test = false`, `doctest = false`를 유지한다.
+- 릴리스 프로필은 `panic = "abort"`다. `ag-psd`가 손상 파일에서 패닉을 내면 앱이 꺼지므로, 사본을 고치면 `real_files_cut_short_are_errors`를 다시 돌린다.
+- 레이어 그림: 저장 픽셀 → ICC에서 sRGB → 레이어 마스크와 그룹 마스크 → 클리핑 레이어는 바탕 레이어의 알파로 자름. 불투명도는 PNG에는 반영하고 SVG에는 속성으로 둔다. 레이어 효과는 그리지 않는다.
+- 추적: 알파 128 미만은 투명으로 보고, 투명 픽셀이 있으면 1px 투명 테두리를 덧대 vtracer가 키잉하게 한다(그렇지 않으면 작은 투명 영역이 칠해진다).
+- `vtracer`는 `=0.6.5`다. 예전 앱이 쓰던 파이썬 vtracer 0.6.x와 같은 설정에서 같은 경로를 낸다.
+- 테스트: `cargo test -p vectorizer`(합성 PSD는 `fixtures.rs`가 ag-psd로 만든다). 실제 파일은 저장소에 없다: `VECTORIZER_FILES=<경로 목록.txt> cargo test --release -p vectorizer real_ -- --ignored --nocapture`.

@@ -10,7 +10,7 @@ ContextUp 허브(소스: `simiroa/Contexthub` 저장소)의 앱 마켓에 올라
 - `audio`: `audio_toolbox`
 - `document`: `doc_scan`
 - `external_apps`: `monitor_widget` (네이티브 exe, 다른 저장소에서 빌드해 `external_zip_url`로 배포)
-- `image`: `rigreader_vectorizer`
+- `image`: `vectorizer`
 - `utilities`: `local_servers`, `youtube_downloader`
 
 앱별 설명과 테스트 상태는 `APP_TEST_LIST.md`를 본다.

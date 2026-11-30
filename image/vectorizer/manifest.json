@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.2",
+  "id": "vectorizer",
+  "name": "Vectorizer",
+  "description": "Turn images and PSD/PSB layers into SVG and PNG files, with presets, a live preview and an optional After Effects rigging export.",
+  "author": "ContextUp",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "native_build": {
+    "exe": "rust/target/release/vectorizer.exe"
+  },
+  "runtime": {
+    "category": "image",
+    "environment_id": null,
+    "required_binaries": []
+  },
+  "execution": {
+    "entry_point": "${APP_ROOT}/vectorizer.exe",
+    "arguments": "",
+    "mode": "gui",
+    "working_directory": "./",
+    "auto_start": false,
+    "run_as_admin": false,
+    "single_instance": false,
+    "self_test": true,
+    "env_vars": {}
+  },
+  "monitoring": {
+    "enabled": false,
+    "type": "process",
+    "target": "vectorizer",
+    "interval": 5000,
+    "on_active": null,
+    "on_inactive": null,
+    "on_error": null
+  },
+  "triggers": {
+    "tray": false,
+    "quick_launcher": false,
+    "context_menu": {
+      "enabled": true,
+      "extensions": [
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".bmp",
+        ".gif",
+        ".tif",
+        ".tiff",
+        ".psd",
+        ".psb"
+      ],
+      "scopes": []
+    },
+    "sidebar_widget": null
+  },
+  "ui": {
+    "enabled": true,
+    "framework": "tauri"
+  }
+}

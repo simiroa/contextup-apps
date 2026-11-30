@@ -12,7 +12,7 @@
 - `audio`: AI 보컬/반주 분리 (`audio_toolbox`; 정규화·트랙 조작은 SystemC `av_toolbox`)
 - `document`: 문서 이미지 스캔/왜곡 보정(`doc_scan`) (문서 변환과 PDF merge/split 은 SystemC `pdf_toolkit`)
 - `external_apps`: 소스와 빌드가 다른 저장소에 있는 네이티브 앱. `external_zip_url`로 배포 (`monitor_widget`)
-- `image`: 이미지 벡터화 (`rigreader_vectorizer`; 범용 변환·Po2 는 SystemC `media_converter`, EXR 병합/분리는 `texture_toolkit`, 이미지 비교는 SystemC `image_compare`)
+- `image`: 이미지·PSD 레이어를 SVG/PNG로 (`vectorizer`, Rust + Tauri; 범용 변환·Po2 는 SystemC `media_converter`, EXR 병합/분리는 `texture_toolkit`, 이미지 비교는 SystemC `image_compare`)
 - `utilities`: 일반 생산성. 로컬 웹 서버 목록·시작/중지(`local_servers`), 비디오 다운로드(`youtube_downloader`)
 
 네이티브 흡수·제거 매트릭스는 `agent-docs/native-parity-and-removal.md` 를 본다.

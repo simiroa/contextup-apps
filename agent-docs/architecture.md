@@ -43,7 +43,7 @@
 
 앱 코드는 위 값을 직접 조합하지 말고 `runtime_bootstrap.py` 같은 공통 헬퍼를 통해 해석한다.
 
-이 구조는 `image/rigreader_vectorizer/main.py` 같은 파이썬 앱에서 확인된다. Rust + Tauri 앱의 구조는 `native-apps.md`.
+이 구조는 `audio/audio_toolbox/main.py` 같은 파이썬 앱에서 확인된다. Rust + Tauri 앱의 구조는 `native-apps.md`.
 
 Qt shared runtime의 공통 계약과 템플릿 분류는 `qt-app-builder-contexthub` 스킬을 기준으로 본다.
 
@@ -107,7 +107,7 @@ Qt shared runtime의 공통 계약과 템플릿 분류는 `qt-app-builder-contex
 ## 8. 카테고리 환경 판단 기준
 
 - 공용 의존성이 이미 존재하면 기존 카테고리에 앱을 추가하는 편이 우선이다.
-- `ai`, `image`, `document`처럼 카테고리 `requirements.txt`가 실질적으로 공통 런타임 역할을 한다.
+- `ai`, `document`처럼 카테고리 `requirements.txt`가 실질적으로 공통 런타임 역할을 한다.
 - `ai` 카테고리는 추가로 Conda 우선 실행 규칙을 가진다.
   - 공유 런처는 `AI_CONDA_EXE`, `AI_CONDA_ENV_NAME`, `AI_CONDA_ENV_PATH` 설정을 참조한다.
   - 기본 모드는 `prefer_conda`이며, Conda/env 미검출 시 경고 후 현재 Python으로 fallback 한다.

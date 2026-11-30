@@ -9,6 +9,7 @@ members = [
     "apps/youtube_downloader/src-tauri",
     "apps/versus_up/src-tauri",
     "apps/local_servers/src-tauri",
+    "apps/vectorizer/src-tauri",
 ]
 
 [workspace.package]

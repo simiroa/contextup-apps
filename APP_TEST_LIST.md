@@ -43,7 +43,7 @@
 ## 🖼️ Image Tools (image)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
-| [RigReady Vectorizer](image/rigreader_vectorizer) (`rigreader_vectorizer`) | GUI | 이미지에서 클린 라인/마스크 셰이프 추출(벡터화) | [ ] |
+| [Vectorizer](image/vectorizer) (`vectorizer`) | GUI (Rust + Tauri) | 이미지·PSD/PSB 레이어를 SVG/PNG로, 미리보기와 After Effects 리깅 내보내기 | [ ] |
 
 ## 🛠️ Utilities (utilities)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |

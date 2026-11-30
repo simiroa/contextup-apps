@@ -27,7 +27,7 @@ python dev-tools/stage_hub_catalog.py ..\contextup audio_toolbox
 ## 앱 직접 실행
 
 ```powershell
-python .\image\rigreader_vectorizer\main.py "C:\path\to\image.png"
+python .\audio\audio_toolbox\main.py "C:\path\to\audio.wav"
 ```
 
 ## 주의

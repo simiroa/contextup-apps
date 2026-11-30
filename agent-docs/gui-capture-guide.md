@@ -29,7 +29,7 @@ GUI Capture Tool은 저장소 내의 모든 Python GUI 앱을 자동으로 실�
 
 ### 특정 앱만 캡처 (테스트용)
 ```powershell
-.\dev-tools\capture-python-gui-apps.ps1 -OnlyApps @("rigreader_vectorizer") -WaitSeconds 15
+.\dev-tools\capture-python-gui-apps.ps1 -OnlyApps @("audio_toolbox") -WaitSeconds 15
 ```
 
 ### 대상만 확인 (실행하지 않음)
