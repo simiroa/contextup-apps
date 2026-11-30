@@ -30,7 +30,7 @@ GUI 앱은 이 폴더의 정적 템플릿보다, 가장 가까운 기존 앱과 
    - **Market Golden Recipes**:
      - `mini`: 현재 해당 앱 없음
      - `compact`: 현재 해당 Qt 앱 없음 (`auto_lod`는 2.0.0에서 Rust + Tauri로 옮김)
-     - `full`: `audio_toolbox`, `doc_scan`, `marigold_pbr`, `rigreader_vectorizer` (`document/_engine/features/document/doc_scan_qt_app.py` 등)
+     - `full`: `audio_toolbox`, `marigold_pbr`, `rigreader_vectorizer` (`ai/_engine/features/ai/marigold_pbr_qt_app.py` 등)
      - `special`: `subtitle_qc`, `local_servers`
 2. Qt면 skill을 먼저, non-Qt legacy wrapper면 이 폴더 템플릿을 검토
 3. `manifest.json`, `main.py`, `manual.md` 수정

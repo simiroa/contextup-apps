@@ -10,7 +10,7 @@
 - `ai`: 무거운 AI 모델 기반 도구. 단일 이미지 PBR 맵 생성(`marigold_pbr`), 회의 녹취·요약(`subtitle_qc`)
 - `ai_lite`: 가벼운 AI를 붙일 수 있는 도구. 제품 스펙 비교(`versus_up`, 3.0.0부터 Rust + Tauri)
 - `audio`: AI 보컬/반주 분리 (`audio_toolbox`; 정규화·트랙 조작은 SystemC `av_toolbox`)
-- `document`: 문서 이미지 스캔/왜곡 보정(`doc_scan`) (문서 변환과 PDF merge/split 은 SystemC `pdf_toolkit`)
+- `document`: 문서 이미지 스캔/왜곡 보정(`doc_scan`, 2.0.0부터 Rust + Tauri) (문서 변환과 PDF merge/split 은 SystemC `pdf_toolkit`)
 - `external_apps`: 소스와 빌드가 다른 저장소에 있는 네이티브 앱. `external_zip_url`로 배포 (`monitor_widget`)
 - `image`: 이미지 벡터화 (`rigreader_vectorizer`; 범용 변환·Po2 는 SystemC `media_converter`, EXR 병합/분리는 `texture_toolkit`, 이미지 비교는 SystemC `image_compare`)
 - `utilities`: 일반 생산성. 로컬 웹 서버 목록·시작/중지(`local_servers`), 비디오 다운로드(`youtube_downloader`)

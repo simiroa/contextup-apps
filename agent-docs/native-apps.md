@@ -91,3 +91,11 @@ rust/
 ### 남은 일
 
 - **TODO: MCP.** 보류됐다. `versus_up_core`를 그대로 쓰는 헤드리스 서버로 만들면 된다.
+
+## Document Scanner (`document/doc_scan`, 2.0.0)
+
+- 이미지 처리는 창과 무관한 `rust/apps/doc_scan/src-tauri/src/imaging/`에 있다: `load`(EXIF 회전, 투명→흰색), `detect`(모서리 검출), `warp`(원근 보정), `signature`(혼합). `session.rs`가 열린 그림과 서명을 들고 명령을 처리한다.
+- 화면은 원본 파일을 읽지 않는다. Rust가 긴 변 2400px JPEG를 넘기고(WebView는 EXIF를 따로 적용하므로 좌표가 어긋난다), 모서리 끌기는 캔버스만 다시 그린다. 원본 해상도 계산은 저장할 때만 한다.
+- 회전은 픽셀을 돌리지 않고 모서리를 원본 좌표로 되돌려(`to_source_frame`) 편다.
+- 서명 위치 계산(`signatureRect` ↔ `signature::rect`)과 혼합식은 `src/geometry.ts`·`Stage.svelte`와 `signature.rs` 두 곳에서 같아야 한다.
+- 검출을 바꾸면 정답이 있는 사진 폴더로 재 본다: `DOCSCAN_PHOTOS=<truth.json이 있는 폴더> cargo test -p doc_scan --release detect_photos -- --ignored --nocapture` → 같은 폴더에 `rs_corners.json`. 한 장의 점수만 보고 상수를 고치면 다른 사진이 깨지기 쉽다.

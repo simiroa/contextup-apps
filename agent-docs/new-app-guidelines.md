@@ -44,7 +44,7 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
   - **Market Golden Recipes (참조용 앱)**:
     - **`mini`**: 현재 해당 앱 없음.
     - **`compact`**: 현재 해당 Qt 앱 없음 (`auto_lod`는 2.0.0에서 Rust + Tauri로 옮김).
-    - **`full`**: `audio_toolbox`, `doc_scan`, `marigold_pbr`, `rigreader_vectorizer` (구현 참조: `document/_engine/features/document/doc_scan_qt_app.py`).
+    - **`full`**: `audio_toolbox`, `marigold_pbr`, `rigreader_vectorizer` (구현 참조: `ai/_engine/features/ai/marigold_pbr_qt_app.py`).
     - **`special`**: `subtitle_qc` 참조.
 - **주의**: `ExportRunPanel`, `PresetParameterPanel`, `ParameterControlsPanel`, `QueueManagerPanel`, `ResultInspectorPanel`, `VideoPreviewCard`는 허브 `contextup/ui/qt`에 있지만 이 저장소 앱은 쓰지 않는다. `dev-tools/check-gui-theme-contract.py`가 사용을 오류로 잡으므로 새 앱에도 쓰지 않는다.
 - 새 Qt 앱은 가능하면 기존 앱 복제보다 `qt-app-builder-contexthub`의 템플릿 자산과 위 골든 앱들을 시작점으로 삼는다.
@@ -85,7 +85,7 @@ legacy wrapper 계열이면 `agent-docs/templates/new-app-template/`를 검토�
   - `AI_CONDA_EXE`, `AI_CONDA_ENV_NAME`, `AI_CONDA_ENV_PATH`로 조정 가능
   - Conda가 없거나 env를 찾지 못하면 경고 후 기존 Python으로 fallback
 - `image/requirements.txt`: 이미지/EXR/벡터라이즈 처리 의존성
-- `document/requirements.txt`: PDF, OCR, 문서 변환 의존성
+- `document`: 앱이 Rust + Tauri(`doc_scan`)라 `requirements.txt`와 `_engine`이 없음
 - `utilities`: 앱이 모두 Rust + Tauri(`youtube_downloader`, `local_servers`)라 `requirements.txt`와 `_engine`이 없음
 - 파이썬이 필요 없는 새 앱은 Rust + Tauri로 만든다: `native-apps.md`
 

@@ -1,8 +1,0 @@
-numpy
-opencv-python
-openpyxl
-pdf2docx
-Pillow
-pymupdf4llm
-python-pptx
-PySide6

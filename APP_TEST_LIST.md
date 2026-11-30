@@ -33,7 +33,7 @@
 ## 📄 Document Tools (document)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
-| [Document Scanner](document/doc_scan) (`doc_scan`) | GUI | 문서 이미지 스캔 및 왜곡 보정 | [ ] |
+| [Document Scanner](document/doc_scan) (`doc_scan`) | GUI | 문서 이미지 스캔 및 왜곡 보정 (Rust + Tauri) | [ ] |
 
 ## 🧩 External Apps (external_apps)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
