@@ -44,12 +44,14 @@ def main():
     parser.add_argument("--roughness", action="store_true", help="Generate Roughness Map")
     parser.add_argument("--metallicity", action="store_true", help="Generate Metallicity Map")
     parser.add_argument("--orm", action="store_true", help="Generate Packed ORM Map")
-    parser.add_argument("--res", type=int, default=768, help="Processing resolution (0 = native)")
+    parser.add_argument("--res", type=int, default=768, help="Processing resolution")
+    parser.add_argument("--seed", type=int, default=2024, help="Same seed and settings give the same maps")
+    parser.add_argument("--invert_depth", action="store_true", help="Write near = white (height map)")
     parser.add_argument("--out_dir", help="Where to write the maps (default: next to the input)")
     parser.add_argument("--ensemble", type=int, default=1, help="Ensemble size")
     parser.add_argument("--flip_y", action="store_true", help="Flip Normal Y Channel (DirectX style)")
     parser.add_argument("--invert_roughness", action="store_true", help="Write 1 - roughness (glossiness)")
-    parser.add_argument("--steps", type=int, default=10, help="Inference steps")
+    parser.add_argument("--steps", type=int, default=4, help="Inference steps")
     parser.add_argument("--fp16", action="store_true", help="Use Half Precision")
     
     args = parser.parse_args()
@@ -75,7 +77,7 @@ def main():
     # VRAM Awareness
     if device == "cuda":
         total_vram = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-        if total_vram < 6.0 and (args.res == 0 or args.res > 768):
+        if total_vram < 6.0 and args.res > 768:
             log_json("warning", f"Device has {total_vram:.1f}GB VRAM. Reducing resolution to 768 for stability.")
             args.res = 768
 
@@ -139,6 +141,8 @@ def main():
             num_inference_steps=args.steps,
             ensemble_size=args.ensemble,
             processing_resolution=args.res,
+            # Seeded per task, so a map does not change with which other maps are selected.
+            generator=torch.Generator(device=device).manual_seed(args.seed),
         )
         del pipe
         clear_vram()
@@ -154,8 +158,8 @@ def main():
             prediction = run_task(index, key, name, pipe_class)
 
             if key == "depth":
-                # Depth visualization: relative normalization is standard
-                save(prediction, "depth", mode="depth")
+                # Relative depth, 16-bit. The model puts 0 at the near plane (near = black).
+                save(prediction, "depth", mode="depth", invert=args.invert_depth)
             elif key == "normals":
                 # Normal map: Absolute [-1, 1] normalization
                 save(prediction, "normal", mode="normal", flip_y=args.flip_y)
@@ -196,7 +200,7 @@ def main():
 
     return 0
 
-def save_one_file(data, path, mode="pbr", flip_y=False):
+def save_one_file(data, path, mode="pbr", flip_y=False, invert=False):
     """Save map with context-aware normalization. Raises if it cannot be written."""
     if isinstance(data, (list, tuple)): data = data[0]
     if hasattr(data, 'cpu'): data = data.cpu().numpy()
@@ -217,10 +221,12 @@ def save_one_file(data, path, mode="pbr", flip_y=False):
             data = (data + 1.0) / 2.0
             data = np.clip(data * 255, 0, 255).astype(np.uint8)
         elif mode == "depth":
-            # Depth preview: relative normalization is best for visualization
+            # Relative normalization to the full 16-bit range: 8 bits band as a height map.
             d_min, d_max = data.min(), data.max()
-            data = (data - d_min) / (d_max - d_min + 1e-8)
-            data = (data * 255).astype(np.uint8)
+            data = (data.astype(np.float32) - d_min) / (d_max - d_min + 1e-8)
+            if invert:
+                data = 1.0 - data
+            data = np.clip(data * 65535, 0, 65535).round().astype(np.uint16)
         else:
             # Albedo/Roughness/Metal: assume [0, 1] range
             # Use absolute clipping to protect colors

@@ -38,15 +38,17 @@ class MarigoldPBRService:
             {
                 "section": "Generation quality",
                 "items": [
-                    {"key": "steps", "label": "Steps", "type": "int", "default": 20, "min": 1, "max": 100},
-                    {"key": "ensemble", "label": "Ensemble passes", "type": "int", "default": 3, "min": 1, "max": 20},
-                    {"key": "processing_res", "label": "Internal resolution", "type": "choice", "options": ["512", "768", "1024", "Native"], "default": "768"},
+                    {"key": "steps", "label": "Steps", "type": "int", "default": 4, "min": 1, "max": 100},
+                    {"key": "ensemble", "label": "Ensemble passes", "type": "int", "default": 1, "min": 1, "max": 20},
+                    {"key": "processing_res", "label": "Internal resolution", "type": "choice", "options": ["512", "768", "1024"], "default": "768"},
+                    {"key": "seed", "label": "Seed", "type": "int", "default": 2024, "min": 0, "max": 2147483647},
                 ]
             },
             {
                 "section": "Optimization & flip",
                 "items": [
                     {"key": "fp16", "label": "Use FP16 (VRAM save)", "type": "bool", "default": True},
+                    {"key": "invert_depth", "label": "Depth: near = white", "type": "bool", "default": False},
                     {"key": "flip_y", "label": "Flip normal Y (DirectX)", "type": "bool", "default": False},
                     {"key": "invert_rough", "label": "Invert roughness (gloss)", "type": "bool", "default": False},
                 ]
@@ -64,20 +66,20 @@ class MarigoldPBRService:
     def select_workflow(self, name: str) -> None:
         self.state.workflow_name = name
         if name == "Speed":
-            self.state.workflow_description = "Fast generation (10 steps, 1 ensemble pass)."
-            self.update_parameter("steps", 10)
-            self.update_parameter("ensemble", 1)
-            self.update_parameter("processing_res", "512")
+            self.state.workflow_description = "Fast generation (1 step, 1 ensemble pass)."
+            steps, ensemble = 1, 1
         elif name == "Balanced":
-            self.state.workflow_description = "Balanced speed and quality (20 steps, 3 ensemble passes)."
-            self.update_parameter("steps", 20)
-            self.update_parameter("ensemble", 3)
-            self.update_parameter("processing_res", "768")
+            self.state.workflow_description = "Balanced speed and quality (4 steps, 1 ensemble pass)."
+            steps, ensemble = 4, 1
         elif name == "Quality":
-            self.state.workflow_description = "High quality (50 steps, 5 ensemble passes)."
-            self.update_parameter("steps", 50)
-            self.update_parameter("ensemble", 5)
-            self.update_parameter("processing_res", "Native")
+            self.state.workflow_description = "High quality (10 steps, 5 ensemble passes)."
+            steps, ensemble = 10, 5
+        else:
+            return
+        self.update_parameter("steps", steps)
+        self.update_parameter("ensemble", ensemble)
+        # The models' effective resolution is about 768; larger inputs do not predict better.
+        self.update_parameter("processing_res", "768")
 
     def get_ui_definition(self) -> list[dict[str, Any]]:
         return list(self._ui_definition)
@@ -169,8 +171,10 @@ class MarigoldPBRService:
         if params.get("flip_y"): args.append("--flip_y")
         if params.get("invert_rough"): args.append("--invert_roughness")
 
-        res = str(params.get("processing_res", "768"))
-        args.extend(["--res", "0" if res == "Native" else res])
+        if params.get("invert_depth"): args.append("--invert_depth")
+
+        args.extend(["--res", str(params.get("processing_res", "768"))])
+        args.extend(["--seed", str(self._int_param("seed"))])
         args.extend(["--ensemble", str(self._int_param("ensemble"))])
         args.extend(["--steps", str(self._int_param("steps"))])
         if self._fp16(): args.append("--fp16")

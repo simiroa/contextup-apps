@@ -21,7 +21,7 @@ class OutputOptions:
 @dataclass
 class MarigoldPBRState:
     workflow_name: str = "Balanced"
-    workflow_description: str = "Balanced speed and quality (20 steps, 3 ensemble passes)."
+    workflow_description: str = "Balanced speed and quality (4 steps, 1 ensemble pass)."
     preview_path: Path | None = None
     input_assets: list[InputAsset] = field(default_factory=list)
     parameter_values: dict[str, object] = field(default_factory=dict)
