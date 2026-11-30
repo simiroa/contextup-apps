@@ -1,0 +1,17 @@
+[package]
+name = "sqc-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+whisper-rs = { version = "0.16", features = ["raw-api"] }
+
+[features]
+cuda = ["whisper-rs/cuda"]
+vulkan = ["whisper-rs/vulkan"]
+
+[profile.release]
+lto = false
