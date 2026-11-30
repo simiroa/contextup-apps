@@ -71,7 +71,8 @@ impl Ollama {
         }
     }
 
-    /// Installed models, without the ones that only make embeddings.
+    /// Installed models in Ollama's order (newest first, as 1.0.3 listed them), without the ones
+    /// that only make embeddings.
     pub fn models(&self) -> Result<Vec<String>> {
         let response = self.agent.get(format!("{}/api/tags", self.base)).call().map_err(|e| self.failure(e))?;
         let status = response.status().as_u16();
@@ -87,14 +88,12 @@ impl Ollama {
         }
         let tags: Value = serde_json::from_str(&text).map_err(|_| Error::new("ollama_error", &self.base))?;
         let listed = tags["models"].as_array().ok_or_else(|| Error::new("ollama_error", &self.base))?;
-        let mut names: Vec<String> = listed
+        Ok(listed
             .iter()
             .filter(|m| !m["capabilities"].as_array().is_some_and(|c| !c.is_empty() && !c.iter().any(|v| v == "completion")))
             .filter_map(|m| m["name"].as_str().or_else(|| m["model"].as_str()))
             .map(str::to_string)
-            .collect();
-        names.sort();
-        Ok(names)
+            .collect())
     }
 
     /// Summarize `transcript`. Streamed, so `partial` sees the text grow and `cancel` can drop
@@ -228,7 +227,7 @@ mod tests {
             "200 OK",
             r#"{"models":[{"name":"b:1","capabilities":["completion"]},{"name":"embed","capabilities":["embedding"]},{"name":"a:2"}]}"#,
         );
-        assert_eq!(Ollama::new(&url).unwrap().models().unwrap(), ["a:2", "b:1"]);
+        assert_eq!(Ollama::new(&url).unwrap().models().unwrap(), ["b:1", "a:2"], "Ollama's order is kept");
     }
 
     #[test]

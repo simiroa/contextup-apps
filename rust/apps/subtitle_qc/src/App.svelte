@@ -59,7 +59,7 @@
   const playing = $derived.by(() => {
     if (!view) return -1;
     const at = position - view.offset_ms / 1000;
-    return view.segments.findIndex((s) => s.start <= at && at < s.end);
+    return view.segments.findIndex((s) => s.start <= at + 0.001 && at < s.end - 0.001);
   });
   const rows = $derived(
     items.map((i) => ({
@@ -519,14 +519,17 @@
 <AppFrame title={t.title} {status} manual={info?.manual ?? ''}>
   <div class="columns">
     <div class="column left">
-      <Section title={t.queue} grow>
-        <div class="files">
-          <FileList items={rows} bind:selected disabled={false} label={t.queue} emptyText={t.dropHint}
-            addLabel={t.addFiles} removeLabel={t.removeFiles} onadd={browse} onremove={remove} ondropfiles={addPaths} />
-        </div>
-        {#if items.length}<div class="muted small">{t.count(items.length)}</div>{/if}
-      </Section>
+      <div class="list-area">
+        <Section title={t.queue} grow>
+          <div class="files">
+            <FileList items={rows} bind:selected disabled={false} label={t.queue} emptyText={t.dropHint}
+              addLabel={t.addFiles} removeLabel={t.removeFiles} onadd={browse} onremove={remove} ondropfiles={addPaths} />
+          </div>
+          {#if items.length}<div class="muted small">{t.count(items.length)}</div>{/if}
+        </Section>
+      </div>
 
+      <div class="options-area">
       <Section title={t.options}>
         <Field label={t.model}>
           <select class="select" bind:value={settings.model} onchange={persist} disabled={running}>
@@ -566,6 +569,7 @@
           <Checkbox label={t.saveSession} bind:checked={settings.save_session} onchange={persist} />
         {/if}
       </Section>
+      </div>
     </div>
 
     <div class="column center">
@@ -573,8 +577,13 @@
         <span class="name" title={view?.path}>{view?.name ?? t.noSelection}</span>
         {#if view}
           <span class="badge {view.status}">{current?.generating ? t.status.generating : t.status[view.status]}</span>
-          {#if view.language}<span class="muted small">{t.detected(view.language, Math.round(view.language_probability * 100))}</span>{/if}
-          {#if view.dirty}<span class="muted small">{t.unsaved}</span>{/if}
+          <span class="muted small facts" title={view.dirty ? t.unsaved : undefined}>
+            {[
+              view.segments.length ? t.entries(view.segments.length, view.issues.length) : '',
+              view.language ? t.detected(view.language, Math.round(view.language_probability * 100)) : '',
+              view.dirty ? t.unsaved : '',
+            ].filter(Boolean).join(' · ')}
+          </span>
         {/if}
       </div>
 
@@ -625,9 +634,6 @@
       </div>
 
       <div class="review">
-        <span class="muted small grow">
-          {tab === 'text' ? t.textHint : view?.segments.length ? t.entries(view.segments.length, view.issues.length) : ''}
-        </span>
         <label class="offset small" title={t.offsetHint}>
           {t.offset}
           <input class="field" type="number" step="100" disabled={!view?.segments.length || locked} value={view?.offset_ms ?? 0}
@@ -684,14 +690,29 @@
     grid-template-columns: 232px minmax(0, 1fr) 272px;
     gap: var(--section-gap);
   }
+  /* Narrow windows give the room to the middle column. */
+  @media (max-width: 1100px) {
+    .columns {
+      grid-template-columns: 200px minmax(0, 1fr) 232px;
+    }
+  }
   .column {
     min-height: 0;
     display: flex;
     flex-direction: column;
     gap: var(--section-gap);
   }
+  /* The list keeps a usable height; long options scroll the column instead of covering it. */
   .column.left {
     overflow: auto;
+  }
+  .list-area {
+    flex: 1 0 190px;
+    display: flex;
+    flex-direction: column;
+  }
+  .options-area {
+    flex: none;
   }
   .column.center {
     gap: var(--inline-gap);
@@ -742,6 +763,14 @@
   .name {
     font-size: var(--text-strong);
     font-weight: 600;
+    flex: 0 1 auto;
+    min-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .facts {
+    flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -799,17 +828,18 @@
     background: var(--selected-bg);
     color: var(--text);
   }
+  /* One row down to the minimum window width. */
   .search {
-    flex: 1;
+    flex: 1 1 0;
     width: auto;
-    min-width: 80px;
+    min-width: 52px;
   }
   .count {
-    min-width: 28px;
+    min-width: 22px;
     text-align: right;
   }
   .icon {
-    width: 32px;
+    width: 30px;
     height: var(--control-height);
     flex: none;
     display: inline-flex;
@@ -862,20 +892,19 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--inline-gap);
   }
-  .grow {
-    flex: 1;
-    min-width: 120px;
-  }
   .offset {
+    margin-right: auto;
     display: inline-flex;
     align-items: center;
     gap: var(--label-gap);
     color: var(--text-secondary);
+    white-space: nowrap;
   }
   .offset input {
-    width: 88px;
+    width: 72px;
   }
   p {
     margin: 0;

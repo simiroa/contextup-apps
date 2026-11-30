@@ -110,10 +110,16 @@ mod whisper {
 
     const BEAM: i32 = 5;
 
+    /// Set while a run is being cancelled: what whisper.cpp says about the stop is not a fault.
+    static STOPPING: AtomicBool = AtomicBool::new(false);
+
     /// whisper.cpp writes to stderr, which the hub records as errors; keep only its warnings and
     /// errors, as log records.
     unsafe extern "C" fn forward_log(level: sys::ggml_log_level, text: *const c_char, _: *mut c_void) {
         if text.is_null() || level < sys::ggml_log_level_GGML_LOG_LEVEL_WARN || level > sys::ggml_log_level_GGML_LOG_LEVEL_ERROR {
+            return;
+        }
+        if STOPPING.load(Ordering::SeqCst) {
             return;
         }
         // SAFETY: whisper.cpp and ggml pass NUL-terminated strings.
@@ -136,7 +142,11 @@ mod whisper {
     /// user data to the wrong type, so it is not used.
     unsafe extern "C" fn aborted(flag: *mut c_void) -> bool {
         // SAFETY: `flag` is the AtomicBool that outlives the `full()` call.
-        unsafe { &*(flag as *const AtomicBool) }.load(Ordering::SeqCst)
+        let stop = unsafe { &*(flag as *const AtomicBool) }.load(Ordering::SeqCst);
+        if stop {
+            STOPPING.store(true, Ordering::SeqCst);
+        }
+        stop
     }
 
     struct Loaded {
@@ -181,6 +191,7 @@ mod whisper {
                 return Err(Error::new("cpu_unsupported", ""));
             }
             quiet_library();
+            STOPPING.store(false, Ordering::SeqCst);
             let gpu = request.gpu && !GPU_BACKEND.is_empty();
             let mut slot = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
             let reusable = slot.as_ref().is_some_and(|l| l.model == request.model && l.gpu == gpu);

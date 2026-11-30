@@ -30,8 +30,9 @@
   const path = $derived(view?.path ?? '');
   const caption = $derived.by(() => {
     if (!view || !overlay) return '';
+    // The end belongs to the next line (their times touch), and a seek can land a hair early.
     const at = position - view.offset_ms / 1000;
-    return view.segments.find((s) => s.start <= at && at <= s.end && s.end > s.start)?.text ?? '';
+    return view.segments.find((s) => s.start <= at + 0.001 && at < s.end - 0.001)?.text ?? '';
   });
 
   async function load(forcePreview: boolean) {
@@ -172,7 +173,7 @@
         <option {value}>{value}x</option>
       {/each}
     </select>
-    <label class="check"><input type="checkbox" bind:checked={overlay} />{t.overlay}</label>
+    <button class="icon cc" aria-pressed={overlay} title={t.overlay} aria-label={t.overlay} onclick={() => (overlay = !overlay)}>CC</button>
   </div>
 </div>
 
@@ -184,7 +185,7 @@
   }
   .screen {
     position: relative;
-    height: clamp(120px, 28vh, 320px);
+    height: clamp(110px, 24vh, 320px);
     background: var(--inset-bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
@@ -272,13 +273,14 @@
     border-radius: var(--radius-field);
     padding: 0 4px;
   }
-  .check {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--label-gap);
-    font-size: var(--text-label);
-    color: var(--text-secondary);
-    white-space: nowrap;
+  .cc {
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .cc[aria-pressed='true'] {
+    background: var(--selected-bg);
+    color: var(--text);
   }
   .error {
     color: var(--error-fore);
