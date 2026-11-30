@@ -154,6 +154,11 @@ pub fn jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>> {
     Ok(out.into_inner())
 }
 
+/// All four corners left of the middle, or all right of it.
+fn one_side(corners: &geometry::Quad) -> bool {
+    corners.iter().all(|c| c[0] < 0.55) || corners.iter().all(|c| c[0] > 0.45)
+}
+
 /// A first look at a picture: the suggested fix and what was seen.
 pub fn look(image: RgbImage, from_pdf: bool) -> (Seen, Fix) {
     let mut seen = Seen { corners_found: true, ..Default::default() };
@@ -162,7 +167,13 @@ pub fn look(image: RgbImage, from_pdf: bool) -> (Seen, Fix) {
         let found = detect::detect(&image);
         seen.corners_found = found.found;
         // A scan that fills the frame needs no correction.
-        if found.found && geometry::area(&geometry::scale(found.corners, 1.0, 1.0)).abs() < 0.97 {
+        let area = geometry::area(&found.corners).abs();
+        // On an open book the detector can take one page for the whole sheet, and cropping to
+        // it would silently lose the other.
+        seen.one_side = found.found && area < 0.65 && one_side(&found.corners);
+        if seen.one_side {
+            fix.corners = found.corners;
+        } else if found.found && area < 0.97 {
             fix.raw = false;
             fix.corners = found.corners;
         } else {
@@ -181,6 +192,19 @@ pub fn look(image: RgbImage, from_pdf: bool) -> (Seen, Fix) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_book_is_never_cropped_to_one_of_its_pages() {
+        let spread = RgbImage::from_fn(1200, 850, |x, y| {
+            let paper = if x < 600 { 175 + (x / 10) as u8 } else { 170 + ((x - 600) / 10) as u8 };
+            let written = y > 80 && y < 770 && y % 24 < 6 && (60..540).contains(&(x % 600)) && x % 11 < 6;
+            image::Rgb([if written { 40 } else { paper }; 3])
+        });
+        let (seen, fix) = look(spread.clone(), false);
+        let kept = corrected(spread, &fix).unwrap();
+        assert!(kept.width() > 1100, "both pages stay: {seen:?} {fix:?} {}", kept.width());
+        assert!(seen.two || seen.maybe_two || seen.one_side, "and it is noticed: {seen:?}");
+    }
 
     #[test]
     fn files_are_taken_in_the_order_a_person_would() {

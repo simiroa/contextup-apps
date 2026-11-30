@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.2",
+  "id": "scan_desk",
+  "name": "Scan Desk",
+  "description": "Turn stacks of document photos, book scans and PDFs into Markdown on this computer.",
+  "author": "ContextUp",
+  "version": "1.0.0",
+  "icon": "icon.png",
+  "native_build": {
+    "exe": "rust/target/release/scan_desk.exe"
+  },
+  "runtime": {
+    "category": "document",
+    "environment_id": null,
+    "required_binaries": []
+  },
+  "execution": {
+    "entry_point": "${APP_ROOT}/scan_desk.exe",
+    "arguments": "",
+    "mode": "gui",
+    "working_directory": "./",
+    "auto_start": false,
+    "run_as_admin": false,
+    "single_instance": false,
+    "self_test": true,
+    "env_vars": {}
+  },
+  "monitoring": {
+    "enabled": false,
+    "type": "process",
+    "target": "scan_desk",
+    "interval": 5000,
+    "on_active": null,
+    "on_inactive": null,
+    "on_error": null
+  },
+  "triggers": {
+    "tray": false,
+    "quick_launcher": false,
+    "context_menu": {
+      "enabled": true,
+      "extensions": [".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".webp"],
+      "scopes": [],
+      "multi_select": "batch"
+    },
+    "sidebar_widget": null
+  },
+  "ui": {
+    "enabled": true,
+    "framework": "tauri"
+  }
+}

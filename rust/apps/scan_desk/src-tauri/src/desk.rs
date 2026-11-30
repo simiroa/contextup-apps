@@ -256,6 +256,9 @@ impl Desk {
                 if !seen.corners_found {
                     target.flags.push("no_corners".into());
                 }
+                if seen.one_side {
+                    target.flags.push("one_side".into());
+                }
                 if seen.maybe_two {
                     target.flags.push("maybe_two".into());
                 }

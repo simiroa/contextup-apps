@@ -54,6 +54,15 @@
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/doc_scan.zip"
     },
     {
+        "id": "scan_desk",
+        "name": "Scan Desk",
+        "description": "Turn stacks of document photos, book scans and PDFs into Markdown on this computer.",
+        "version": "1.0.0",
+        "category": "document",
+        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/document/scan_desk/icon.png",
+        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/scan_desk.zip"
+    },
+    {
         "id": "monitor_widget",
         "name": "Monitor Widget",
         "description": "System monitor with per-process GPU/network usage, display control, and local weather in one always-on widget.",

@@ -99,3 +99,15 @@ rust/
 - 회전은 픽셀을 돌리지 않고 모서리를 원본 좌표로 되돌려(`to_source_frame`) 편다.
 - 서명 위치 계산(`signatureRect` ↔ `signature::rect`)과 혼합식은 `src/geometry.ts`·`Stage.svelte`와 `signature.rs` 두 곳에서 같아야 한다.
 - 검출을 바꾸면 정답이 있는 사진 폴더로 재 본다: `DOCSCAN_PHOTOS=<truth.json이 있는 폴더> cargo test -p doc_scan --release detect_photos -- --ignored --nocapture` → 같은 폴더에 `rs_corners.json`. 한 장의 점수만 보고 상수를 고치면 다른 사진이 깨지기 쉽다.
+
+## Scan Desk (`document/scan_desk`, 1.0.0)
+
+- 문서 사진, 스캔, PDF를 쪽마다 Markdown 하나로 바꾼다. 흐름은 보정 → 스캔 → 검토 → 정리.
+- 모서리 검출과 원근 보정은 `rust/crates/doc-imaging`을 Document Scanner와 함께 쓴다.
+- 작업 스레드 하나가 한 번에 그림 하나만 연다. 쪽마다 바로 저장해 이어서 한다. 상태는 `data_dir()/jobs/<id>/`, 결과는 첫 파일 옆 `<이름>_scan/`.
+- 문서는 이 컴퓨터 밖으로 보내지 않는다: 서버 주소는 loopback만, Ollama 클라우드 모델은 목록과 요청에서 뺀다. 이 규칙을 풀지 말 것.
+- 읽은 결과를 "확실함"으로 표시하지 않는다. 모델은 틀린 글자를 그럴듯하게 채운다.
+- 펼친 책에서 모서리 검출이 한 쪽만 잡으면 다른 쪽이 사라진다. 검출 영역이 한쪽에 치우치면 자르지 않는다(`picture::look`).
+- PDF 렌더링과 기본 OCR은 Windows 내장 API(`winrt.rs`)라 받을 파일이 없다. PDF의 글자 층은 쓰지 않는다.
+- 실제 PDF·엔진 시험: `SCANDESK_INPUT=<파일> SCANDESK_ENGINE=windows:ko|ollama:<모델> cargo test -p scan_desk real_engines -- --ignored --nocapture`.
+

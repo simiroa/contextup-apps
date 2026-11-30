@@ -76,6 +76,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 |---|---|---|
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
 | `rigreader_vectorizer` | 2 | 분야 전용 라이브러리, 틈새 작업 |
+| `scan_desk` | 3 | 틈새 작업. 모델은 따로 설치된 로컬 서버(Ollama 등)나 Windows 내장 OCR을 쓰므로 앱은 파이썬 불필요 |
 | `doc_scan` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(`image`, `imageproc`), 파이썬 불필요 |
 | `auto_lod` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(meshoptimizer), 파이썬 불필요 |
 | `versus_up` | 3 | 파일 중심이 아닌 데이터·화면 위주 앱. 3.0.0에서 Rust + Tauri로 다시 작성 |

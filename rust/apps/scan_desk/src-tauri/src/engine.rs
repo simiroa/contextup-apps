@@ -156,6 +156,9 @@ pub fn health(engine: &Engine) -> Health {
                 let mut models = Vec::new();
                 for model in tags["models"].as_array().into_iter().flatten() {
                     let Some(name) = model["name"].as_str() else { continue };
+                    if is_remote(model) {
+                        continue;
+                    }
                     let capabilities = match model.get("capabilities") {
                         Some(c) => c.clone(),
                         None => json_of(
@@ -180,6 +183,12 @@ pub fn health(engine: &Engine) -> Health {
         Ok(models) => Health { problem: None, models },
         Err(problem) => Health { problem: Some(problem), models: Vec::new() },
     }
+}
+
+/// Ollama's "cloud" models are listed like local ones but send the picture to a server.
+fn is_remote(model: &Value) -> bool {
+    let name = model["name"].as_str().unwrap_or("");
+    model["remote_host"].is_string() || model["remote_model"].is_string() || name.ends_with("-cloud") || name.ends_with(":cloud")
 }
 
 /// Where Ollama has the model: "gpu", "part" (some on the processor) or "cpu".
@@ -262,6 +271,9 @@ pub fn ask(engine: &Engine, prompt: &str, jpeg: Option<&[u8]>, penalty: bool, ca
     if engine.model.is_empty() {
         return Err(Problem::new("no_model", ""));
     }
+    if is_remote(&json!({ "name": engine.model })) {
+        return Err(Problem::new("not_local", &engine.model));
+    }
     let picture = jpeg.map(|b| base64::engine::general_purpose::STANDARD.encode(b));
     let mut reading = match engine.kind {
         EngineKind::Windows => return Err(Problem::new("engine_error", "Windows OCR cannot answer questions")),
@@ -340,6 +352,13 @@ mod tests {
         for url in ["https://api.example.com", "http://192.168.0.5:11434", "http://127.0.0.1.example.com", "http://user@example.com"] {
             assert_eq!(base(url, OLLAMA_URL).unwrap_err().kind, "not_local", "{url}");
         }
+    }
+
+    #[test]
+    fn cloud_models_are_not_offered() {
+        assert!(is_remote(&json!({"name": "qwen3-vl:235b-cloud"})));
+        assert!(is_remote(&json!({"name": "x", "remote_host": "https://ollama.com"})));
+        assert!(!is_remote(&json!({"name": "qwen3.5:9b"})));
     }
 
     #[test]

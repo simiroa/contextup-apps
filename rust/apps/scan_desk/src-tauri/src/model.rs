@@ -57,6 +57,8 @@ impl Default for Fix {
 #[serde(rename_all = "camelCase", default)]
 pub struct Seen {
     pub corners_found: bool,
+    /// The corners found took in only one side of the picture, so nothing was cut off.
+    pub one_side: bool,
     /// Two pages side by side.
     pub two: bool,
     /// Wide enough to be two pages, but not sure.
