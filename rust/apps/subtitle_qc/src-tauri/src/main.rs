@@ -126,7 +126,7 @@ fn model_list(app: &App) -> Vec<ModelInfo> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn app_info(app: Shared) -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION").into(),
@@ -143,7 +143,7 @@ fn app_info(app: Shared) -> AppInfo {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_models(app: Shared) -> Vec<ModelInfo> {
     model_list(&app)
 }
@@ -155,12 +155,12 @@ fn save_settings(app: Shared, settings: Settings) -> std::result::Result<(), Str
 }
 
 /// The supported recordings among files and folders picked or dropped.
-#[tauri::command]
+#[tauri::command(async)]
 fn collect_files(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     workspace::collect(&paths)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_file(app: Shared, path: PathBuf) -> Result<View> {
     let save = app.settings().save_session;
     app.workspace.open(&path, save)
@@ -171,7 +171,7 @@ fn close_file(app: Shared, path: PathBuf) {
     app.workspace.close(&path);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn edit(app: Shared, path: PathBuf, edit: Edit) -> Result<View> {
     app.workspace.edit(&path, edit)
 }
@@ -267,14 +267,14 @@ struct Exported {
     written: Vec<PathBuf>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn export_files(app: Shared, path: PathBuf, formats: Vec<document::Format>) -> Result<Exported> {
     let folder = app.settings().output_folder();
     let (view, written) = app.workspace.export(&path, folder.as_deref(), &formats)?;
     Ok(Exported { view, written })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_as(app: Shared, path: PathBuf, kind: SaveKind, target: PathBuf) -> Result<()> {
     app.workspace.save_as(&path, kind, &target)
 }

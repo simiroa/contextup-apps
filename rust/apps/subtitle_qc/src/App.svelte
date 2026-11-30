@@ -190,22 +190,36 @@
       draftDirty = false;
       await applyText(draftFor, draft);
     }
-    const focused = document.activeElement;
-    if (focused instanceof HTMLElement && focused.closest('.editor')) focused.blur();
+    // Changed fields of the list and the shift, then wait for them and any edit before.
+    segmentList?.commitAll();
+    if (view && offsetField && !offsetField.disabled && Number(offsetField.value) !== view.offset_ms) {
+      edit({ kind: 'offset', ms: Math.round(Number(offsetField.value) || 0) });
+    }
+    await saving;
     await summary?.flush();
   }
 
-  async function edit(change: Record<string, unknown>) {
-    if (!view || locked) return false;
-    try {
-      update(await invoke<View>('edit', { path: view.path, edit: change }));
-      return true;
-    } catch (e) {
-      status = errorText(e);
-      await tick();
-      segmentList?.restore();
-      return false;
-    }
+  let offsetField = $state<HTMLInputElement | null>(null);
+
+  /** Edits run one after another, so closing or exporting can wait for all of them. */
+  let saving: Promise<unknown> = Promise.resolve();
+
+  function edit(change: Record<string, unknown>): Promise<boolean> {
+    if (!view || locked) return Promise.resolve(false);
+    const path = view.path;
+    const done = saving.then(async () => {
+      try {
+        update(await invoke<View>('edit', { path, edit: change }));
+        return true;
+      } catch (e) {
+        status = errorText(e);
+        await tick();
+        segmentList?.restore();
+        return false;
+      }
+    });
+    saving = done;
+    return done;
   }
 
   async function setTab(next: 'segments' | 'text') {
@@ -636,7 +650,7 @@
       <div class="review">
         <label class="offset small" title={t.offsetHint}>
           {t.offset}
-          <input class="field" type="number" step="100" disabled={!view?.segments.length || locked} value={view?.offset_ms ?? 0}
+          <input bind:this={offsetField} class="field" type="number" step="100" disabled={!view?.segments.length || locked} value={view?.offset_ms ?? 0}
             onchange={(e) => edit({ kind: 'offset', ms: Math.round(Number(e.currentTarget.value) || 0) })} />
         </label>
         <Button label={t.needsReview} disabled={!view?.segments.length || locked} onclick={async () => { await flush(); edit({ kind: 'needs_review' }); }} />
@@ -683,6 +697,11 @@
 {/if}
 
 <style>
+  /* Korean wraps between words, not inside them. */
+  :global(#app) {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
   .columns {
     flex: 1;
     min-height: 0;

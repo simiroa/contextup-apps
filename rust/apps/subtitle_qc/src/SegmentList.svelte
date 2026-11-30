@@ -40,8 +40,19 @@
     if (seek) onseek(segments[index].start);
   }
 
-  function commit(kind: 'text' | 'start' | 'end', index: number, input: HTMLInputElement | HTMLTextAreaElement, before: string) {
-    if (input.value !== before) onedit({ kind, index, value: input.value });
+  type Field = HTMLInputElement | HTMLTextAreaElement;
+  type Kind = 'text' | 'start' | 'end';
+
+  /** Send a changed field once; `data-value` stays what the document holds. */
+  function commit(input: Field) {
+    if (input.value === input.dataset.value || input.value === input.dataset.sent) return;
+    input.dataset.sent = input.value;
+    onedit({ kind: input.dataset.kind as Kind, index: Number(input.dataset.row), value: input.value });
+  }
+
+  /** Every changed field, whether or not it ever lost focus: an unfocused window sends no blur. */
+  export function commitAll() {
+    list?.querySelectorAll<Field>('[data-kind]').forEach(commit);
   }
 
   function onkey(event: KeyboardEvent) {
@@ -53,7 +64,10 @@
 
   /** Put an edited value back when the change was refused. */
   export function restore() {
-    list?.querySelectorAll<HTMLInputElement>('[data-value]').forEach((field) => (field.value = field.dataset.value ?? ''));
+    list?.querySelectorAll<Field>('[data-kind]').forEach((field) => {
+      field.value = field.dataset.value ?? '';
+      delete field.dataset.sent;
+    });
   }
 </script>
 
@@ -72,10 +86,12 @@
               aria-label="{kind === 'start' ? t.start : t.end} {index + 1}"
               value={clock(value as number)}
               data-value={clock(value as number)}
+              data-kind={kind}
+              data-row={index}
               {disabled}
               onfocus={() => (selected = index)}
               onkeydown={onkey}
-              onblur={(e) => commit(kind as 'start' | 'end', index, e.currentTarget, clock(value as number))}
+              onblur={(e) => commit(e.currentTarget)}
             />
           {/each}
         </div>
@@ -85,10 +101,12 @@
             aria-label="{t.line} {index + 1}"
             value={segment.text}
             data-value={segment.text}
+            data-kind="text"
+            data-row={index}
             {disabled}
             onfocus={() => (selected = index)}
             onkeydown={onkey}
-            onblur={(e) => commit('text', index, e.currentTarget, segment.text)}
+            onblur={(e) => commit(e.currentTarget)}
           ></textarea>
           {#if segment.review_flags.length}
             <div class="flags">

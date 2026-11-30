@@ -219,6 +219,9 @@ fn apply(document: &mut Document, edit: Edit) -> Result<()> {
         Edit::Start { index, value } => {
             let time = document::parse_timestamp(&value).ok_or_else(|| Error::new("bad_time", value))?;
             let segment = &mut document.segments[index];
+            if (segment.start - time).abs() < 0.0005 {
+                return Ok(()); // unchanged: an approved transcript stays approved
+            }
             segment.start = time;
             if segment.end < segment.start {
                 std::mem::swap(&mut segment.start, &mut segment.end);
@@ -227,6 +230,9 @@ fn apply(document: &mut Document, edit: Edit) -> Result<()> {
         Edit::End { index, value } => {
             let time = document::parse_timestamp(&value).ok_or_else(|| Error::new("bad_time", value))?;
             let segment = &mut document.segments[index];
+            if (segment.end - time).abs() < 0.0005 {
+                return Ok(());
+            }
             segment.end = time;
             if segment.end < segment.start {
                 std::mem::swap(&mut segment.start, &mut segment.end);
@@ -535,6 +541,9 @@ mod tests {
         assert_eq!(app.edit(&audio, Edit::Start { index: 9, value: "1".into() }).unwrap_err().code, "no_segment");
         assert_eq!(app.edit(&audio, Edit::Merge { index: 1 }).unwrap_err().code, "cannot_merge");
         assert_eq!(app.edit(&audio, Edit::Transcript { text: " \n ".into() }).unwrap_err().code, "empty_transcript");
+        app.edit(&audio, Edit::Approve).unwrap();
+        let same = app.edit(&audio, Edit::End { index: 1, value: "00:00:03.200".into() }).unwrap();
+        assert_eq!(same.status, Status::Approved, "the same value changes nothing");
         let view = app.edit(&audio, Edit::Insert { at: 0.0 }).unwrap();
         assert_eq!(view.segments.len(), 3);
         assert_eq!(view.segments[0].text, "");
