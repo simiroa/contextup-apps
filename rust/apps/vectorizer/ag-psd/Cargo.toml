@@ -1,0 +1,20 @@
+# Vendored copy of ag-psd 0.3.0 with a local fix; see VENDORED.md.
+[package]
+name = "ag-psd"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Read and write Adobe Photoshop (.psd/.psb) files (vendored for the vectorizer app)"
+license = "MIT"
+publish = false
+
+[lib]
+name = "ag_psd"
+path = "src/lib.rs"
+# Cargo makes this path dependency a workspace member. Its in-source tests need fixture files that
+# the published crate does not ship, so `cargo test --workspace` must not build or run them.
+test = false
+doctest = false
+
+[dependencies]
+flate2 = "1"
