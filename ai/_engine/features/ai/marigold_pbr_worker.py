@@ -55,7 +55,8 @@ class ChildJob(QThread):
                 except ValueError:
                     event = None
                 if not isinstance(event, dict):
-                    print(line)
+                    # Kept for the error text only. Never echo it: the hub may give this
+                    # process a stdout that fails or blocks.
                     tail.append(line)
                     continue
                 message = str(event.get("message", ""))
@@ -65,6 +66,7 @@ class ChildJob(QThread):
                     self.progress.emit(message, event.get("percent"))
             code = self._process.wait()
         except Exception as exc:
+            self._kill_tree()  # an unread child would stall and keep the GPU memory
             self.ended.emit(False, f"Launch error: {exc}")
             return
         if code == 0 and not error:
@@ -76,7 +78,10 @@ class ChildJob(QThread):
         """Kill the child and everything it started (a venv python.exe starts a second process)."""
         with self._lock:
             self.cancelled = True
-            process = self._process
+        self._kill_tree()
+
+    def _kill_tree(self) -> None:
+        process = self._process
         if process is None or process.poll() is not None:
             return
         if os.name == "nt":
