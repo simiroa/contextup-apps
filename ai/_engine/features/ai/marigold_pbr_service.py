@@ -1,38 +1,20 @@
 from __future__ import annotations
 
-import json
 import os
-import subprocess
+import shutil
 import sys
-from dataclasses import asdict
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from features.ai.marigold_pbr_state import MarigoldPBRState, InputAsset
+from features.ai.standalone import marigold_models
 from core.paths import TOOLS_DIR
 from core.settings import load_settings
-from shared._engine.runtime.subprocess_runner import CREATE_NO_WINDOW
 
 
-MARIGOLD_REPOS = (
-    "prs-eth/marigold-depth-v1-1",
-    "prs-eth/marigold-normals-v1-1",
-    "prs-eth/marigold-iid-appearance-v1-1",
-)
-
-
-def _marigold_models_cached() -> bool:
-    """True when all three Marigold repos have a snapshot in the Hugging Face cache that
-    standalone/marigold_inference.py and setup/download_models.py use. That cache is set
-    by utils/paths.configure_caches (setdefault, so an existing env var wins). Checked by
-    path only, so the GUI never imports torch or huggingface_hub."""
-    engine_dir = Path(__file__).resolve().parents[2]
-    hub_cache = Path(os.environ.get("HUGGINGFACE_HUB_CACHE") or engine_dir / "resources" / "cache" / "hf" / "hub")
-    for repo in MARIGOLD_REPOS:
-        snapshots = hub_cache / ("models--" + repo.replace("/", "--")) / "snapshots"
-        if not snapshots.is_dir() or not any(snapshots.iterdir()):
-            return False
-    return True
+MAP_KEYS = ("gen_depth", "gen_normal", "gen_albedo", "gen_roughness", "gen_metallicity", "gen_orm")
+_STAGING_PREFIX = ".marigold_tmp_"
 
 
 class MarigoldPBRService:
@@ -132,26 +114,13 @@ class MarigoldPBRService:
             return None
         return self.state.input_assets[0].path.parent
 
+    def _fp16(self) -> bool:
+        return bool(self.state.parameter_values.get("fp16"))
+
     def probe_runtime(self) -> tuple[str, str]:
-        if _marigold_models_cached():
+        if marigold_models.all_cached(self._fp16()):
             return ("Marigold models ready.", "ready")
         return ("Models download on first run (several GB).", "warning")
-
-    def download_models(self, progress_callback=None) -> tuple[bool, str]:
-        if progress_callback:
-            progress_callback("Starting model download process...")
-        
-        setup_script = Path(__file__).resolve().parents[2] / "setup" / "download_models.py"
-        python_exe = self._resolve_python()
-
-        args = [python_exe, str(setup_script), "--marigold"]
-        try:
-            result = subprocess.run(args, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
-            if result.returncode != 0:
-                return False, f"Download failed: {result.stderr or result.stdout}"
-            return True, "Models installed successfully."
-        except Exception as e:
-            return False, f"Failed to start download: {e}"
 
     def reveal_output_dir(self) -> None:
         path = self.resolve_output_dir()
@@ -161,23 +130,36 @@ class MarigoldPBRService:
         if os.name == "nt":
             os.startfile(path)
 
-    def run_workflow(self, progress_callback=None) -> tuple[bool, str, Path | None]:
-        if not self.state.input_assets:
-            return False, "Add an image first.", None
-        
-        params = self.state.parameter_values
-        essential_maps = ["gen_depth", "gen_normal", "gen_albedo", "gen_roughness", "gen_metallicity", "gen_orm"]
-        if not any(params.get(m, False) for m in essential_maps):
-            return False, "Select at least one map to generate.", None
+    def _int_param(self, key: str) -> int:
+        """A whole number inside the field's range; the default when the text is not one."""
+        item = next(i for section in self._ui_definition for i in section["items"] if i["key"] == key)
+        try:
+            value = int(str(self.state.parameter_values.get(key, item["default"])).strip())
+        except ValueError:
+            value = item["default"]
+        return min(max(value, item["min"]), item["max"])
 
-        inference_script = Path(__file__).resolve().parent / "standalone" / "marigold_inference.py"
-        python_exe = self._resolve_python()
-        
-        asset = self.state.input_assets[0]
-        if progress_callback:
-            progress_callback(f"Generating PBR maps for {asset.path.name}...")
-                
-        args = [python_exe, str(inference_script), str(asset.path)]
+    def check_run(self) -> str | None:
+        """Why a run cannot start, or None."""
+        if not self.state.input_assets:
+            return "Add an image first."
+        if not self.state.input_assets[0].path.is_file():
+            return "The image no longer exists."
+        if not any(self.state.parameter_values.get(key) for key in MAP_KEYS):
+            return "Select at least one map to generate."
+        return None
+
+    def download_command(self) -> list[str]:
+        script = Path(__file__).resolve().parents[2] / "setup" / "download_models.py"
+        args = [self._resolve_python(), str(script), "--marigold"]
+        if self._fp16():
+            args.append("--fp16")
+        return args
+
+    def inference_command(self, out_dir: Path) -> list[str]:
+        params = self.state.parameter_values
+        script = Path(__file__).resolve().parent / "standalone" / "marigold_inference.py"
+        args = [self._resolve_python(), str(script), str(self.state.input_assets[0].path), "--out_dir", str(out_dir)]
         if params.get("gen_depth"): args.append("--depth")
         if params.get("gen_normal"): args.append("--normal")
         if params.get("gen_albedo"): args.append("--albedo")
@@ -186,23 +168,29 @@ class MarigoldPBRService:
         if params.get("gen_orm"): args.append("--orm")
         if params.get("flip_y"): args.append("--flip_y")
         if params.get("invert_rough"): args.append("--invert_roughness")
-        
-        res = params.get("processing_res", "768")
-        if res != "Native": args.extend(["--res", str(res)])
-        args.extend(["--ensemble", str(params.get("ensemble", 1))])
-        args.extend(["--steps", str(params.get("steps", 10))])
-        if params.get("fp16"): args.append("--fp16")
 
-        try:
-            result = subprocess.run(args, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
-            if result.returncode != 0:
-                return False, f"Inference failed: {result.stderr or result.stdout}", None
-        except Exception as e:
-            return False, f"Launch error: {e}", None
+        res = str(params.get("processing_res", "768"))
+        args.extend(["--res", "0" if res == "Native" else res])
+        args.extend(["--ensemble", str(self._int_param("ensemble"))])
+        args.extend(["--steps", str(self._int_param("steps"))])
+        if self._fp16(): args.append("--fp16")
+        return args
 
-        if self.state.output_options.open_folder_after_run:
-            self.reveal_output_dir()
-        return True, "Successfully generated PBR maps.", self.resolve_output_dir()
+    def create_staging_dir(self) -> Path:
+        """A run writes here, beside the source image, so a cancelled or failed run leaves
+        no half set of maps and never overwrites earlier ones."""
+        return Path(tempfile.mkdtemp(prefix=_STAGING_PREFIX, dir=self.state.input_assets[0].path.parent))
+
+    @staticmethod
+    def publish_outputs(staging: Path) -> int:
+        maps = sorted(staging.glob("*.png"))
+        for path in maps:
+            os.replace(path, staging.parent / path.name)
+        return len(maps)
+
+    @staticmethod
+    def discard_staging(staging: Path) -> None:
+        shutil.rmtree(staging, ignore_errors=True)
 
     def _resolve_python(self) -> str:
         settings = load_settings()
