@@ -18,12 +18,16 @@ const THUMB_SIDE: u32 = 480;
 const VIEW_SIDE: u32 = 1400;
 /// Two readings that agree less than this are marked.
 const AGREEMENT: f64 = 0.97;
+/// How often to ask where the model is while a page is read.
+const WATCH: std::time::Duration = std::time::Duration::from_millis(if cfg!(test) { 20 } else { 3000 });
 
 #[derive(Default)]
 struct State {
     job: Option<Job>,
     lock: Option<Lock>,
     settings: Settings,
+    /// (id, name, pages) of every batch; reading them all on each change would be slow.
+    jobs: Vec<(String, String, usize)>,
     running: bool,
     /// Seconds and pages of this run, for the time left.
     spent: (f64, u32),
@@ -162,7 +166,7 @@ fn read_page(settings: &Settings, page: &Page, cancel: &AtomicBool) -> Result<Ve
 impl Desk {
     pub fn new(data_dir: &Path, changed: impl Fn() + Send + Sync + 'static) -> Arc<Self> {
         let store = Store::new(data_dir);
-        let state = State { settings: store.settings(), ..Default::default() };
+        let state = State { settings: store.settings(), jobs: store.list(), ..Default::default() };
         Arc::new(Self { store, state: Mutex::new(state), wake: Condvar::new(), cancel: AtomicBool::new(false), changed: Box::new(changed) })
     }
 
@@ -193,8 +197,8 @@ impl Desk {
     }
 
     pub fn view(&self) -> View {
-        let jobs = self.store.list().into_iter().map(|(id, name, pages)| JobEntry { id, name, pages }).collect();
         let state = self.state();
+        let jobs = state.jobs.iter().cloned().map(|(id, name, pages)| JobEntry { id, name, pages }).collect();
         let waiting = state.job.as_ref().map_or(0, |j| j.pages.iter().filter(|p| matches!(p.status, Status::Waiting | Status::Reading)).count());
         let seconds_left = (state.running && state.spent.1 > 0).then(|| (state.spent.0 / f64::from(state.spent.1) * waiting as f64) as u64);
         View {
@@ -285,7 +289,23 @@ impl Desk {
         }
         (self.changed)();
         let started = Instant::now();
-        let result = read_page(&settings, &page, &self.cancel);
+        // A model on the processor takes minutes for the first page: say so while it works.
+        let (finished, watching) = std::sync::mpsc::channel::<()>();
+        let engine = &settings.engine;
+        let result = std::thread::scope(|scope| {
+            scope.spawn(move || {
+                while watching.recv_timeout(WATCH) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                    if let Some(found) = engine::placement(engine) {
+                        self.state().placement = Some(found);
+                        (self.changed)();
+                        break;
+                    }
+                }
+            });
+            let result = read_page(&settings, &page, &self.cancel);
+            drop(finished);
+            result
+        });
         let seconds = started.elapsed().as_secs_f64();
         let placement = result.as_ref().ok().and_then(|_| engine::placement(&settings.engine));
 
@@ -328,7 +348,7 @@ impl Desk {
             state.spent.0 += seconds;
             state.spent.1 += 1;
             state.failures = 0;
-            state.placement = placement;
+            state.placement = placement.or(state.placement);
         }
         if failed {
             state.failures += 1;
@@ -407,6 +427,7 @@ impl Desk {
             job.pages.push(page);
         }
         self.save(job);
+        state.jobs = self.store.list();
         drop(state);
         self.touch();
         Ok(skipped)
@@ -424,6 +445,7 @@ impl Desk {
         state.problem = None;
         state.job = Some(job);
         state.lock = Some(lock);
+        state.jobs = self.store.list();
         drop(state);
         self.touch();
         Ok(())
@@ -489,10 +511,23 @@ impl Desk {
                     f.corners = picture::turn_corners(f.corners);
                 }
             });
-            // The thumbnail and the spread guess are made again for the turned picture.
+            // The thumbnail is made again for the turned picture.
             let _ = std::fs::remove_file(self.store.thumb(&job_id, page.id));
-            page.prepared = true;
         });
+        // So is the guess about two pages: a book is often photographed sideways.
+        for &id in ids {
+            let Ok((_, _, page)) = self.page(id) else { continue };
+            let Ok(found) = picture::respread(&page) else { continue };
+            self.edit(&[id], |target| {
+                target.seen.two = found.two;
+                target.seen.maybe_two = found.maybe;
+                target.fix.split_x = found.x;
+                target.flags.retain(|f| f != "maybe_two");
+                if found.maybe {
+                    target.flags.push("maybe_two".into());
+                }
+            });
+        }
     }
 
     pub fn remove(&self, ids: &[u32]) {
@@ -501,6 +536,7 @@ impl Desk {
         // Markdown already written stays in the output folder.
         job.pages.retain(|p| !ids.contains(&p.id));
         self.save(job);
+        state.jobs = self.store.list();
         drop(state);
         self.touch();
     }
@@ -802,6 +838,58 @@ mod tests {
         desk.start().unwrap();
         run(&desk);
         assert!(pages.join("p0001.md").is_file() && !pages.join("p0001-1.md").exists());
+    }
+
+    #[test]
+    fn a_model_on_the_processor_is_reported_while_the_first_page_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        // Answers "where is the model" at once and takes two seconds over the page.
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let mut reader = BufReader::new(stream);
+                    let (mut head, mut length) = (String::new(), 0);
+                    loop {
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                            break;
+                        }
+                        if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                            length = n.trim().parse().unwrap_or(0);
+                        }
+                        head.push_str(&line);
+                    }
+                    let mut sent = vec![0; length];
+                    let _ = reader.read_exact(&mut sent);
+                    let body = if head.starts_with("GET /api/ps") {
+                        r#"{"models":[{"name":"m","size":10,"size_vram":0}]}"#.to_string()
+                    } else if head.starts_with("GET /api/tags") {
+                        r#"{"models":[{"name":"m","capabilities":["vision"]}]}"#.to_string()
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                        format!("{}\n{}\n", r#"{"message":{"content":"x"},"done":false}"#, r#"{"done":true}"#)
+                    };
+                    let reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                    let _ = reader.get_mut().write_all(reply.as_bytes());
+                });
+            }
+        });
+        let desk = desk(dir.path(), url);
+        desk.add(&[picture_file(dir.path(), "a.png")], true).unwrap();
+        run(&desk);
+        desk.start().unwrap();
+        let worker = Arc::clone(&desk);
+        let reading = std::thread::spawn(move || worker.step());
+        let mut seen = false;
+        for _ in 0..75 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let view = desk.view();
+            seen |= view.placement == Some("cpu") && view.job.unwrap().pages[0].status == Status::Reading;
+        }
+        reading.join().unwrap();
+        assert!(seen);
     }
 
     #[test]

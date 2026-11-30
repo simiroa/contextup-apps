@@ -154,6 +154,12 @@ pub fn jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>> {
     Ok(out.into_inner())
 }
 
+/// The guess about two pages, made again after the fix changed.
+pub fn respread(page: &Page) -> Result<spread::Spread> {
+    let whole = corrected(shrink(source(page)?, 900), &page.fix)?;
+    Ok(spread::find(&imageops::grayscale(&whole)))
+}
+
 /// All four corners left of the middle, or all right of it.
 fn one_side(corners: &geometry::Quad) -> bool {
     corners.iter().all(|c| c[0] < 0.55) || corners.iter().all(|c| c[0] > 0.45)
