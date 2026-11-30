@@ -108,6 +108,11 @@ rust/
 - 문서는 이 컴퓨터 밖으로 보내지 않는다: 서버 주소는 loopback만, Ollama 클라우드 모델은 목록과 요청에서 뺀다. 이 규칙을 풀지 말 것.
 - 읽은 결과를 "확실함"으로 표시하지 않는다. 모델은 틀린 글자를 그럴듯하게 채운다.
 - 펼친 책에서 모서리 검출이 한 쪽만 잡으면 다른 쪽이 사라진다. 검출 영역이 한쪽에 치우치면 자르지 않는다(`picture::look`).
-- PDF 렌더링과 기본 OCR은 Windows 내장 API(`winrt.rs`)라 받을 파일이 없다. PDF의 글자 층은 쓰지 않는다.
+- 어떤 모델도 필수가 아니다. `catalog.rs`가 안내 화면의 목록과 내려받기를 맡는다. 사용자가 누를 때만, 고정 URL과 SHA-256으로 받는다. 새 모델을 목록에 넣으려면 같은 시험(`doc_extract_test\bench`)을 돌려 안내 문구를 실측으로 쓴다.
+- `ppocr.rs`는 `pure-onnx-ocr`(순수 Rust, DLL 없음)로 PP-OCR을 돌린다. 검출 설정을 낮추지 말 것(줄을 통째로 빠뜨린다). 읽기 순서는 `order()`.
+- PaddleOCR-VL은 짧은 작업 지시문만 알아듣는다. 앱은 `OCR:`만 보내며 표는 줄 글이 된다. 표는 `Table Recognition:`으로 `<fcel>` 표기를 받는데, 어느 쪽이 표인지 아는 방법(레이아웃 분석)이 생기면 그때 변환을 넣는다.
+- 보류: PP-OCR로 단을 나눠 PaddleOCR-VL에 넘기는 조합. 실제 스캔이 생기면 재고 정한다.
+- PDF 렌더링과 Windows OCR은 Windows 내장 API(`winrt.rs`)라 받을 파일이 없다. PDF의 글자 층은 쓰지 않는다.
+- 실제 PP-OCR 시험: `SCANDESK_PPOCR=<모델 폴더> cargo test --release -p scan_desk real_ppocr -- --ignored --nocapture`.
 - 실제 PDF·엔진 시험: `SCANDESK_INPUT=<파일> SCANDESK_ENGINE=windows:ko|ollama:<모델> cargo test -p scan_desk real_engines -- --ignored --nocapture`.
 

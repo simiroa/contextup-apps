@@ -11,7 +11,9 @@
   const pages = $derived(view.job?.pages ?? []);
   const left = $derived(pages.filter((p) => p.status !== 'done').length);
   const unchecked = $derived(pages.filter(needsCheck).length);
-  const canAsk = $derived(view.settings.engine.kind !== 'windows');
+  const canAsk = $derived(
+    (view.settings.engine.kind === 'ollama' || view.settings.engine.kind === 'openai') && !/paddleocr-vl/i.test(view.settings.engine.model),
+  );
 
   async function run() {
     written = '';

@@ -144,6 +144,8 @@ pub enum EngineKind {
     Openai,
     /// The OCR built into Windows.
     Windows,
+    /// PaddleOCR on the processor, inside this app (models downloaded on request).
+    Ppocr,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]

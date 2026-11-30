@@ -1,10 +1,12 @@
 // No console window in release builds; the hub still captures stderr through its pipes.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod catalog;
 mod desk;
 mod engine;
 mod model;
 mod picture;
+mod ppocr;
 mod spread;
 mod store;
 mod tidy;
@@ -12,6 +14,7 @@ mod window;
 mod winrt;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use ctx_app::HubEnv;
@@ -20,13 +23,107 @@ use tauri::ipc::Response;
 use tauri::{Emitter, Manager, State};
 
 use desk::{Desk, Text, View};
-use model::{Engine, Fix, Problem, Settings, Split};
+use model::{Engine, EngineKind, Fix, Problem, Settings, Split};
 
 const APP_ID: &str = "scan_desk";
 
 struct App {
     env: HubEnv,
     desk: Arc<Desk>,
+    /// One download at a time.
+    downloading: Arc<AtomicBool>,
+    stop_download: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Progress {
+    id: &'static str,
+    done: u64,
+    total: u64,
+    /// Set on the last message: null when it worked.
+    finished: bool,
+    problem: Option<Problem>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Offer {
+    #[serde(flatten)]
+    choice: catalog::Choice,
+    installed: bool,
+    /// The program it needs does not answer.
+    unavailable: Option<Problem>,
+}
+
+/// The guide's choices with what is already here.
+#[tauri::command]
+async fn offers(app: Shared<'_>) -> Result<Vec<Offer>, Problem> {
+    work(&app, |_| {
+        let ollama = engine::health(&Engine { kind: EngineKind::Ollama, ..Default::default() });
+        let windows = engine::health(&Engine { kind: EngineKind::Windows, ..Default::default() });
+        // "Ollama runs but has no model yet" is not a reason to hide the download button.
+        let ollama_missing = ollama.problem.clone().filter(|p| p.kind != "no_vision_model");
+        Ok(catalog::CHOICES
+            .iter()
+            .map(|&choice| {
+                let (installed, unavailable) = match choice.kind {
+                    EngineKind::Ppocr => (catalog::installed(&catalog::folder(), &catalog::PPOCR_FILES), None),
+                    EngineKind::Windows => (windows.problem.is_none(), windows.problem.clone()),
+                    _ => (ollama.models.iter().any(|m| m == choice.model), ollama_missing.clone()),
+                };
+                Offer { choice, installed, unavailable }
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Start fetching one choice; progress arrives as "download" events.
+#[tauri::command]
+fn download(app: Shared, window: tauri::AppHandle, id: String) -> Result<(), Problem> {
+    let choice = *catalog::CHOICES.iter().find(|c| c.id == id && c.size > 0).ok_or_else(|| Problem::new("download", "unknown choice"))?;
+    if app.downloading.swap(true, Ordering::SeqCst) {
+        return Err(Problem::new("one_download", ""));
+    }
+    app.stop_download.store(false, Ordering::SeqCst);
+    let (busy, stop) = (Arc::clone(&app.downloading), Arc::clone(&app.stop_download));
+    std::thread::spawn(move || {
+        let last = std::sync::Mutex::new((std::time::Instant::now(), 0));
+        let progress = |done: u64, total: u64| {
+            let mut last = last.lock().expect("progress lock");
+            // A few updates a second are enough.
+            if last.0.elapsed().as_millis() >= 250 || done >= total {
+                *last = (std::time::Instant::now(), done);
+                let _ = window.emit("download", Progress { id: choice.id, done, total, finished: false, problem: None });
+            }
+        };
+        let result = match choice.kind {
+            EngineKind::Ppocr => catalog::fetch(&catalog::folder(), &catalog::PPOCR_FILES, &stop, progress),
+            _ => engine::pull("", choice.model, &stop, progress),
+        };
+        busy.store(false, Ordering::SeqCst);
+        if let Err(problem) = &result {
+            log::warn!("download of {}: {} {}", choice.id, problem.kind, problem.detail);
+        }
+        let _ = window.emit("download", Progress { id: choice.id, done: 0, total: 0, finished: true, problem: result.err() });
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_download(app: Shared) {
+    app.stop_download.store(true, Ordering::SeqCst);
+}
+
+/// Delete the files this app downloaded. Ollama models belong to Ollama and are left alone.
+#[tauri::command]
+async fn delete_downloaded(app: Shared<'_>) -> Result<(), Problem> {
+    work(&app, |d| {
+        d.pause();
+        catalog::remove(&catalog::folder(), &catalog::PPOCR_FILES).map_err(|e| Problem::new("file", e))
+    })
+    .await
 }
 
 type Shared<'a> = State<'a, App>;
@@ -195,6 +292,8 @@ fn main() {
     log::info!("starting v{}", env!("CARGO_PKG_VERSION"));
     let initial: Vec<PathBuf> = std::env::args_os().skip(1).filter(|a| !a.is_empty()).map(PathBuf::from).collect();
     let data_dir = env.data_dir();
+    // The hub's shared model cache when it gives one; either way updates keep the files.
+    catalog::set_folder(env.model_cache_dir.as_ref().map_or_else(|| data_dir.join("models"), |cache| cache.join("scan_desk")));
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
@@ -213,7 +312,7 @@ fn main() {
                 }
             });
             desk.start_worker();
-            app.manage(App { env, desk });
+            app.manage(App { env, desk, downloading: Arc::default(), stop_download: Arc::default() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -236,7 +335,11 @@ fn main() {
             page_text,
             save_text,
             tidy_up,
-            open_output
+            open_output,
+            offers,
+            download,
+            cancel_download,
+            delete_downloaded
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");

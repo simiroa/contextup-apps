@@ -6,11 +6,12 @@
   import { AppFrame, Button, ProgressBar } from '@contextup/web-shell';
   import EngineDialog from './EngineDialog.svelte';
   import FixStep from './FixStep.svelte';
+  import Guide from './Guide.svelte';
   import ReviewStep from './ReviewStep.svelte';
   import ScanStep from './ScanStep.svelte';
   import TidyStep from './TidyStep.svelte';
   import { explain, stringsFor } from './strings';
-  import { needsCheck, preferred, type Health, type Page, type Problem, type Settings, type View } from './types';
+  import { needsCheck, type Health, type Page, type Problem, type Settings, type View } from './types';
 
   type Step = 'fix' | 'scan' | 'review' | 'tidy';
   const EXTENSIONS = ['png', 'jpg', 'jpeg', 'bmp', 'webp', 'pdf'];
@@ -25,6 +26,7 @@
   let message = $state('');
   let health = $state<Health | null>(null);
   let engineOpen = $state(false);
+  let guideOpen = $state(false);
   let scrollTop = $state(0);
   let trayHeight = $state(400);
 
@@ -61,15 +63,18 @@
     }
   }
 
-  async function checkEngine() {
+  /** Nothing is picked for the user: until they choose, the guide is offered. */
+  const unchosen = (s: Settings) => (s.engine.kind === 'ollama' || s.engine.kind === 'openai') && !s.engine.model;
+
+  async function checkEngine(first = false) {
     if (!view) return;
     const settings = $state.snapshot(view.settings) as Settings;
-    health = await invoke<Health>('engine_health', { engine: settings.engine });
-    // First run: pick a model that is there.
-    if (!settings.engine.model && health.models.length) {
-      settings.engine.model = preferred(health.models, settings.engine.kind);
-      await saveSettings(settings);
+    if (unchosen(settings)) {
+      health = null;
+      if (first) guideOpen = true;
+      return;
     }
+    health = await invoke<Health>('engine_health', { engine: settings.engine });
   }
 
   async function saveSettings(settings: Settings) {
@@ -80,12 +85,6 @@
     } catch (e) {
       fail(e);
     }
-  }
-
-  async function useWindows() {
-    const found = await invoke<Health>('engine_health', { engine: { kind: 'windows', model: '', url: '' } });
-    if (found.problem) return fail(found.problem);
-    await saveSettings({ engine: { kind: 'windows', model: preferred(found.models, 'windows'), url: '' }, second: null });
   }
 
   async function add(paths: string[], newBatch: boolean) {
@@ -107,6 +106,10 @@
   }
 
   async function toggle() {
+    if (!view?.running && view && unchosen(view.settings)) {
+      guideOpen = true;
+      return;
+    }
     try {
       if (view?.running) await invoke('pause');
       else {
@@ -160,7 +163,7 @@
     t = stringsFor(info.lang);
     manual = info.manual;
     await refresh();
-    await checkEngine();
+    await checkEngine(true);
   });
 </script>
 
@@ -179,18 +182,17 @@
         </select>
       {/if}
       <Button label={t.newBatch} onclick={() => pick(false, true)} />
-      <button class="engine" onclick={() => (engineOpen = true)}>
-        <span class="lamp" class:bad={engineProblem} class:warn={view.placement === 'cpu' || view.placement === 'part'}></span>
-        {view.settings.engine.kind === 'windows' ? t.windowsOcr : view.settings.engine.model || t.engineSettings}
+      <button class="engine" onclick={() => (guideOpen = true)}>
+        <span class="lamp" class:none={unchosen(view.settings)} class:bad={engineProblem} class:warn={view.placement === 'cpu' || view.placement === 'part'}></span>
+        {view.settings.engine.kind === 'windows' ? t.windowsOcr : view.settings.engine.kind === 'ppocr' ? t.ppocr : view.settings.engine.model || t.guide}
       </button>
     </div>
 
     {#if engineProblem}
       <div class="banner error" role="alert">
-        <span class="grow">{explain(t, engineProblem)} {view.settings.engine.kind !== 'windows' ? t.windowsLimit : ''}</span>
-        <Button label={t.recheck} onclick={checkEngine} />
-        <Button label={t.engineSettings} onclick={() => (engineOpen = true)} />
-        {#if view.settings.engine.kind !== 'windows'}<Button label={t.useWindows} onclick={useWindows} />{/if}
+        <span class="grow">{explain(t, engineProblem)}</span>
+        <Button label={t.recheck} onclick={() => checkEngine()} />
+        <Button label={t.guide} onclick={() => (guideOpen = true)} />
       </div>
     {:else if view.placement === 'cpu' || view.placement === 'part'}
       <div class="banner warning" role="alert">
@@ -256,6 +258,23 @@
     <Button label={view?.running ? t.pause : t.start} role="primary" disabled={!view?.running && (!pages.length || done === pages.length)} onclick={toggle} />
   {/snippet}
 </AppFrame>
+
+{#if guideOpen && view}
+  <Guide
+    {t}
+    settings={view.settings}
+    {say}
+    onclose={() => (guideOpen = false)}
+    onsettings={() => {
+      guideOpen = false;
+      engineOpen = true;
+    }}
+    onuse={(engine) => {
+      guideOpen = false;
+      saveSettings({ engine, second: view!.settings.second });
+    }}
+  />
+{/if}
 
 {#if engineOpen && view}
   <EngineDialog
@@ -328,6 +347,9 @@
     flex: none;
     border-radius: 50%;
     background: var(--success-fore);
+  }
+  .lamp.none {
+    background: var(--text-tertiary);
   }
   .lamp.warn {
     background: var(--warning-fore);

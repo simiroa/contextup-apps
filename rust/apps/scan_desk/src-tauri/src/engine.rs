@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::model::{Engine, EngineKind, Problem};
-use crate::winrt;
+use crate::{catalog, ppocr, winrt};
 
 const OLLAMA_URL: &str = "http://127.0.0.1:11434";
 const OPENAI_URL: &str = "http://127.0.0.1:1234";
@@ -27,6 +27,14 @@ pub const PAGE_PROMPT: &str = "Transcribe this scanned page into Markdown. Copy 
 language and spelling; never translate, correct, summarize or add anything. Keep page numbers and running headers \
 where they are. Follow the natural reading order (multi-column: left column first; vertical text: right to left). \
 Use # for headings and Markdown tables for tables. Output only the transcription.";
+
+/// PaddleOCR-VL understands only its own short task names. With this one it gives plain lines,
+/// tables included.
+const PADDLE_PROMPT: &str = "OCR:";
+
+fn is_paddle(model: &str) -> bool {
+    model.to_ascii_lowercase().contains("paddleocr-vl")
+}
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Reading {
@@ -141,6 +149,9 @@ fn get(base: &str, path: &str) -> Result<Value, Problem> {
 pub fn health(engine: &Engine) -> Health {
     let listed = || -> Result<Vec<String>, Problem> {
         match engine.kind {
+            EngineKind::Ppocr => {
+                if catalog::installed(&catalog::folder(), &catalog::PPOCR_FILES) { Ok(vec!["ko".into()]) } else { Err(Problem::new("not_downloaded", "")) }
+            }
             EngineKind::Windows => {
                 let tags = winrt::ocr_languages();
                 if tags.is_empty() { Err(Problem::new("no_recognizer", "")) } else { Ok(tags) }
@@ -200,6 +211,41 @@ pub fn placement(engine: &Engine) -> Option<&'static str> {
     let model = running["models"].as_array()?.iter().find(|m| m["name"] == engine.model.as_str())?;
     let (size, vram) = (model["size"].as_u64()?, model["size_vram"].as_u64()?);
     Some(if vram == 0 { "cpu" } else if vram < size * 9 / 10 { "part" } else { "gpu" })
+}
+
+/// Ask Ollama to download a model. Ollama fetches it; the app only watches.
+pub fn pull(url: &str, model: &str, cancel: &AtomicBool, progress: impl Fn(u64, u64)) -> Result<(), Problem> {
+    let base = base(url, OLLAMA_URL)?;
+    let response = agent(Duration::from_secs(6 * 3600))
+        .post(format!("{base}/api/pull"))
+        .header("Content-Type", "application/json")
+        .send(json!({ "model": model, "stream": true }).to_string())
+        .map_err(|e| failure(e, &base))?;
+    let status = response.status().as_u16();
+    let reader = response.into_body().into_reader();
+    if status != 200 {
+        let mut text = String::new();
+        let _ = reader.take(MAX_STREAM).read_to_string(&mut text);
+        return Err(refusal(status, &text));
+    }
+    for line in BufReader::new(reader.take(MAX_STREAM)).lines() {
+        if cancel.load(Ordering::SeqCst) {
+            // Dropping the connection stops the pull; Ollama resumes it next time.
+            return Err(Problem::new("cancelled", ""));
+        }
+        let line = line.map_err(|e| Problem::new("download", e))?;
+        let Ok(chunk) = serde_json::from_str::<Value>(&line) else { continue };
+        if let Some(error) = chunk["error"].as_str() {
+            return Err(Problem::new("download", error));
+        }
+        if let (Some(done), Some(total)) = (chunk["completed"].as_u64(), chunk["total"].as_u64()) {
+            progress(done, total);
+        }
+        if chunk["status"] == "success" {
+            return Ok(());
+        }
+    }
+    Err(Problem::new("download", "the download ended early"))
 }
 
 /// Collect a streamed reply. `step` turns one line into (new text, finished, hit the limit).
@@ -271,12 +317,17 @@ pub fn ask(engine: &Engine, prompt: &str, jpeg: Option<&[u8]>, penalty: bool, ca
     if engine.model.is_empty() {
         return Err(Problem::new("no_model", ""));
     }
+    let paddle = is_paddle(&engine.model);
+    if paddle && jpeg.is_none() {
+        return Err(Problem::new("cannot_answer", &engine.model));
+    }
+    let prompt = if paddle { PADDLE_PROMPT } else { prompt };
     if is_remote(&json!({ "name": engine.model })) {
         return Err(Problem::new("not_local", &engine.model));
     }
     let picture = jpeg.map(|b| base64::engine::general_purpose::STANDARD.encode(b));
     let mut reading = match engine.kind {
-        EngineKind::Windows => return Err(Problem::new("engine_error", "Windows OCR cannot answer questions")),
+        EngineKind::Windows | EngineKind::Ppocr => return Err(Problem::new("cannot_answer", "")),
         EngineKind::Ollama => {
             let base = base(&engine.url, OLLAMA_URL)?;
             let mut message = json!({ "role": "user", "content": prompt });
@@ -287,7 +338,10 @@ pub fn ask(engine: &Engine, prompt: &str, jpeg: Option<&[u8]>, penalty: bool, ca
             if penalty {
                 options["repeat_penalty"] = json!(1.15);
             }
-            let body = json!({ "model": engine.model, "messages": [message], "stream": true, "think": false, "options": options });
+            let mut body = json!({ "model": engine.model, "messages": [message], "stream": true, "options": options });
+            if !paddle {
+                body["think"] = json!(false);
+            }
             let response = agent(REPLY_TIMEOUT).post(format!("{base}/api/chat")).header("Content-Type", "application/json").send(body.to_string());
             stream(response, &base, cancel, ollama_step)?
         }
@@ -318,6 +372,14 @@ pub fn read(engine: &Engine, jpeg: &[u8], penalty: bool, cancel: &AtomicBool) ->
         let language = if engine.model.is_empty() { winrt::ocr_languages().into_iter().next().unwrap_or_default() } else { engine.model.clone() };
         let text = winrt::ocr(jpeg, &language).map_err(|e| Problem::new("no_recognizer", e))?;
         return Ok(Reading { text: text.trim().to_string(), ..Default::default() });
+    }
+    if engine.kind == EngineKind::Ppocr {
+        let folder = catalog::folder();
+        if !catalog::installed(&folder, &catalog::PPOCR_FILES) {
+            return Err(Problem::new("not_downloaded", ""));
+        }
+        let text = ppocr::read(&folder, jpeg).map_err(|e| Problem::new("engine_error", format!("{e:#}")))?;
+        return Ok(Reading { text, ..Default::default() });
     }
     ask(engine, PAGE_PROMPT, Some(jpeg), penalty, cancel)
 }

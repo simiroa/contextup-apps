@@ -47,17 +47,18 @@
     <select bind:value={target.kind} onchange={() => changed(which)}>
       <option value="ollama">{t.ollama}</option>
       <option value="openai">{t.openai}</option>
+      <option value="ppocr">{t.ppocr}</option>
       <option value="windows">{t.windowsOcr}</option>
     </select>
   </label>
-  {#if target.kind !== 'windows'}
+  {#if target.kind === 'ollama' || target.kind === 'openai'}
     <label>
       {t.address}
       <input class="field" bind:value={target.url} placeholder={target.kind === 'ollama' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:1234'} onchange={() => check(which)} />
     </label>
   {/if}
   <label>
-    {target.kind === 'windows' ? t.language : t.model}
+    {target.kind === 'windows' || target.kind === 'ppocr' ? t.language : t.model}
     <select bind:value={target.model}>
       {#each health[which]?.models ?? [] as name (name)}<option value={name}>{name}</option>{/each}
     </select>

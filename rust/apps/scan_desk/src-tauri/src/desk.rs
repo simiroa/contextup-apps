@@ -102,7 +102,7 @@ pub fn part_name(page: u32, index: usize, of: usize) -> String {
 
 /// Problems that every following page would hit too.
 fn stops_the_run(problem: &Problem) -> bool {
-    matches!(problem.kind.as_str(), "engine_off" | "no_model" | "model_missing" | "no_recognizer" | "not_local" | "no_vision_model")
+    matches!(problem.kind.as_str(), "not_downloaded" | "engine_off" | "no_model" | "model_missing" | "no_recognizer" | "not_local" | "no_vision_model")
 }
 
 struct Part2 {
@@ -115,12 +115,12 @@ struct Part2 {
 fn read_part(settings: &Settings, jpeg: &[u8], cancel: &AtomicBool) -> Result<Part2, Problem> {
     let mut flags = Vec::new();
     let mut reading: Reading = engine::read(&settings.engine, jpeg, false, cancel)?;
-    let model = settings.engine.kind != EngineKind::Windows;
+    let model = matches!(settings.engine.kind, EngineKind::Ollama | EngineKind::Openai);
     if model && (reading.looped || reading.text.is_empty()) {
         let first_flag = if reading.looped { "looped" } else { "empty" };
         // The other engine if it is a model, else the same one told not to repeat itself.
         let again = match &settings.second {
-            Some(second) if second.kind != EngineKind::Windows => engine::read(second, jpeg, false, cancel)?,
+            Some(second) if matches!(second.kind, EngineKind::Ollama | EngineKind::Openai) => engine::read(second, jpeg, false, cancel)?,
             _ => engine::read(&settings.engine, jpeg, true, cancel)?,
         };
         if !again.looped && !again.text.is_empty() {
@@ -547,7 +547,7 @@ impl Desk {
         if let Some(problem) = health.problem {
             return Err(problem);
         }
-        if engine.kind != EngineKind::Windows && !health.models.iter().any(|m| m == &engine.model) {
+        if matches!(engine.kind, EngineKind::Ollama | EngineKind::Openai) && !health.models.iter().any(|m| m == &engine.model) {
             return Err(Problem::new("no_model", &engine.model));
         }
         let mut state = self.state();
@@ -921,8 +921,11 @@ mod tests {
             println!("page {} {:?} {:.1}s flags={:?} error={:?}", page.id, page.status, page.seconds, page.parts.iter().map(|p| &p.flags).collect::<Vec<_>>(), page.error);
         }
         println!("placement {:?}", view.placement);
-        println!("{}", desk.text(1, 0).unwrap().text.chars().take(300).collect::<String>());
-        desk.tidy(kind == EngineKind::Ollama).unwrap();
+        for page in &job.pages {
+            println!("--- {}
+{}", page.id, desk.text(page.id, 0).unwrap().text.chars().take(220).collect::<String>());
+        }
+        desk.tidy(false).unwrap();
         println!("{}", std::fs::read_to_string(job.output.join("index.md")).unwrap());
         assert!(job.pages.iter().all(|p| p.status == Status::Done));
     }

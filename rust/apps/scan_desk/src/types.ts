@@ -33,7 +33,7 @@ export type Page = {
 
 export type Job = { id: string; name: string; output: string; pages: Page[] };
 
-export type Engine = { kind: 'ollama' | 'openai' | 'windows'; model: string; url: string };
+export type Engine = { kind: 'ollama' | 'openai' | 'windows' | 'ppocr'; model: string; url: string };
 export type Settings = { engine: Engine; second: Engine | null };
 export type Health = { problem: Problem | null; models: string[] };
 
@@ -48,12 +48,23 @@ export type View = {
   tidying: boolean;
 };
 
+export type Offer = {
+  id: 'ppocr' | 'paddleocr_vl' | 'qwen4b' | 'qwen9b' | 'windows';
+  kind: Engine['kind'];
+  model: string;
+  size: number;
+  installed: boolean;
+  unavailable: Problem | null;
+};
+export type Download = { id: string; done: number; total: number; finished: boolean; problem: Problem | null };
+
 export const needsCheck = (p: Page) => p.status === 'done' && !p.reviewed && (p.flags.length > 0 || p.parts.some((x) => x.flags.length > 0));
 
 export const splits = (p: Page) => (p.fix.split === 'auto' ? p.seen.two : p.fix.split === 'two');
 
 /** The model to offer first: qwen reads Korean pages best of those measured; the larger tag sorts last. */
 export function preferred(models: string[], kind: Engine['kind']): string {
+  if (kind === 'ppocr') return models[0] ?? 'ko';
   if (kind === 'windows') return models.find((m) => m.startsWith('ko')) ?? models[0] ?? '';
   const qwen = models.filter((m) => /qwen/i.test(m));
   return qwen[qwen.length - 1] ?? models.find((m) => !/translate/i.test(m)) ?? models[0] ?? '';
