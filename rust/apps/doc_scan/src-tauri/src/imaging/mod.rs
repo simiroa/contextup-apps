@@ -5,7 +5,7 @@ pub mod signature;
 use anyhow::Result;
 use image::{RgbImage, RgbaImage};
 
-pub use doc_imaging::{detect, geometry, load, page, warp, Edit};
+pub use doc_imaging::{detect, geometry, load, page, Edit};
 
 /// The finished page: corrected, then signed (the signature keeps its colour on a grey page).
 pub fn render(source: &RgbImage, edit: &Edit, signature: Option<(&RgbaImage, &signature::Placement)>) -> Result<RgbImage> {

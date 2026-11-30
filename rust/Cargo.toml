@@ -11,6 +11,7 @@ members = [
     "apps/versus_up/src-tauri",
     "apps/local_servers/src-tauri",
     "apps/doc_scan/src-tauri",
+    "apps/scan_desk/src-tauri",
 ]
 
 [workspace.package]
