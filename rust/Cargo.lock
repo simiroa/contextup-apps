@@ -955,13 +955,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-imaging"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "image",
+ "imageproc",
+ "rayon",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "doc_scan"
 version = "2.0.0"
 dependencies = [
  "anyhow",
  "ctx-app",
+ "doc-imaging",
  "image",
- "imageproc",
  "log",
  "rayon",
  "serde",

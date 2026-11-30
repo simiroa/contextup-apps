@@ -12,8 +12,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 anyhow = "1"
 ctx-app = { path = "../../../crates/ctx-app" }
+doc-imaging = { path = "../../../crates/doc-imaging" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
-imageproc = { version = "0.27", default-features = false }
 log = "0.4"
 rayon = "1"
 serde = { version = "1", features = ["derive"] }
