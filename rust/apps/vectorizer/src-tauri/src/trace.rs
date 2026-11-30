@@ -1,5 +1,6 @@
 //! vtracer with the app's presets, giving paths in the picture's own pixel coordinates.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -147,12 +148,34 @@ fn ink(pixel: [u8; 4], threshold: u8) -> bool {
     over_white < u32::from(threshold)
 }
 
+/// Traces running on their own threads, abandoned ones included.
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+/// The one in use and two that were given up (a preview and a cancelled conversion can both be
+/// finishing): abandoned traces must not pile up.
+const MAX_RUNNING: usize = 3;
+
+struct Slot;
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// `trace` that gives up (`None`) as soon as `stop` says so. vtracer cannot be interrupted and a
 /// noisy picture can take it half a minute, so it runs on its own thread; an abandoned trace
 /// finishes in the background and its result is dropped.
 pub fn trace_unless(image: RgbaImage, settings: TraceSettings, stop: &dyn Fn() -> bool) -> Result<Option<Vec<Path>>> {
+    while RUNNING.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < MAX_RUNNING).then_some(n + 1)).is_err() {
+        if stop() {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let slot = Slot;
     let (send, receive) = mpsc::channel();
     std::thread::spawn(move || {
+        let _slot = slot;
         let _ = send.send(trace(&image, &settings));
     });
     loop {

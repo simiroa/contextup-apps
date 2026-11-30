@@ -118,6 +118,7 @@ pub struct Rendered {
 struct Header {
     width: u32,
     height: u32,
+    gray: bool,
 }
 
 /// Refuse what cannot be turned into correct colours, with a message the user can act on.
@@ -139,7 +140,7 @@ fn check_header(bytes: &[u8]) -> Result<Header> {
         32 => return Err(Error::new(Code::Depth32)),
         _ => return Err(Error::new(Code::ColorMode)),
     }
-    Ok(Header { width: word(18), height: word(14) })
+    Ok(Header { width: word(18), height: word(14), gray: mode == 1 })
 }
 
 /// The ICC profile (image resource 1039); ag-psd does not hand it over.
@@ -251,7 +252,7 @@ fn convert(layers: Vec<Layer>, prefix: &[usize], paths: &mut Vec<Vec<usize>>) ->
 pub fn parse(bytes: &[u8]) -> Result<Document> {
     let header = check_header(bytes)?;
     let mut psd = ag_psd::read_psd(bytes, &options()).map_err(Error::read)?;
-    let icc = ToSrgb::from_icc(icc_profile(bytes));
+    let icc = ToSrgb::from_icc(icc_profile(bytes), header.gray);
     let mut paths = Vec::new();
     let nodes = convert(psd.children.take().unwrap_or_default(), &[], &mut paths);
     let flat = match nodes.is_empty() {
