@@ -97,7 +97,7 @@ pub fn fetch(folder: &Path, files: &[Remote], cancel: &AtomicBool, progress: imp
     let file_problem = |e: std::io::Error| Problem::new("file", e);
     fs::create_dir_all(folder).map_err(file_problem)?;
     let total: u64 = files.iter().map(|f| f.size).sum();
-    let agent = ureq::Agent::new_with_config(ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(20))).build());
+    let agent = ureq::Agent::new_with_config(ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(20))).timeout_recv_response(Some(Duration::from_secs(60))).timeout_recv_body(Some(Duration::from_secs(15 * 60))).build());
     let mut done = 0;
     for file in files {
         let target = folder.join(file.name);

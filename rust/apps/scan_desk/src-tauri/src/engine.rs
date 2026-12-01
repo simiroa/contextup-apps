@@ -423,6 +423,17 @@ mod tests {
         assert!(!is_remote(&json!({"name": "qwen3.5:9b"})));
     }
 
+    /// Against the Ollama on this computer: `SCANDESK_PULL=<model> cargo test -p scan_desk real_pull -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn real_pull() {
+        let Ok(model) = std::env::var("SCANDESK_PULL") else { return };
+        let started = std::time::Instant::now();
+        let seen = std::cell::Cell::new((0, 0));
+        pull("", &model, &AtomicBool::new(false), |done, total| seen.set((done, total))).unwrap();
+        println!("pulled {model} in {:?}, last progress {:?}", started.elapsed(), seen.get());
+    }
+
     #[test]
     fn both_stream_formats_are_read() {
         assert_eq!(ollama_step(r#"{"message":{"content":"가"},"done":false}"#).unwrap(), ("가".into(), false, false));
