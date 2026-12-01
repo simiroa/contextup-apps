@@ -13,7 +13,9 @@ from core.paths import TOOLS_DIR
 from core.settings import load_settings
 
 
-MAP_KEYS = ("gen_depth", "gen_normal", "gen_albedo", "gen_roughness", "gen_metallicity", "gen_orm")
+MAP_KEYS = ("gen_depth", "gen_normal", "gen_albedo", "gen_roughness", "gen_metallicity", "gen_orm", "gen_lighting")
+# Options that need a model of their own.
+MODEL_OPTION_KEYS = ("gen_lighting", "depth_hr", "fp16")
 _STAGING_PREFIX = ".marigold_tmp_"
 
 
@@ -33,6 +35,7 @@ class MarigoldPBRService:
                     {"key": "gen_roughness", "label": "Roughness map", "type": "bool", "default": False},
                     {"key": "gen_metallicity", "label": "Metallicity map", "type": "bool", "default": False},
                     {"key": "gen_orm", "label": "ORM packed map", "type": "bool", "default": False},
+                    {"key": "gen_lighting", "label": "Lighting split maps", "type": "bool", "default": False},
                 ]
             },
             {
@@ -48,6 +51,7 @@ class MarigoldPBRService:
                 "section": "Optimization & flip",
                 "items": [
                     {"key": "fp16", "label": "Use FP16 (VRAM save)", "type": "bool", "default": True},
+                    {"key": "depth_hr", "label": "High-res depth (slower)", "type": "bool", "default": False},
                     {"key": "invert_depth", "label": "Depth: near = white", "type": "bool", "default": False},
                     {"key": "flip_y", "label": "Flip normal Y (DirectX)", "type": "bool", "default": False},
                     {"key": "invert_rough", "label": "Invert roughness (gloss)", "type": "bool", "default": False},
@@ -119,8 +123,15 @@ class MarigoldPBRService:
     def _fp16(self) -> bool:
         return bool(self.state.parameter_values.get("fp16"))
 
+    def _optional_models(self) -> dict[str, bool]:
+        params = self.state.parameter_values
+        return {
+            "lighting": bool(params.get("gen_lighting")),
+            "depth_hr": bool(params.get("depth_hr") and params.get("gen_depth")),
+        }
+
     def probe_runtime(self) -> tuple[str, str]:
-        if marigold_models.all_cached(self._fp16()):
+        if marigold_models.all_cached(self._fp16(), marigold_models.required(**self._optional_models())):
             return ("Marigold models ready.", "ready")
         return ("Models download on first run (several GB).", "warning")
 
@@ -156,6 +167,7 @@ class MarigoldPBRService:
         args = [self._resolve_python(), str(script), "--marigold"]
         if self._fp16():
             args.append("--fp16")
+        args.extend(f"--{name}" for name, wanted in self._optional_models().items() if wanted)
         return args
 
     def inference_command(self, out_dir: Path) -> list[str]:
@@ -172,6 +184,7 @@ class MarigoldPBRService:
         if params.get("invert_rough"): args.append("--invert_roughness")
 
         if params.get("invert_depth"): args.append("--invert_depth")
+        args.extend(f"--{name}" for name, wanted in self._optional_models().items() if wanted)
 
         args.extend(["--res", str(params.get("processing_res", "768"))])
         args.extend(["--seed", str(self._int_param("seed"))])

@@ -13,20 +13,33 @@ REPOS = {
     "depth": "prs-eth/marigold-depth-v1-1",
     "normals": "prs-eth/marigold-normals-v1-1",
     "intrinsics": "prs-eth/marigold-iid-appearance-v1-1",
+    "lighting": "prs-eth/marigold-iid-lighting-v1-1",
+    "depth_hr": "prs-eth/marigold-depth-hr-v1-1",
 }
+# Everyone gets these; the others are downloaded only when their option is on.
+CORE = ("depth", "normals", "intrinsics")
 
-_CONFIG_FILES = (
-    "model_index.json",
+_TEXT_FILES = (
     "scheduler/scheduler_config.json",
     "text_encoder/config.json",
     "tokenizer/merges.txt",
     "tokenizer/special_tokens_map.json",
     "tokenizer/tokenizer_config.json",
     "tokenizer/vocab.json",
-    "unet/config.json",
-    "vae/config.json",
 )
-_WEIGHT_STEMS = ("text_encoder/model", "unet/diffusion_pytorch_model", "vae/diffusion_pytorch_model")
+# repo -> (config files, weight file stems)
+_STANDARD = (
+    ("model_index.json", *_TEXT_FILES, "unet/config.json", "vae/config.json"),
+    ("text_encoder/model", "unet/diffusion_pytorch_model", "vae/diffusion_pytorch_model"),
+)
+# The high-res repo: only its boosting U-Net is used. The base depth comes from the depth
+# model, whose VAE file is identical, so neither is downloaded twice.
+_LAYOUTS = {
+    REPOS["depth_hr"]: (
+        (*_TEXT_FILES, "boosting_unet/config.json"),
+        ("text_encoder/model", "boosting_unet/diffusion_pytorch_model"),
+    ),
+}
 
 
 def hub_cache() -> Path:
@@ -37,9 +50,10 @@ def hub_cache() -> Path:
     return Path(__file__).resolve().parents[3] / "resources" / "cache" / "hf" / "hub"
 
 
-def model_files(variant: str | None) -> list[str]:
+def model_files(repo: str, variant: str | None) -> list[str]:
     suffix = f".{variant}" if variant else ""
-    return [*_CONFIG_FILES, *(f"{stem}{suffix}.safetensors" for stem in _WEIGHT_STEMS)]
+    configs, weights = _LAYOUTS.get(repo, _STANDARD)
+    return [*configs, *(f"{stem}{suffix}.safetensors" for stem in weights)]
 
 
 def _repo_dir(repo: str) -> Path:
@@ -58,7 +72,7 @@ def cached_snapshot(repo: str, variant: str | None) -> Path | None:
         main = snapshots / ref.read_text(encoding="utf-8").strip()
         candidates = [main, *(c for c in candidates if c != main)]
     for snapshot in candidates:
-        if all((snapshot / name).is_file() for name in model_files(variant)):
+        if all((snapshot / name).is_file() for name in model_files(repo, variant)):
             return snapshot
     return None
 
@@ -80,8 +94,13 @@ def pick_variant(repo: str, fp16: bool) -> tuple[str | None, Path | None]:
     return None, cached_snapshot(repo, None)
 
 
-def all_cached(fp16: bool) -> bool:
-    return all(pick_variant(repo, fp16)[1] for repo in REPOS.values())
+def required(lighting: bool = False, depth_hr: bool = False) -> list[str]:
+    """The REPOS keys needed with these options on."""
+    return [*CORE, *(["lighting"] if lighting else []), *(["depth_hr"] if depth_hr else [])]
+
+
+def all_cached(fp16: bool, keys) -> bool:
+    return all(pick_variant(REPOS[key], fp16)[1] for key in keys)
 
 
 def _blob_bytes(repo: str) -> int:
@@ -105,7 +124,7 @@ def ensure_model(repo: str, fp16: bool, report, label: str) -> tuple[str | None,
     from huggingface_hub import HfApi, snapshot_download, try_to_load_from_cache
 
     report(f"{label}: checking download size...", None)
-    wanted = model_files(variant)
+    wanted = model_files(repo, variant)
     # token=False: the repos are public, and a stale token saved on the PC would get 401.
     info = HfApi(token=False).model_info(repo, files_metadata=True)
     sizes = {s.rfilename: s.size or 0 for s in info.siblings if s.rfilename in wanted}

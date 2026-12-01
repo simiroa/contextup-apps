@@ -25,6 +25,7 @@ class ChildJob(QThread):
         self._process: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self.cancelled = False
+        self.notices: list[str] = []  # things the user should still read after success
 
     def run(self) -> None:
         # UTF-8: the scripts and libraries print characters a Korean console codepage cannot.
@@ -62,6 +63,9 @@ class ChildJob(QThread):
                 message = str(event.get("message", ""))
                 if event.get("status") == "error":
                     error = message
+                    continue
+                if event.get("status") == "notice":
+                    self.notices.append(message)
                 else:
                     self.progress.emit(message, event.get("percent"))
             code = self._process.wait()

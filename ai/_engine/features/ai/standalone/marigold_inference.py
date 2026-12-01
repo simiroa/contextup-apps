@@ -47,6 +47,8 @@ def main():
     parser.add_argument("--res", type=int, default=768, help="Processing resolution")
     parser.add_argument("--seed", type=int, default=2024, help="Same seed and settings give the same maps")
     parser.add_argument("--invert_depth", action="store_true", help="Write near = white (height map)")
+    parser.add_argument("--lighting", action="store_true", help="Split into lighting albedo, shading, residual")
+    parser.add_argument("--depth_hr", action="store_true", help="Refine depth at twice the internal resolution")
     parser.add_argument("--out_dir", help="Where to write the maps (default: next to the input)")
     parser.add_argument("--ensemble", type=int, default=1, help="Ensemble size")
     parser.add_argument("--flip_y", action="store_true", help="Flip Normal Y Channel (DirectX style)")
@@ -98,32 +100,38 @@ def main():
             torch.cuda.empty_cache()
         gc.collect()
 
+    # High-res depth adds detail only to images larger than the internal resolution.
+    use_hr = args.depth and args.depth_hr
+    if use_hr and max(img.size) <= args.res:
+        log_json("notice", f"High-res depth skipped: the image is not larger than {args.res}px.")
+        use_hr = False
+    # Its tiles keep the image's shape; very long images give thin tiles and broken depth.
+    elif use_hr and max(img.size) > 3 * min(img.size):
+        log_json("notice", "High-res depth skipped: the image is longer than 3:1.")
+        use_hr = False
+
     tasks = []
     if args.depth:
         tasks.append(("depth", "Depth", MarigoldDepthPipeline))
+    if use_hr:
+        tasks.append(("depth_hr", "High-res depth", None))
     if args.normal:
         tasks.append(("normals", "Normals", MarigoldNormalsPipeline))
     if args.albedo or args.roughness or args.metallicity or args.orm:
         tasks.append(("intrinsics", "Materials", MarigoldIntrinsicsPipeline))
+    if args.lighting:
+        tasks.append(("lighting", "Lighting", MarigoldIntrinsicsPipeline))
 
-    def run_task(index, key, name, pipe_class):
-        """Load one pipeline, run it, and report overall percent per denoising step."""
-        label = f"{name} ({index + 1}/{len(tasks)})"
-
-        def overall(fraction):
-            return int((index + fraction) * 100 / len(tasks))
-
-        variant, snapshot = marigold_models.ensure_model(
+    def fetch(key, label):
+        return marigold_models.ensure_model(
             marigold_models.REPOS[key],
             args.fp16,
             lambda message, percent: log_json("download", message, percent=percent),
             label,
         )
-        log_json("loading", f"{label}: loading model", percent=overall(0))
-        pipe = pipe_class.from_pretrained(str(snapshot), variant=variant, torch_dtype=dtype).to(device)
-        pipe.set_progress_bar_config(disable=True)
 
-        total_steps = args.steps * args.ensemble
+    def count_steps(pipe, label, total_steps, overall):
+        """Report overall percent per denoising step."""
         done = 0
         scheduler_step = pipe.scheduler.step
 
@@ -136,6 +144,19 @@ def main():
 
         pipe.scheduler.step = counted_step
         log_json("progress", f"{label}: preparing", percent=overall(0))
+
+    def task_progress(index, name):
+        label = f"{name} ({index + 1}/{len(tasks)})"
+        return label, lambda fraction: int((index + fraction) * 100 / len(tasks))
+
+    def run_task(index, key, name, pipe_class, **call_kwargs):
+        """Load one pipeline and run it. Returns (prediction, the pipeline's target properties)."""
+        label, overall = task_progress(index, name)
+        variant, snapshot = fetch(key, label)
+        log_json("loading", f"{label}: loading model", percent=overall(0))
+        pipe = pipe_class.from_pretrained(str(snapshot), variant=variant, torch_dtype=dtype).to(device)
+        pipe.set_progress_bar_config(disable=True)
+        count_steps(pipe, label, args.steps * args.ensemble, overall)
         output = pipe(
             img,
             num_inference_steps=args.steps,
@@ -143,23 +164,87 @@ def main():
             processing_resolution=args.res,
             # Seeded per task, so a map does not change with which other maps are selected.
             generator=torch.Generator(device=device).manual_seed(args.seed),
+            **call_kwargs,
+        )
+        properties = getattr(pipe, "target_properties", None)
+        del pipe
+        clear_vram()
+        return output.prediction, properties
+
+    def run_depth_hr(index, name, base_depth):
+        """Redraw the base depth in overlapping tiles at twice the internal resolution."""
+        from diffusers import AutoencoderKL, DDIMScheduler, UNet2DConditionModel
+        from transformers import CLIPTextModel, CLIPTokenizer
+        from marigold_hr_pipeline import MarigoldDepthHRPipeline
+
+        label, overall = task_progress(index, name)
+        variant, snapshot = fetch("depth_hr", label)
+        depth_variant, depth_snapshot = fetch("depth", label)
+        log_json("loading", f"{label}: loading model", percent=overall(0))
+
+        def load(model_class, folder, which):
+            return model_class.from_pretrained(str(folder), variant=which, torch_dtype=dtype)
+
+        # The model card asks for 10 to 50 steps, more than the other maps need.
+        steps = max(args.steps, 10)
+        pipe = MarigoldDepthHRPipeline(
+            unet=None,
+            vae=load(AutoencoderKL, depth_snapshot / "vae", depth_variant),
+            scheduler=DDIMScheduler.from_pretrained(str(snapshot / "scheduler")),
+            text_encoder=load(CLIPTextModel, snapshot / "text_encoder", variant),
+            tokenizer=CLIPTokenizer.from_pretrained(str(snapshot / "tokenizer")),
+            boosting_unet=load(UNet2DConditionModel, snapshot / "boosting_unet", variant),
+            default_denoising_steps=steps,
+            default_processing_resolution=args.res,
+        ).to(device)
+        count_steps(pipe, label, steps, overall)
+        output = pipe(
+            img,
+            base_depth=base_depth,
+            denoising_steps=steps,
+            boosted_denoising_steps=steps,
+            boosted_ensemble_size=args.ensemble,
+            processing_res=args.res,
+            upscale_factor=2,
+            seed=args.seed,
+            show_progress_bar=False,
         )
         del pipe
         clear_vram()
-        return output.prediction
+        return output.depth_np
 
     def save(data, suffix, **kwargs):
         path = out_dir / f"{input_path.stem}_{suffix}.png"
         save_one_file(data, path, **kwargs)
         log_json("completed", f"Saved {suffix} map", file=path.name, task=suffix)
 
+    def save_depth(depth):
+        # Relative depth, 16-bit. The model puts 0 at the near plane (near = black).
+        save(depth, "depth", mode="depth", invert=args.invert_depth)
+
     try:
+        base_depth = None
         for index, (key, name, pipe_class) in enumerate(tasks):
-            prediction = run_task(index, key, name, pipe_class)
+            if key == "depth_hr":
+                save_depth(run_depth_hr(index, name, base_depth))
+                continue
+            # The high-res pass wants the base depth at the internal resolution.
+            extra = {"match_input_resolution": False} if key == "depth" and use_hr else {}
+            prediction, properties = run_task(index, key, name, pipe_class, **extra)
 
             if key == "depth":
-                # Relative depth, 16-bit. The model puts 0 at the near plane (near = black).
-                save(prediction, "depth", mode="depth", invert=args.invert_depth)
+                if use_hr:
+                    base_depth = prediction[0, ..., 0]
+                else:
+                    save_depth(prediction)
+            elif key == "lighting":
+                # Linear outputs, written as sRGB the way diffusers shows them: shading and
+                # residual have no fixed scale, so each is divided by its own maximum.
+                from diffusers.pipelines.marigold.marigold_image_processing import MarigoldImageProcessor
+
+                images = MarigoldImageProcessor.visualize_intrinsics(prediction, properties)[0]
+                for target, suffix in (("albedo", "lighting_albedo"), ("shading", "shading"), ("residual", "residual")):
+                    save(np.asarray(images[target]), suffix)
             elif key == "normals":
                 # Normal map: Absolute [-1, 1] normalization
                 save(prediction, "normal", mode="normal", flip_y=args.flip_y)

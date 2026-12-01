@@ -71,8 +71,9 @@ def download_realesrgan():
                 success = False
     return success
 
-def download_marigold(fp16=False):
-    """Download Marigold models (Depth, Normals, Intrinsics), one JSON line per progress update."""
+def download_marigold(fp16=False, lighting=False, depth_hr=False):
+    """Download Marigold models (Depth, Normals, Intrinsics, plus the optional ones asked for),
+    one JSON line per progress update."""
     def log_json(status, message, percent=None):
         print(json.dumps({"status": status, "message": message, "percent": percent}), flush=True)
 
@@ -81,10 +82,12 @@ def download_marigold(fp16=False):
         sys.path.append(str(Path(__file__).resolve().parents[1] / "features" / "ai" / "standalone"))
         import marigold_models
 
-        for index, (name, repo) in enumerate(marigold_models.REPOS.items()):
-            label = f"{name.capitalize()} model ({index + 1}/{len(marigold_models.REPOS)})"
+        keys = marigold_models.required(lighting, depth_hr)
+        names = {"depth_hr": "High-res depth"}
+        for index, key in enumerate(keys):
+            label = f"{names.get(key, key.capitalize())} model ({index + 1}/{len(keys)})"
             log_json("progress", f"{label}: checking")
-            marigold_models.ensure_model(repo, fp16, lambda m, p: log_json("download", m, p), label)
+            marigold_models.ensure_model(marigold_models.REPOS[key], fp16, lambda m, p: log_json("download", m, p), label)
         return True
     except Exception as e:
         log_json("error", f"Marigold download failed: {e}")
@@ -135,10 +138,12 @@ def main():
     parser.add_argument("--bgrm", action="store_true")
     parser.add_argument("--whisper", help="model size")
     parser.add_argument("--fp16", action="store_true", help="Marigold: fetch the half-precision weights")
+    parser.add_argument("--lighting", action="store_true", help="Marigold: also the lighting model")
+    parser.add_argument("--depth_hr", action="store_true", help="Marigold: also the high-res depth model")
     
     args = parser.parse_args()
     
-    if args.marigold and not download_marigold(args.fp16): sys.exit(1)
+    if args.marigold and not download_marigold(args.fp16, args.lighting, args.depth_hr): sys.exit(1)
     if args.upscale: download_realesrgan()
     if args.bgrm: download_bg_rm()
     if args.whisper: download_whisper(args.whisper)

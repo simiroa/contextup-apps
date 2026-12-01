@@ -7,6 +7,8 @@ Marigold AI를 사용하여 단일 이미지에서 고품질의 PBR(Physically B
 - **지오메트리 추출**: 깊이(Depth) 및 법선(Normal) 맵 생성.
 - **재질 분해**: 알베도(Albedo), 거칠기(Roughness), 금속성(Metallicity) 맵 추출.
 - **ORM 패킹**: Ambient Occlusion, Roughness, Metallic 데이터를 하나의 파일로 패킹.
+- **조명 분해**: "Lighting split maps"를 켜면 조명용 알베도, 확산 음영, 잔차(반사 등) 3장을 만듭니다.
+- **고해상도 Depth**: "High-res depth"를 켜면 큰 이미지의 Depth를 두 배 해상도에서 다시 그립니다.
 - **표준 레이아웃**: 입력 목록과 미리보기가 결합된 표준 인터페이스를 제공합니다.
 
 ## 사용 방법
@@ -32,6 +34,23 @@ Marigold AI를 사용하여 단일 이미지에서 고품질의 PBR(Physically B
 - **Depth: near = white**: Depth 맵은 16비트 PNG로 저장합니다. 기본은 가까운 곳이 검은색이고, 켜면 가까운 곳이 흰색(높이맵 방식)입니다.
 - **FP16**: VRAM을 절약합니다. 이미 받아 둔 전체 정밀도 모델이 있으면 다시 받지 않고 그대로 사용합니다.
 
+## 추가 모델 (켠 경우에만 받음)
+
+두 옵션은 처음 사용할 때 모델을 따로 받습니다. 크기는 FP16 기준이며, FP16을 끄면 약 두 배입니다.
+
+### Lighting split maps (약 2.6GB)
+
+- `_lighting_albedo.png`, `_shading.png`, `_residual.png`를 저장합니다. `_albedo.png`(재질 모델)와는 다른 맵입니다.
+- 화면용 sRGB 8비트로 저장합니다. 음영과 잔차는 절대 밝기가 없어 각각의 최댓값에 맞춰 밝기를 늘립니다. 그래서 세 장을 다시 합쳐도 원본이 되지 않고, 약한 잔차도 뚜렷하게 보일 수 있습니다.
+- PBR 맵(Roughness, Metallicity)을 대신하지 않습니다.
+
+### High-res depth (약 2.4GB, Depth 모델 필요)
+
+- "Depth map"과 함께 켜야 하며, 결과는 `_depth.png`에 저장합니다.
+- 창살, 나뭇가지 같은 가는 구조가 있는 큰 사진에서 효과가 있습니다. 평평한 벽 같은 텍스처는 기본 Depth와 거의 같을 수 있습니다.
+- 고해상도 단계는 최소 10 step으로 실행하고, Ensemble passes를 그대로 따릅니다. 처리 해상도는 Internal resolution의 두 배입니다.
+- 긴 변이 Internal resolution 이하이거나 가로세로가 3:1을 넘는 이미지는 건너뛰고 미리보기 아래에 알려 줍니다.
+
 ## 취소와 오류
 
 - 생성을 취소하거나 실패하면 이번 실행의 맵은 하나도 저장되지 않고, 이전에 만든 맵은 그대로 남습니다.
@@ -40,5 +59,5 @@ Marigold AI를 사용하여 단일 이미지에서 고품질의 PBR(Physically B
 
 ## 주의 사항
 
-- 이 도구는 상당한 양의 VRAM을 소모합니다. VRAM이 부족한 경우 해상도를 낮추거나 FP16 옵션을 활성화하세요.
+- 이 도구는 상당한 양의 VRAM을 소모합니다. FP16과 768 기준으로 약 5GB, 1024에서 High-res depth를 쓰면 약 7GB까지 사용합니다. VRAM이 부족한 경우 해상도를 낮추거나 FP16 옵션을 활성화하세요.
 - 최초 실행 시 AI 모델 다운로드로 인해 시간이 다소 소요될 수 있습니다.

@@ -6,7 +6,7 @@ from pathlib import Path
 from contextup.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
 from contextup.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
 from shared._engine.components.output_button import OutputButton
-from features.ai.marigold_pbr_service import MarigoldPBRService
+from features.ai.marigold_pbr_service import MODEL_OPTION_KEYS, MarigoldPBRService
 from features.ai.marigold_pbr_worker import ChildJob
 from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
@@ -40,16 +40,36 @@ APP_TITLE = qt_t("marigold_gui.title", "Marigold PBR")
 APP_SUBTITLE = qt_t("marigold_gui.header", "Generate depth, normal, and material maps from a single image.")
 
 
+# Preview segment label -> file suffix next to the source image.
+MAP_VIEWS = {
+    "Depth": "depth",
+    "Normal": "normal",
+    "Albedo": "albedo",
+    "Roughness": "roughness",
+    "Metallicity": "metallicity",
+    "ORM": "orm",
+    "Lit albedo": "lighting_albedo",
+    "Shading": "shading",
+    "Residual": "residual",
+}
+
+
 class MapSwitcher(QFrame):
-    """View switch under the preview: one checkable segment per map that exists on disk."""
+    """View switch under the preview: one checkable segment per map that exists on disk.
+
+    Wraps into as many rows as the width needs: with every map there are ten segments."""
 
     map_selected = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
-        self.layout = QHBoxLayout(self)
+        self.layout = QGridLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(space("inline_gap"))
+        self.layout.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        # Its own minimum, so the current row length never stops the window from shrinking.
+        self.setMinimumWidth(1)
+        self._columns = 0
         self.buttons: dict[str, QPushButton] = {}
         self._group: QButtonGroup | None = None
 
@@ -57,6 +77,7 @@ class MapSwitcher(QFrame):
         while self.layout.count():
             item = self.layout.takeAt(0)
             if item.widget():
+                item.widget().hide()  # gone now, not when the event loop deletes it
                 item.widget().deleteLater()
         self.buttons.clear()
         if self._group is not None:
@@ -70,10 +91,28 @@ class MapSwitcher(QFrame):
             btn.setCheckable(True)
             btn.clicked.connect(lambda _=False, l=label: self.map_selected.emit(l))
             self._group.addButton(btn)
-            self.layout.addWidget(btn)
             self.buttons[label] = btn
-        self.layout.addStretch(1)
+        self._columns = 0
+        self._reflow()
         self.set_current(current if current in self.buttons else (labels[0] if labels else None))
+
+    def _reflow(self) -> None:
+        if not self.buttons:
+            return
+        gap = self.layout.spacing()
+        cell = max(button.sizeHint().width() for button in self.buttons.values())
+        columns = max(1, min(len(self.buttons), (self.width() + gap) // (cell + gap)))
+        if columns == self._columns:
+            return
+        self._columns = columns
+        while self.layout.count():
+            self.layout.takeAt(0)
+        for index, button in enumerate(self.buttons.values()):
+            self.layout.addWidget(button, index // columns, index % columns)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._reflow()
 
     def set_current(self, label: str | None) -> None:
         button = self.buttons.get(label) if label else None
@@ -163,6 +202,7 @@ class MarigoldPBRWindow(BaseAppWindow):
         set_button_role(self.add_btn, "secondary")
         self.switcher = MapSwitcher()
         self.footer_row = row(self.add_btn, self.switcher, stretch_last=True)
+        self.footer_row.setAlignment(self.add_btn, Qt.AlignTop)
         workspace_layout.addLayout(self.footer_row)
 
         # Right: flat sections in a scroll area, so nothing overlaps at small heights.
@@ -291,7 +331,7 @@ class MarigoldPBRWindow(BaseAppWindow):
                 if kind == "bool":
                     widget = QCheckBox(label)
                     widget.setChecked(bool(value))
-                    widget.toggled.connect(lambda v, k=key: self.service.update_parameter(k, v))
+                    widget.toggled.connect(lambda v, k=key: self._on_option_toggled(k, v))
                     checks.addWidget(widget, check_count // 2, check_count % 2)
                     check_count += 1
                     continue
@@ -313,6 +353,14 @@ class MarigoldPBRWindow(BaseAppWindow):
                 box_layout.addLayout(checks)
             self.groups_layout.addWidget(group)
 
+    def _on_option_toggled(self, key: str, value: bool) -> None:
+        self.service.update_parameter(key, value)
+        # Say so right away when an option needs a model that is not on this PC yet.
+        if key in MODEL_OPTION_KEYS or key == "gen_depth":
+            status, _mode = self.service.probe_runtime()
+            self.runtime_status_badge.setText(status)
+            self._set_status(status)
+
     def _pick_inputs(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Open Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
         if path:
@@ -333,9 +381,9 @@ class MarigoldPBRWindow(BaseAppWindow):
         labels = ["Original"]
         if state.preview_path:
             p = state.preview_path
-            for m in ["depth", "normal", "albedo", "roughness", "metallicity", "orm"]:
-                if (p.parent / f"{p.stem}_{m}.png").exists():
-                    labels.append(m.upper() if m == "orm" else m.capitalize())
+            for label, suffix in MAP_VIEWS.items():
+                if (p.parent / f"{p.stem}_{suffix}.png").exists():
+                    labels.append(label)
         if self.current_preview_kind not in labels:
             self.current_preview_kind = "Original"
         self.switcher.set_available_maps(labels, self.current_preview_kind)
@@ -355,7 +403,7 @@ class MarigoldPBRWindow(BaseAppWindow):
             
         target_path = path
         if self.current_preview_kind != "Original":
-            suffix = self.current_preview_kind.lower()
+            suffix = MAP_VIEWS[self.current_preview_kind]
             candidate = path.parent / f"{path.stem}_{suffix}.png"
             if candidate.exists():
                 target_path = candidate
@@ -449,6 +497,7 @@ class MarigoldPBRWindow(BaseAppWindow):
             self._show_error("Model download failed.", error)
 
     def _on_run_ended(self, ok: bool, error: str) -> None:
+        notices = list(self._job.notices)
         cancelled = self._finish_job()
         staging, self._staging = self._staging, None
         saved = 0
@@ -466,6 +515,10 @@ class MarigoldPBRWindow(BaseAppWindow):
             self._show_error("Generation failed.", error)
         else:
             self._set_status(f"Saved {saved} map(s) next to the source image.")
+            if notices:
+                # The bottom row is too narrow for these; they go under the preview.
+                self.error_label.setText(" ".join(notices))
+                self.error_label.show()
             if self.service.state.output_options.open_folder_after_run:
                 self.service.reveal_output_dir()
 
