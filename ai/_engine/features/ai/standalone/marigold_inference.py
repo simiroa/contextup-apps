@@ -1,4 +1,5 @@
 import json
+import math
 import torch
 import numpy as np
 import argparse
@@ -100,10 +101,12 @@ def main():
             torch.cuda.empty_cache()
         gc.collect()
 
-    # High-res depth adds detail only to images larger than the internal resolution.
+    # High-res depth works at twice the internal resolution. Its pipeline calls the result
+    # suboptimal when that is over 1.1 times the image, so smaller images keep the base depth.
     use_hr = args.depth and args.depth_hr
-    if use_hr and max(img.size) <= args.res:
-        log_json("notice", f"High-res depth skipped: the image is not larger than {args.res}px.")
+    hr_min_side = math.ceil(2 * args.res / 1.1)
+    if use_hr and max(img.size) < hr_min_side:
+        log_json("notice", f"High-res depth skipped: the long side is under {hr_min_side}px.")
         use_hr = False
     # Its tiles keep the image's shape; very long images give thin tiles and broken depth.
     elif use_hr and max(img.size) > 3 * min(img.size):

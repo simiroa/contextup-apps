@@ -49,7 +49,7 @@ Marigold AI를 사용하여 단일 이미지에서 고품질의 PBR(Physically B
 - "Depth map"과 함께 켜야 하며, 결과는 `_depth.png`에 저장합니다.
 - 창살, 나뭇가지 같은 가는 구조가 있는 큰 사진에서 효과가 있습니다. 평평한 벽 같은 텍스처는 기본 Depth와 거의 같을 수 있습니다.
 - 고해상도 단계는 최소 10 step으로 실행하고, Ensemble passes를 그대로 따릅니다. 처리 해상도는 Internal resolution의 두 배입니다.
-- 긴 변이 Internal resolution 이하이거나 가로세로가 3:1을 넘는 이미지는 건너뛰고 미리보기 아래에 알려 줍니다.
+- 긴 변이 Internal resolution의 약 1.8배(512: 931px, 768: 1397px, 1024: 1862px)보다 작거나 가로세로가 3:1을 넘는 이미지는 건너뛰고, 기본 Depth를 저장한 뒤 미리보기 아래에 알려 줍니다.
 
 ## 취소와 오류
 
