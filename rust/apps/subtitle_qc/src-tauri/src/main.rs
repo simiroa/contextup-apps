@@ -331,8 +331,8 @@ fn self_test() -> std::result::Result<(), String> {
     if !document::render(&segments, document::Format::Srt, 0).contains("00:00:01,000 --> 00:00:02,000") {
         return Err("the SRT export is wrong".into());
     }
-    if models::find(models::DEFAULT_MODEL).is_none() {
-        return Err("the default model is missing from the catalogue".into());
+    if models::find("tiny").is_none() {
+        return Err("the model catalogue is missing tiny".into());
     }
     Ok(())
 }

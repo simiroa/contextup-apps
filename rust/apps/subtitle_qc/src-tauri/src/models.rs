@@ -37,8 +37,6 @@ pub const CATALOGUE: [Model; 5] = [
     Model { id: "large-v3-turbo", file: "ggml-large-v3-turbo-q5_0.bin", size: 574_041_195, sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2" },
 ];
 
-pub const DEFAULT_MODEL: &str = "small";
-
 pub fn find(id: &str) -> Option<Model> {
     CATALOGUE.into_iter().find(|m| m.id == id)
 }
@@ -238,7 +236,7 @@ mod tests {
             assert!(model.sha256.chars().all(|c| c.is_ascii_hexdigit()), "{}", model.id);
             assert!(model.url().starts_with("https://huggingface.co/"));
         }
-        assert!(find(DEFAULT_MODEL).is_some());
+        assert!(find("tiny").is_some());
         assert!(find("CohereLabs/cohere-transcribe-03-2026").is_none());
     }
 }

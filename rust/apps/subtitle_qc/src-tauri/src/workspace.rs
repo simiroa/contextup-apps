@@ -442,6 +442,9 @@ impl Workspace {
         progress: Arc<dyn Fn(Stage) + Send + Sync>,
     ) -> Result<(asr::Transcript, Options)> {
         let options = request.options.clone();
+        if options.model.is_empty() {
+            return Err(Error::new("no_model", ""));
+        }
         let model = models::find(&options.model).ok_or_else(|| Error::new("unknown_model", &options.model))?;
         let ffmpeg = self.ffmpeg()?;
         // Look at the sound first: a silent or broken file needs no model download.
@@ -600,7 +603,7 @@ mod tests {
         let app = workspace(&dir);
         let request = GenerateRequest {
             path: audio.clone(),
-            options: Options { language: "Auto".into(), ..Default::default() },
+            options: Options { model: "tiny".into(), language: "Auto".into(), ..Default::default() },
             output_dir: None,
             save_session: true,
         };
@@ -664,7 +667,8 @@ mod tests {
         let broken = dir.join("broken.mp4");
         fs::write(&broken, b"not a video").unwrap();
         let app = workspace(&dir);
-        let request = GenerateRequest { path: broken.clone(), options: Options::default(), output_dir: None, save_session: false };
+        let options = Options { model: "tiny".into(), ..Default::default() };
+        let request = GenerateRequest { path: broken.clone(), options, output_dir: None, save_session: false };
         let run = || app.generate(&request, Arc::new(AtomicBool::new(false)), Arc::new(|_| {})).unwrap_err();
         let first = run();
         assert!(first.code == "decode_failed" || first.code == "no_ffmpeg", "{first:?}");
@@ -675,6 +679,9 @@ mod tests {
         assert_eq!((view.status, view.segments.len()), (Status::ReviewReady, 1));
         let cancelled = app.generate(&request, Arc::new(AtomicBool::new(true)), Arc::new(|_| {}));
         assert!(cancelled.is_err());
+        let blank = GenerateRequest { path: broken.clone(), options: Options::default(), output_dir: None, save_session: false };
+        let unpicked = app.generate(&blank, Arc::new(AtomicBool::new(false)), Arc::new(|_| {})).unwrap_err();
+        assert_eq!(unpicked.code, "no_model", "no model is preselected");
         let _ = fs::remove_dir_all(dir);
     }
 }

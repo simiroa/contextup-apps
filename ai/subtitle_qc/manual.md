@@ -23,7 +23,7 @@
 |---|---|---|
 | Tiny | 31 MB | 가장 빠르고 거칩니다 |
 | Base | 57 MB | 빠른 초안용 |
-| Small | 181 MB | 기본값 |
+| Small | 181 MB | |
 | Medium | 514 MB | 더 정확하고 느립니다 |
 | Large v3 turbo | 547 MB | 가장 정확합니다. CPU에서는 느립니다 |
 

@@ -19,7 +19,7 @@
   let info = $state<AppInfo | null>(null);
   let korean = $state(false);
   let settings = $state<Settings>({
-    model: 'small', task: 'transcribe', language: 'Auto', use_gpu: true, output_formats: ['txt'],
+    model: '', task: 'transcribe', language: 'Auto', use_gpu: true, output_formats: ['txt'],
     output_dir: '', open_folder_after_run: true, save_session: true, ollama_url: '', ollama_model: '',
   });
   let models = $state<ModelInfo[]>([]);
@@ -547,6 +547,7 @@
       <Section title={t.options}>
         <Field label={t.model}>
           <select class="select" bind:value={settings.model} onchange={persist} disabled={running}>
+            <option value="" disabled>{t.pickModel}</option>
             {#each models as model (model.id)}
               <option value={model.id}>{t.models[model.id] ?? model.id}</option>
             {/each}
@@ -678,7 +679,7 @@
       <option value="queue">{t.modeQueue}</option>
     </select>
     <Button label={t.cancel} disabled={!running || cancelling} onclick={cancel} />
-    <Button role="primary" label={mode === 'queue' ? t.runQueue : t.runSelected} disabled={running || !items.length || !info?.cpu_supported} onclick={() => run()} />
+    <Button role="primary" label={mode === 'queue' ? t.runQueue : t.runSelected} disabled={running || !items.length || !settings.model || !info?.cpu_supported} onclick={() => run()} />
   {/snippet}
 </AppFrame>
 

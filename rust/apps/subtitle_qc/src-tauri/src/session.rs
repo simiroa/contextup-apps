@@ -57,7 +57,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             provider: "whisper".into(),
-            model: "small".into(),
+            model: String::new(),
             task: "transcribe".into(),
             device: "cpu".into(),
             language: "Auto".into(),
