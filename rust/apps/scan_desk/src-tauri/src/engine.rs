@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::model::{Engine, EngineKind, Problem};
-use crate::{catalog, ppocr, winrt};
+use crate::{catalog, ppocr, structure, winrt};
 
 const OLLAMA_URL: &str = "http://127.0.0.1:11434";
 const OPENAI_URL: &str = "http://127.0.0.1:1234";
@@ -43,6 +43,8 @@ pub struct Reading {
     pub truncated: bool,
     /// The model repeated itself and was stopped.
     pub looped: bool,
+    /// The structure add-on is there but failed, so these are plain lines.
+    pub unarranged: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -378,8 +380,22 @@ pub fn read(engine: &Engine, jpeg: &[u8], penalty: bool, cancel: &AtomicBool) ->
         if !catalog::installed(&folder, &catalog::PPOCR_FILES) {
             return Err(Problem::new("not_downloaded", ""));
         }
-        let text = ppocr::read(&folder, jpeg).map_err(|e| Problem::new("engine_error", format!("{e:#}")))?;
-        return Ok(Reading { text, ..Default::default() });
+        let failed = |e: anyhow::Error| Problem::new("engine_error", format!("{e:#}"));
+        let lines = ppocr::lines(&folder, jpeg).map_err(failed)?;
+        let mut unarranged = false;
+        if !lines.is_empty() && catalog::installed(&folder, &catalog::STRUCTURE_FILES) {
+            let arranged = image::load_from_memory(jpeg).map_err(anyhow::Error::from).and_then(|p| structure::arrange(&folder, &p.into_rgb8(), lines.clone()));
+            match arranged {
+                Ok(Some(text)) => return Ok(Reading { text, ..Default::default() }),
+                // Nothing to arrange (vertical pages often): the plain order below.
+                Ok(None) => {}
+                Err(e) => {
+                    log::warn!("structure add-on: {e:#}");
+                    unarranged = true;
+                }
+            }
+        }
+        return Ok(Reading { text: ppocr::plain(lines), unarranged, ..Default::default() });
     }
     ask(engine, PAGE_PROMPT, Some(jpeg), penalty, cancel)
 }

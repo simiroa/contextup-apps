@@ -9,6 +9,7 @@ mod picture;
 mod ppocr;
 mod spread;
 mod store;
+mod structure;
 mod tidy;
 mod window;
 mod winrt;
@@ -68,7 +69,7 @@ async fn offers(app: Shared<'_>) -> Result<Vec<Offer>, Problem> {
             .iter()
             .map(|&choice| {
                 let (installed, unavailable) = match choice.kind {
-                    EngineKind::Ppocr => (catalog::installed(&catalog::folder(), &catalog::PPOCR_FILES), None),
+                    EngineKind::Ppocr => (catalog::files(choice.id).is_some_and(|f| catalog::installed(&catalog::folder(), f)), None),
                     EngineKind::Windows => (windows.problem.is_none(), windows.problem.clone()),
                     _ => (ollama.models.iter().any(|m| m == choice.model), ollama_missing.clone()),
                 };
@@ -99,7 +100,7 @@ fn download(app: Shared, window: tauri::AppHandle, id: String) -> Result<(), Pro
             }
         };
         let result = match choice.kind {
-            EngineKind::Ppocr => catalog::fetch(&catalog::folder(), &catalog::PPOCR_FILES, &stop, progress),
+            EngineKind::Ppocr => catalog::fetch(&catalog::folder(), catalog::files(choice.id).unwrap_or(&[]), &stop, progress),
             _ => engine::pull("", choice.model, &stop, progress),
         };
         busy.store(false, Ordering::SeqCst);
@@ -118,10 +119,12 @@ fn cancel_download(app: Shared) {
 
 /// Delete the files this app downloaded. Ollama models belong to Ollama and are left alone.
 #[tauri::command]
-async fn delete_downloaded(app: Shared<'_>) -> Result<(), Problem> {
-    work(&app, |d| {
+async fn delete_downloaded(app: Shared<'_>, id: String) -> Result<(), Problem> {
+    work(&app, move |d| {
+        let files = catalog::files(&id).ok_or_else(|| Problem::new("file", "unknown choice"))?;
         d.pause();
-        catalog::remove(&catalog::folder(), &catalog::PPOCR_FILES).map_err(|e| Problem::new("file", e))
+        // ONNX Runtime stays loaded, and its file locked, until the app is closed.
+        catalog::remove(&catalog::folder(), files).map_err(|e| Problem::new("restart_to_delete", e))
     })
     .await
 }

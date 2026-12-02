@@ -134,6 +134,9 @@ fn read_part(settings: &Settings, jpeg: &[u8], cancel: &AtomicBool) -> Result<Pa
     if reading.truncated {
         flags.push("truncated".into());
     }
+    if reading.unarranged {
+        flags.push("unarranged".into());
+    }
     if reading.text.is_empty() && !flags.iter().any(|f| f == "empty") {
         flags.push("empty".into());
     }

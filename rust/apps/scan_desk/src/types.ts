@@ -49,10 +49,11 @@ export type View = {
 };
 
 export type Offer = {
-  id: 'ppocr' | 'paddleocr_vl' | 'qwen4b' | 'qwen9b' | 'windows';
+  id: 'ppocr' | 'structure' | 'paddleocr_vl' | 'qwen4b' | 'qwen9b' | 'windows';
   kind: Engine['kind'];
   model: string;
   size: number;
+  addon: boolean;
   installed: boolean;
   unavailable: Problem | null;
 };

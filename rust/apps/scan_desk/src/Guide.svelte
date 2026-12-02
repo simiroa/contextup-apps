@@ -53,7 +53,7 @@
   }
 
   const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
-  const current = (offer: Offer) => settings.engine.kind === offer.kind && (offer.kind !== 'ollama' || settings.engine.model === offer.model);
+  const current = (offer: Offer) => !offer.addon && settings.engine.kind === offer.kind && (offer.kind !== 'ollama' || settings.engine.model === offer.model);
   const engine = (offer: Offer): Engine => ({ kind: offer.kind, model: offer.kind === 'ollama' ? offer.model : 'ko', url: '' });
 </script>
 
@@ -83,10 +83,12 @@
           <span class="muted grow">{offer.kind === 'ollama' ? t.needsOllama : explain(t, offer.unavailable)}</span>
         {:else}
           <span class="muted grow">{offer.size ? '' : t.builtIn}</span>
-          {#if offer.installed && offer.id === 'ppocr'}
-            <Button label={t.deleteFiles} role="ghost" onclick={() => invoke('delete_downloaded').then(refresh).catch((e) => say(explain(t, e)))} />
+          {#if offer.installed && offer.kind === 'ppocr'}
+            <Button label={t.deleteFiles} role="ghost" onclick={() => invoke('delete_downloaded', { id: offer.id }).then(refresh).catch((e) => (problem = explain(t, e)))} />
           {/if}
-          {#if offer.installed}
+          {#if offer.installed && offer.addon}
+            <span class="muted">{t.addonOn}</span>
+          {:else if offer.installed}
             <Button label={t.use} role="primary" disabled={current(offer)} onclick={() => onuse(engine(offer))} />
           {:else}
             <Button label={t.download(size(offer.size))} disabled={progress !== null} onclick={() => get(offer)} />

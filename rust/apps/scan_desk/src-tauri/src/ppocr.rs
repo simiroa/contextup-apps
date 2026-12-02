@@ -158,8 +158,13 @@ fn rows(mut lines: Vec<Line>) -> Vec<Line> {
     lines
 }
 
-/// Read one page picture (PNG or JPEG) with the models in `folder`.
-pub fn read(folder: &Path, picture: &[u8]) -> Result<String> {
+/// The page as plain text in reading order.
+pub fn plain(lines: Vec<Line>) -> String {
+    order(lines).into_iter().map(|l| l.text).collect::<Vec<_>>().join("\n")
+}
+
+/// The lines of one page picture (PNG or JPEG), read with the models in `folder`.
+pub fn lines(folder: &Path, picture: &[u8]) -> Result<Vec<Line>> {
     let image = DynamicImage::ImageRgb8(image::load_from_memory(picture)?.into_rgb8());
     LOADED.with_borrow_mut(|loaded| {
         if loaded.as_ref().is_none_or(|(at, _)| at != folder) {
@@ -181,7 +186,7 @@ pub fn read(folder: &Path, picture: &[u8]) -> Result<String> {
                 line
             })
             .collect();
-        Ok(order(lines).into_iter().map(|l| l.text).collect::<Vec<_>>().join("\n"))
+        Ok(lines)
     })
 }
 
@@ -242,7 +247,7 @@ mod tests {
         for name in ["synthetic/book_p1", "synthetic/dense_300dpi", "synthetic/wrongwords", "synthetic/twocolumn", "synthetic/table", "real/jindallae_p30", "real/jungdeung_p20"] {
             let picture = std::fs::read(format!("{root}/{name}.jpg")).unwrap();
             let started = std::time::Instant::now();
-            let text = read(Path::new(&folder), &picture).unwrap();
+            let text = plain(lines(Path::new(&folder), &picture).unwrap());
             let seconds = started.elapsed().as_secs_f64();
             let out = format!("{root}/output/models/{}.rust.txt", name.split('/').next_back().unwrap());
             std::fs::write(out, &text).unwrap();

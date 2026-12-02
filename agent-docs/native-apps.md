@@ -110,9 +110,13 @@ rust/
 - 펼친 책에서 모서리 검출이 한 쪽만 잡으면 다른 쪽이 사라진다. 검출 영역이 한쪽에 치우치면 자르지 않는다(`picture::look`).
 - 어떤 모델도 필수가 아니다. `catalog.rs`가 안내 화면의 목록과 내려받기를 맡는다. 사용자가 누를 때만, 고정 URL과 SHA-256으로 받는다. 새 모델을 목록에 넣으려면 같은 시험(`doc_extract_test\bench`)을 돌려 안내 문구를 실측으로 쓴다.
 - `ppocr.rs`는 `pure-onnx-ocr`(순수 Rust, DLL 없음)로 PP-OCR을 돌린다. 검출 설정을 낮추지 말 것(줄을 통째로 빠뜨린다). 읽기 순서는 `order()`.
+- `structure.rs`(모양 정리, 선택 기능)는 `oar-ocr`로 PP-DocLayoutV3와 SLANet+를 돌린다. 글자는 PP-OCR의 줄만 쓰고, 어느 영역에도 안 든 줄도 반드시 내보낸다. 모델에게 글을 다시 쓰게 하지 말 것.
+- **ONNX Runtime은 빌드에 넣지 않는다.** `oar-ocr`·`ort`의 기본 기능(`download-binaries`)을 켜지 말 것. `load-dynamic`으로 사용자가 받은 DLL을 전체 경로로 불러온다. 버전을 바꾸면 DLL 해시와 `ort`의 API 수준을 함께 본다.
+- `tokenizers`(oniguruma, C)가 딸려 오므로 빌드에 C 컴파일러가 필요하다.
 - PaddleOCR-VL은 짧은 작업 지시문만 알아듣는다. 앱은 `OCR:`만 보내며 표는 줄 글이 된다. 표는 `Table Recognition:`으로 `<fcel>` 표기를 받는데, 어느 쪽이 표인지 아는 방법(레이아웃 분석)이 생기면 그때 변환을 넣는다.
-- 보류: PP-OCR로 단을 나눠 PaddleOCR-VL에 넘기는 조합. 실제 스캔이 생기면 재고 정한다.
+- 보류: 레이아웃 영역을 PaddleOCR-VL에 넘기는 조합. 실제 스캔이 생기면 재고 정한다.
 - PDF 렌더링과 Windows OCR은 Windows 내장 API(`winrt.rs`)라 받을 파일이 없다. PDF의 글자 층은 쓰지 않는다.
 - 실제 PP-OCR 시험: `SCANDESK_PPOCR=<모델 폴더> cargo test --release -p scan_desk real_ppocr -- --ignored --nocapture`.
+- 실제 모양 정리 시험: `SCANDESK_FETCH=<폴더>`로 `real_fetch` 후 `SCANDESK_PPOCR=<폴더> SCANDESK_STRUCTURE=<폴더> cargo test --release -p scan_desk real_structure -- --ignored --nocapture`.
 - 실제 PDF·엔진 시험: `SCANDESK_INPUT=<파일> SCANDESK_ENGINE=windows:ko|ollama:<모델> cargo test -p scan_desk real_engines -- --ignored --nocapture`.
 

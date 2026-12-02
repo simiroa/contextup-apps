@@ -22,7 +22,7 @@
   let other = $state<Piece[] | null>(null);
 
   const key = $derived(page.status === 'done' ? `${page.id} ${page.revision} ${page.seconds} ${Math.min(part, page.parts.length - 1)}` : '');
-  const flagText: Record<string, keyof Strings> = { no_corners: 'noCorners', maybe_two: 'maybeTwo', one_side: 'oneSide', looped: 'looped', truncated: 'truncated', empty: 'emptyText', differs: 'differs' };
+  const flagText: Record<string, keyof Strings> = { no_corners: 'noCorners', maybe_two: 'maybeTwo', one_side: 'oneSide', looped: 'looped', truncated: 'truncated', empty: 'emptyText', differs: 'differs', unarranged: 'unarranged' };
   const flags = $derived([...new Set([...page.flags, ...(page.parts[part]?.flags ?? [])])].map((f) => String(t[flagText[f]] ?? f)));
 
   $effect(() => {
