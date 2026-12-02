@@ -19,9 +19,9 @@
     },
     {
         "id": "subtitle_qc",
-        "name": "Meeting Notes AI (Qt)",
-        "description": "Transcribe meetings, review audio/video alongside the transcript, and organize summary, decisions, and action items.",
-        "version": "1.0.3",
+        "name": "Meeting Notes AI",
+        "description": "Transcribe audio and video with whisper.cpp, review and fix the subtitles with playback, export SRT, VTT and TXT, and summarize with your own Ollama.",
+        "version": "2.0.0",
         "category": "ai",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai/subtitle_qc/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/subtitle_qc.zip"

@@ -74,7 +74,8 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 
 | 앱 | 자리 | 근거 |
 |---|---|---|
-| `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
+| `marigold_pbr`, `audio_toolbox` | 2 | AI 모델 |
+| `subtitle_qc` | 3 | AI 모델이지만 whisper.cpp가 파이썬 없이 같은 일을 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `scan_desk` | 3 | 틈새 작업. 모델은 따로 설치된 로컬 서버(Ollama 등)나 Windows 내장 OCR을 쓰므로 앱은 파이썬 불필요 |
 | `doc_scan` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(`image`, `imageproc`), 파이썬 불필요 |
 | `vectorizer` | 3 | 이미지와 PSD/PSB 레이어를 SVG/PNG로. vtracer가 Rust라 파이썬 불필요. 레이어별 PNG는 허브 내장 `psd_explode`와 겹친다 |

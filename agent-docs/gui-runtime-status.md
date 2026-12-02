@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document tracks the current Qt GUI cleanup state across the 4 Python Qt apps in `contextup-apps`. The 5 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`, `vectorizer`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
+This document tracks the current Qt GUI cleanup state across the 2 Python Qt apps in `contextup-apps` (`marigold_pbr`, `audio_toolbox`). The 8 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`, `doc_scan`, `scan_desk`, `vectorizer`, `subtitle_qc`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
 It is a working inventory, not a final release checklist.
 
 Use it together with:
@@ -43,15 +43,13 @@ Manifested apps: none left. `cad_to_obj`, `extract_textures`, `mesh_convert` and
 `open_with_mayo` were removed in 2026-11 (stubs or duplicates), and `comfyui_dashboard`
 was replaced by `utilities/local_servers`.
 
-### Special GUI (1 App)
+### Special GUI (0 Apps)
 
 Apps that are still Qt-based but should be treated as their own interaction class.
 
-Manifested apps:
+Manifested apps: none left.
 
-- `subtitle_qc`
-
-`versus_up` (3.0.0) and `local_servers` (2.0.0) were rewritten as Rust + Tauri apps (`native-apps.md`).
+`versus_up` (3.0.0), `local_servers` (2.0.0) and `subtitle_qc` (2.0.0) were rewritten as Rust + Tauri apps (`native-apps.md`).
 
 No manifest declares `ui.template`; the buckets are inferred.
 
@@ -76,7 +74,7 @@ These are not part of the generic Qt template pass.
 - Some apps use `field_bg`, `surface_subtle`, or `preview_min_height` directly, so removing those names too early will break them.
 - `special` apps should not be forced into a single generic template before their panel model is understood.
 - `ui.template` should be filled on the apps we consider structurally special so the bucket is declared in manifest, not inferred from file names.
-- **BaseAppWindow alignment**: the remaining Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, audio_toolbox).
+- **BaseAppWindow alignment**: both remaining Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, audio_toolbox).
 
 ## Theme Drift
 
@@ -86,7 +84,6 @@ These are not part of the generic Qt template pass.
 - Qt 앱의 `ui.shared_theme`는 현재 모두 `contexthub` 공용 계약으로 맞추는 것이 기준이다.
 - 과거 `creative_studio_*`, `comfyui_dashboard`처럼 다른 `shared_theme` 이름을 쓰던 앱도 실제 구현은 `contexthub.ui.qt.shell`을 사용하고 있었다.
 - 하지만 shared shell의 `ShellPalette`와 실제 `build_shell_stylesheet()` 사이에 하드코딩 색이 섞여 있었다.
-- `subtitle_qc`는 app-local `setStyleSheet()`가 많아 shared 색을 다시 덮는다 (`check-gui-theme-contract.py`의 승인 예외).
 
 따라서 색상 정리는 JSON 병합보다 먼저, shared runtime stylesheet 정리와 app-local override 축소 순으로 가는 편이 안전하다.
 

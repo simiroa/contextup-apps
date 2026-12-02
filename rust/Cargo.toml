@@ -13,6 +13,7 @@ members = [
     "apps/doc_scan/src-tauri",
     "apps/scan_desk/src-tauri",
     "apps/vectorizer/src-tauri",
+    "apps/subtitle_qc/src-tauri",
 ]
 
 [workspace.package]

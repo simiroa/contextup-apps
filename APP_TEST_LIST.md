@@ -18,7 +18,7 @@
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
 | [Marigold PBR](ai/marigold_pbr) (`marigold_pbr`) | GUI | 단일 이미지에서 Albedo, Normal, Depth 등 PBR 맵 생성 | [ ] |
-| [Meeting Notes AI (Qt)](ai/subtitle_qc) (`subtitle_qc`) | GUI | 회의 녹취, 오디오/비디오와 녹취록 대조, 요약·결정사항·액션 아이템 정리 | [ ] |
+| [Meeting Notes AI](ai/subtitle_qc) (`subtitle_qc`) | GUI | 음성·영상 자막 생성(whisper.cpp), 재생하며 검수, SRT/VTT/TXT 내보내기, Ollama 요약 | [ ] |
 
 ## ⚡ AI Lite (ai_lite)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
