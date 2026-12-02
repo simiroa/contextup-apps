@@ -1,0 +1,31 @@
+[package]
+name = "vectorizer"
+version = "1.0.0"
+description = "Vectorizer: images and PSD layers to SVG/PNG for the ContextUp marketplace"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Vendored with a local fix; see ../ag-psd/VENDORED.md.
+ag-psd = { path = "../ag-psd" }
+anyhow = "1"
+base64 = "0.22"
+ctx-app = { path = "../../../crates/ctx-app" }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+log = "0.4"
+moxcms = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+# 0.6.5 gives the same paths as the vtracer 0.6.x the old app used from Python.
+visioncortex = "0.8.10"
+vtracer = "=0.6.5"
+
+[dev-dependencies]
+resvg = "0.50"
+tempfile = "3"

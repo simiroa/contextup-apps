@@ -10,7 +10,7 @@ GUI 문제를 다시 분석할 때 같은 조사와 설명을 반복하지 않�
 
 증상:
 
-- `rigready_vectorizer_gui.start`
+- `my_app_gui.start`
 - 비슷한 번역 키 문자열이 버튼/헤더/설명에 그대로 표시됨
 
 주요 원인:

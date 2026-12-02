@@ -75,9 +75,10 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 | 앱 | 자리 | 근거 |
 |---|---|---|
 | `marigold_pbr`, `subtitle_qc`, `audio_toolbox` | 2 | AI 모델 |
-| `rigreader_vectorizer` | 2 | 분야 전용 라이브러리, 틈새 작업 |
 | `scan_desk` | 3 | 틈새 작업. 모델은 따로 설치된 로컬 서버(Ollama 등)나 Windows 내장 OCR을 쓰므로 앱은 파이썬 불필요 |
 | `doc_scan` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(`image`, `imageproc`), 파이썬 불필요 |
+| `vectorizer` | 3 | 이미지와 PSD/PSB 레이어를 SVG/PNG로. vtracer가 Rust라 파이썬 불필요. 레이어별 PNG는 허브 내장 `psd_explode`와 겹친다 |
+| `rigreader_vectorizer` | 0 (삭제됨) | 리깅 우선에서 벡터 변환·PSD 레이어 분리 중심으로 콘셉트를 바꿔 `vectorizer`(3)로 대체. 2026-11-30 |
 | `auto_lod` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(meshoptimizer), 파이썬 불필요 |
 | `versus_up` | 3 | 파일 중심이 아닌 데이터·화면 위주 앱. 3.0.0에서 Rust + Tauri로 다시 작성 |
 | `youtube_downloader` | 3 | 두루 쓰이지만 파일 중심도 성능 중심도 아님. `Externals`의 `yt-dlp.exe`와 Deno를 실행만 함. 2.0.0에서 Rust + Tauri로 다시 작성 |

@@ -72,13 +72,13 @@
         "zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip"
     },
     {
-        "id": "rigreader_vectorizer",
-        "name": "RigReady Vectorizer",
-        "description": "Full Qt vectorization workspace for extracting clean line or mask shapes from source images.",
-        "version": "1.0.3",
+        "id": "vectorizer",
+        "name": "Vectorizer",
+        "description": "Turn images and PSD/PSB layers into SVG and PNG files, with presets, a live preview and an optional After Effects rigging export.",
+        "version": "1.0.0",
         "category": "image",
-        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/rigreader_vectorizer/icon.png",
-        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/rigreader_vectorizer.zip"
+        "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/vectorizer/icon.png",
+        "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/vectorizer.zip"
     },
     {
         "id": "local_servers",

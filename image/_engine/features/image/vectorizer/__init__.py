@@ -1,1 +1,0 @@
-# RigReady Vectorizer Module

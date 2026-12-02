@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document tracks the current Qt GUI cleanup state across the 5 Python Qt apps in `contextup-apps`. The 4 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
+This document tracks the current Qt GUI cleanup state across the 4 Python Qt apps in `contextup-apps`. The 5 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`, `vectorizer`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
 It is a working inventory, not a final release checklist.
 
 Use it together with:
@@ -24,7 +24,6 @@ Manifested apps:
 
 - `audio_toolbox`
 - `marigold_pbr`
-- `rigreader_vectorizer`
 
 `image_compare` and `merge_to_exr` left the market on 2026-11-29 (hub built-ins). `doc_scan` (2.0.0) was rewritten as a Rust + Tauri app (`native-apps.md`).
 
@@ -77,7 +76,7 @@ These are not part of the generic Qt template pass.
 - Some apps use `field_bg`, `surface_subtle`, or `preview_min_height` directly, so removing those names too early will break them.
 - `special` apps should not be forced into a single generic template before their panel model is understood.
 - `ui.template` should be filled on the apps we consider structurally special so the bucket is declared in manifest, not inferred from file names.
-- **BaseAppWindow alignment**: all 4 Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, audio_toolbox, rigreader_vectorizer).
+- **BaseAppWindow alignment**: the remaining Qt apps inherit `shared/_engine/runtime/base_window.py` `BaseAppWindow` (marigold_pbr, subtitle_qc, audio_toolbox).
 
 ## Theme Drift
 
