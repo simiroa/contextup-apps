@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import urllib.request
@@ -70,32 +71,26 @@ def download_realesrgan():
                 success = False
     return success
 
-def download_marigold():
-    """Download Marigold models (Depth, Normals, Intrinsics)."""
-    print("\n--- Downloading Marigold Suite (v1.1) ---")
+def download_marigold(fp16=False, lighting=False, depth_hr=False):
+    """Download Marigold models (Depth, Normals, Intrinsics, plus the optional ones asked for),
+    one JSON line per progress update."""
+    def log_json(status, message, percent=None):
+        print(json.dumps({"status": status, "message": message, "percent": percent}), flush=True)
+
     try:
-        from diffusers import MarigoldDepthPipeline, MarigoldNormalsPipeline, MarigoldIntrinsicsPipeline
-        
-        # Ensure cache is configured
-        if hasattr(paths, 'configure_caches'):
-            paths.configure_caches()
-            
-        dtype = torch.float16 if torch.cuda.is_available() else torch.float32
-        
-        repos = [
-            ("prs-eth/marigold-depth-v1-1", MarigoldDepthPipeline),
-            ("prs-eth/marigold-normals-v1-1", MarigoldNormalsPipeline),
-            ("prs-eth/marigold-iid-appearance-v1-1", MarigoldIntrinsicsPipeline),
-        ]
-        
-        for repo_id, pipe_class in repos:
-            print(f"Fetching {repo_id} via {pipe_class.__name__}...")
-            pipe_class.from_pretrained(repo_id, torch_dtype=dtype)
-            
-        print("✓ Marigold Suite ready.")
+        # Cache env vars come from utils.paths (imported above), before huggingface_hub loads.
+        sys.path.append(str(Path(__file__).resolve().parents[1] / "features" / "ai" / "standalone"))
+        import marigold_models
+
+        keys = marigold_models.required(lighting, depth_hr)
+        names = {"depth_hr": "High-res depth"}
+        for index, key in enumerate(keys):
+            label = f"{names.get(key, key.capitalize())} model ({index + 1}/{len(keys)})"
+            log_json("progress", f"{label}: checking")
+            marigold_models.ensure_model(marigold_models.REPOS[key], fp16, lambda m, p: log_json("download", m, p), label)
         return True
     except Exception as e:
-        print(f"✗ Marigold download failed: {e}")
+        log_json("error", f"Marigold download failed: {e}")
         return False
 
 def download_whisper(model_size="small"):
@@ -142,10 +137,13 @@ def main():
     parser.add_argument("--upscale", action="store_true")
     parser.add_argument("--bgrm", action="store_true")
     parser.add_argument("--whisper", help="model size")
+    parser.add_argument("--fp16", action="store_true", help="Marigold: fetch the half-precision weights")
+    parser.add_argument("--lighting", action="store_true", help="Marigold: also the lighting model")
+    parser.add_argument("--depth_hr", action="store_true", help="Marigold: also the high-res depth model")
     
     args = parser.parse_args()
     
-    if args.marigold: download_marigold()
+    if args.marigold and not download_marigold(args.fp16, args.lighting, args.depth_hr): sys.exit(1)
     if args.upscale: download_realesrgan()
     if args.bgrm: download_bg_rm()
     if args.whisper: download_whisper(args.whisper)

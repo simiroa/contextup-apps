@@ -6,7 +6,8 @@ from pathlib import Path
 from contextup.ui.qt.panels import ExportFoldoutPanel, FixedParameterPanel
 from contextup.ui.qt.shell import build_shell_stylesheet, qt_t, set_button_role
 from shared._engine.components.output_button import OutputButton
-from features.ai.marigold_pbr_service import MarigoldPBRService
+from features.ai.marigold_pbr_service import MODEL_OPTION_KEYS, MarigoldPBRService
+from features.ai.marigold_pbr_worker import ChildJob
 from shared._engine.components.shell_layout import build_frame, field, panel, row, section, space, well
 from shared._engine.runtime.base_window import BaseAppWindow
 
@@ -39,16 +40,36 @@ APP_TITLE = qt_t("marigold_gui.title", "Marigold PBR")
 APP_SUBTITLE = qt_t("marigold_gui.header", "Generate depth, normal, and material maps from a single image.")
 
 
+# Preview segment label -> file suffix next to the source image.
+MAP_VIEWS = {
+    "Depth": "depth",
+    "Normal": "normal",
+    "Albedo": "albedo",
+    "Roughness": "roughness",
+    "Metallicity": "metallicity",
+    "ORM": "orm",
+    "Lit albedo": "lighting_albedo",
+    "Shading": "shading",
+    "Residual": "residual",
+}
+
+
 class MapSwitcher(QFrame):
-    """View switch under the preview: one checkable segment per map that exists on disk."""
+    """View switch under the preview: one checkable segment per map that exists on disk.
+
+    Wraps into as many rows as the width needs: with every map there are ten segments."""
 
     map_selected = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
-        self.layout = QHBoxLayout(self)
+        self.layout = QGridLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
         self.layout.setSpacing(space("inline_gap"))
+        self.layout.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        # Its own minimum, so the current row length never stops the window from shrinking.
+        self.setMinimumWidth(1)
+        self._columns = 0
         self.buttons: dict[str, QPushButton] = {}
         self._group: QButtonGroup | None = None
 
@@ -56,6 +77,7 @@ class MapSwitcher(QFrame):
         while self.layout.count():
             item = self.layout.takeAt(0)
             if item.widget():
+                item.widget().hide()  # gone now, not when the event loop deletes it
                 item.widget().deleteLater()
         self.buttons.clear()
         if self._group is not None:
@@ -69,10 +91,28 @@ class MapSwitcher(QFrame):
             btn.setCheckable(True)
             btn.clicked.connect(lambda _=False, l=label: self.map_selected.emit(l))
             self._group.addButton(btn)
-            self.layout.addWidget(btn)
             self.buttons[label] = btn
-        self.layout.addStretch(1)
+        self._columns = 0
+        self._reflow()
         self.set_current(current if current in self.buttons else (labels[0] if labels else None))
+
+    def _reflow(self) -> None:
+        if not self.buttons:
+            return
+        gap = self.layout.spacing()
+        cell = max(button.sizeHint().width() for button in self.buttons.values())
+        columns = max(1, min(len(self.buttons), (self.width() + gap) // (cell + gap)))
+        if columns == self._columns:
+            return
+        self._columns = columns
+        while self.layout.count():
+            self.layout.takeAt(0)
+        for index, button in enumerate(self.buttons.values()):
+            self.layout.addWidget(button, index // columns, index % columns)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._reflow()
 
     def set_current(self, label: str | None) -> None:
         button = self.buttons.get(label) if label else None
@@ -90,6 +130,8 @@ class MarigoldPBRWindow(BaseAppWindow):
         self.targets = targets
         self._field_widgets: dict[str, QWidget] = {}
         self.current_preview_kind = "Original"
+        self._job: ChildJob | None = None
+        self._staging: Path | None = None
 
         self.setWindowTitle(APP_TITLE)
         self.resize(1240, 840)
@@ -146,10 +188,21 @@ class MarigoldPBRWindow(BaseAppWindow):
         viewer_layout.addWidget(self.viewer_label)
         workspace_layout.addWidget(self.viewer_card, 1)
 
+        # Why the last download or run failed; hidden until something does.
+        self.error_label = QLabel()
+        self.error_label.setObjectName("summaryText")
+        self.error_label.setTextFormat(Qt.PlainText)
+        self.error_label.setWordWrap(True)
+        self.error_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.error_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Maximum)
+        self.error_label.hide()
+        workspace_layout.addWidget(self.error_label)
+
         self.add_btn = QPushButton(qt_t("common.add", "Add image"))
         set_button_role(self.add_btn, "secondary")
         self.switcher = MapSwitcher()
         self.footer_row = row(self.add_btn, self.switcher, stretch_last=True)
+        self.footer_row.setAlignment(self.add_btn, Qt.AlignTop)
         workspace_layout.addLayout(self.footer_row)
 
         # Right: flat sections in a scroll area, so nothing overlaps at small heights.
@@ -212,15 +265,19 @@ class MarigoldPBRWindow(BaseAppWindow):
             custom_key=None,
             reveal=self.service.reveal_output_dir,
         )
+        self.cancel_button = QPushButton(qt_t("common.cancel", "Cancel"))
+        set_button_role(self.cancel_button, "secondary")
+        self.cancel_button.hide()
         self.run_button = QPushButton(qt_t("marigold_gui.run", "Generate maps"))
         set_button_role(self.run_button, "primary")
-        frame.add_footer_buttons(self.download_btn, self.output_btn, self.run_button)
+        frame.add_footer_buttons(self.download_btn, self.output_btn, self.cancel_button, self.run_button)
 
     def _bind_actions(self) -> None:
         self.add_btn.clicked.connect(self._pick_inputs)
         self.switcher.map_selected.connect(self._switch_preview)
         self.param_panel.preset_combo.currentTextChanged.connect(self._on_workflow_changed)
         self.download_btn.clicked.connect(self._download_models)
+        self.cancel_button.clicked.connect(self._cancel_job)
         # The footer buttons drive the export panel's signals, so its wiring stays the single path.
         self.run_button.clicked.connect(self.export_panel.run_requested.emit)
         self.export_panel.run_requested.connect(self._run_workflow)
@@ -274,7 +331,7 @@ class MarigoldPBRWindow(BaseAppWindow):
                 if kind == "bool":
                     widget = QCheckBox(label)
                     widget.setChecked(bool(value))
-                    widget.toggled.connect(lambda v, k=key: self.service.update_parameter(k, v))
+                    widget.toggled.connect(lambda v, k=key: self._on_option_toggled(k, v))
                     checks.addWidget(widget, check_count // 2, check_count % 2)
                     check_count += 1
                     continue
@@ -296,6 +353,14 @@ class MarigoldPBRWindow(BaseAppWindow):
                 box_layout.addLayout(checks)
             self.groups_layout.addWidget(group)
 
+    def _on_option_toggled(self, key: str, value: bool) -> None:
+        self.service.update_parameter(key, value)
+        # Say so right away when an option needs a model that is not on this PC yet.
+        if key in MODEL_OPTION_KEYS or key == "gen_depth":
+            status, _mode = self.service.probe_runtime()
+            self.runtime_status_badge.setText(status)
+            self._set_status(status)
+
     def _pick_inputs(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Open Image", "", "Images (*.png *.jpg *.jpeg *.webp *.bmp)")
         if path:
@@ -316,9 +381,9 @@ class MarigoldPBRWindow(BaseAppWindow):
         labels = ["Original"]
         if state.preview_path:
             p = state.preview_path
-            for m in ["depth", "normal", "albedo", "roughness", "metallicity", "orm"]:
-                if (p.parent / f"{p.stem}_{m}.png").exists():
-                    labels.append(m.upper() if m == "orm" else m.capitalize())
+            for label, suffix in MAP_VIEWS.items():
+                if (p.parent / f"{p.stem}_{suffix}.png").exists():
+                    labels.append(label)
         if self.current_preview_kind not in labels:
             self.current_preview_kind = "Original"
         self.switcher.set_available_maps(labels, self.current_preview_kind)
@@ -338,7 +403,7 @@ class MarigoldPBRWindow(BaseAppWindow):
             
         target_path = path
         if self.current_preview_kind != "Original":
-            suffix = self.current_preview_kind.lower()
+            suffix = MAP_VIEWS[self.current_preview_kind]
             candidate = path.parent / f"{path.stem}_{suffix}.png"
             if candidate.exists():
                 target_path = candidate
@@ -361,35 +426,113 @@ class MarigoldPBRWindow(BaseAppWindow):
             self._refresh_parameter_form()
 
     def _download_models(self) -> None:
-        self.download_btn.setEnabled(False)
-        self.runtime_status_badge.setText("Downloading...")
-        self._set_status("Downloading models...")
-        QApplication.processEvents()
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            ok, message = self.service.download_models(self._set_status)
-            from PySide6.QtWidgets import QMessageBox
-            QMessageBox.information(self, "Model setup", message)
-            self._refresh_all()
-        finally:
-            QApplication.restoreOverrideCursor()
-            self.download_btn.setEnabled(True)
+        if self._job is not None:
+            return
+        self._start_job(self.service.download_command(), "Checking models...", self._on_download_ended)
 
     def _run_workflow(self) -> None:
-        self.run_button.setEnabled(False)
-        self.export_panel.run_btn.setEnabled(False)
-        self._set_status("Processing...")
-        QApplication.processEvents()
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        if self._job is not None:
+            return
+        problem = self.service.check_run()
+        if problem:
+            self._set_status(problem)
+            return
         try:
-            ok, message, _ = self.service.run_workflow(self._set_status)
-            if ok:
-                self._refresh_all()
-            self._set_status(message)
+            self._staging = self.service.create_staging_dir()
+        except OSError as exc:
+            self._show_error("Cannot write next to the source image.", str(exc))
+            return
+        name = self.service.state.input_assets[0].path.name
+        self._start_job(self.service.inference_command(self._staging), f"Generating maps for {name}...", self._on_run_ended)
+
+    def _start_job(self, args: list[str], status: str, on_ended) -> None:
+        self.error_label.hide()
+        self._set_busy(True)
+        self._set_status(status)
+        self._job = ChildJob(args, self)
+        self._job.progress.connect(self._on_job_progress)
+        self._job.ended.connect(on_ended)
+        self._job.start()
+
+    def _set_busy(self, busy: bool) -> None:
+        for widget in (self.add_btn, self.settings_container, self.download_btn, self.run_button, self.export_panel.run_btn):
+            widget.setEnabled(not busy)
+        self.cancel_button.setEnabled(busy)
+        self.cancel_button.setVisible(busy)
+
+    def _on_job_progress(self, message: str, percent: object) -> None:
+        if self._job is None or self._job.cancelled:
+            return
+        self._set_status(message if percent is None else f"{message} · {percent}%")
+
+    def _cancel_job(self) -> None:
+        if self._job is None:
+            return
+        self.cancel_button.setEnabled(False)
+        self._set_status("Cancelling...")
+        self._job.cancel()
+
+    def _finish_job(self) -> bool:
+        """Back to idle. True when the job was cancelled."""
+        job, self._job = self._job, None
+        job.wait()
+        job.deleteLater()
+        self._set_busy(False)
+        return job.cancelled
+
+    def _show_error(self, status: str, detail: str) -> None:
+        self._set_status(status)
+        # The end of a long message names the cause.
+        self.error_label.setText(detail if len(detail) <= 600 else "..." + detail[-600:])
+        self.error_label.show()
+
+    def _on_download_ended(self, ok: bool, error: str) -> None:
+        cancelled = self._finish_job()
+        self._refresh_all()
+        if cancelled:
+            self._set_status("Download cancelled. It resumes from here next time.")
+        elif ok:
+            self._set_status("Marigold models ready.")
+        else:
+            self._show_error("Model download failed.", error)
+
+    def _on_run_ended(self, ok: bool, error: str) -> None:
+        notices = list(self._job.notices)
+        cancelled = self._finish_job()
+        staging, self._staging = self._staging, None
+        saved = 0
+        try:
+            if ok and not cancelled:
+                saved = self.service.publish_outputs(staging)
+        except OSError as exc:
+            ok, error = False, f"Could not save the maps: {exc}"
         finally:
-            QApplication.restoreOverrideCursor()
-            self.run_button.setEnabled(True)
-            self.export_panel.run_btn.setEnabled(True)
+            self.service.discard_staging(staging)
+        self._refresh_all()
+        if cancelled:
+            self._set_status("Cancelled. No maps were written.")
+        elif not ok:
+            self._show_error("Generation failed.", error)
+        else:
+            self._set_status(f"Saved {saved} map(s) next to the source image.")
+            if notices:
+                # The bottom row is too narrow for these; they go under the preview.
+                self.error_label.setText(" ".join(notices))
+                self.error_label.show()
+            if self.service.state.output_options.open_folder_after_run:
+                self.service.reveal_output_dir()
+
+    def closeEvent(self, event) -> None:  # noqa: N802
+        # A child left running would keep the GPU memory.
+        if self._job is not None:
+            self._job.ended.disconnect()
+            self._job.cancel()
+            self._job.wait(10000)
+            self._job = None
+        if self._staging is not None:
+            self.service.discard_staging(self._staging)
+            self._staging = None
+        super().closeEvent(event)
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
         if watched is getattr(self, "viewer_label", None) and event.type() == QEvent.Resize:

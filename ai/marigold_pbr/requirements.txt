@@ -1,0 +1,2 @@
+# Depth ensembling (diffusers) needs scipy.
+scipy
