@@ -14,6 +14,7 @@ members = [
     "apps/scan_desk/src-tauri",
     "apps/vectorizer/src-tauri",
     "apps/subtitle_qc/src-tauri",
+    "apps/monitor_widget/src-tauri",
 ]
 
 [workspace.package]

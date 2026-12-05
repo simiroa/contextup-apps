@@ -1,14 +1,16 @@
-﻿{
+{
   "schema_version": "1.2",
   "id": "monitor_widget",
   "name": "Monitor Widget",
-  "description": "System monitor with per-process GPU/network usage, display control, and local weather in one always-on widget.",
-  "author": "HG",
-  "version": "1.0.1",
+  "description": "System monitor with per-process GPU/network usage, display control, Open-Meteo weather, ports, cleanup, and speed test in one always-on widget.",
+  "author": "ContextUp",
+  "version": "2.0.0",
   "icon": "icon.png",
-  "external_zip_url": "https://github.com/simiroa/Monitor_widget/releases/latest/download/monitor_widget.zip",
+  "native_build": {
+    "exe": "rust/target/release/monitor_widget.exe"
+  },
   "runtime": {
-    "category": "external_apps",
+    "category": "utilities",
     "environment_id": null,
     "required_binaries": []
   },
@@ -18,8 +20,19 @@
     "mode": "gui",
     "working_directory": "./",
     "auto_start": false,
-    "single_instance": true,
+    "run_as_admin": false,
+    "single_instance": false,
+    "self_test": true,
     "env_vars": {}
+  },
+  "monitoring": {
+    "enabled": false,
+    "type": "process",
+    "target": "monitor_widget",
+    "interval": 3000,
+    "on_active": null,
+    "on_inactive": null,
+    "on_error": null
   },
   "triggers": {
     "tray": true,
@@ -36,5 +49,9 @@
       "height": 160,
       "order": 10
     }
+  },
+  "ui": {
+    "enabled": true,
+    "framework": "tauri"
   }
 }
