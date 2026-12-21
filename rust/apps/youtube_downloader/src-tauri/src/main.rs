@@ -140,6 +140,7 @@ fn main() {
     log::info!("starting v{}", env!("CARGO_PKG_VERSION"));
     let engine = Engine::new(env.externals_dir());
     let app = Arc::new(App { env, engine, running: Running::default() });
+    let closing = Arc::clone(&app);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(app)
@@ -152,6 +153,11 @@ fn main() {
             cancel_download,
             reveal_folder
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the Tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running the Tauri application")
+        .run(move |_, event| {
+            if let tauri::RunEvent::Exit = event {
+                closing.running.cancel_all();
+            }
+        });
 }

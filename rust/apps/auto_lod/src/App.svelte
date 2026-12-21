@@ -6,7 +6,7 @@
   import { stringsFor, type Strings } from './strings';
 
   type FileEntry = { path: string; name: string };
-  type AppInfo = { version: string; lang: string | null; manual: string; files: FileEntry[]; extensions: string[]; ratio: number; iterations: number };
+  type AppInfo = { version: string; lang: string | null; manual: string; files: FileEntry[]; extensions: string[]; ratio: number; iterations: number; output_dir: string };
   type Warning =
     | { kind: 'missing_mtl'; name: string }
     | { kind: 'missing_texture'; name: string }
@@ -143,6 +143,8 @@
     info = v;
     ratio = v.ratio;
     iterations = v.iterations;
+    customDir = v.output_dir;
+    place = customDir ? 'custom' : 'source';
     addEntries(v.files);
     status = t.ready;
   });

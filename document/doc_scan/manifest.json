@@ -4,7 +4,7 @@
   "name": "Document Scanner",
   "description": "Scan and unwarp document images.",
   "author": "ContextUp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "icon": "icon.png",
   "native_build": {
     "exe": "rust/target/release/doc_scan.exe"

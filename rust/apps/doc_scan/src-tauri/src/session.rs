@@ -204,7 +204,14 @@ impl Session {
         let page = imaging::render(&picture.full, edit, signed.as_ref().map(|(s, placement)| (&s.image, placement)))
             .map_err(|e| corner_problem(&e))?;
         let path = png_path(path);
-        write_png(&path, &page).map_err(|e| Problem::new("write", e))?;
+        // A grey page without a (coloured) signature needs one channel: a smaller file, a faster save.
+        let written = if edit.grayscale && signed.is_none() {
+            let grey: Vec<u8> = page.as_raw().chunks_exact(3).map(|p| p[0]).collect();
+            write_png(&path, &grey, page.width(), page.height(), ExtendedColorType::L8)
+        } else {
+            write_png(&path, page.as_raw(), page.width(), page.height(), ExtendedColorType::Rgb8)
+        };
+        written.map_err(|e| Problem::new("write", e))?;
         log::info!("exported a {}x{} page in {} ms", page.width(), page.height(), started.elapsed().as_millis());
         Ok(Exported { path: path.to_string_lossy().into_owned(), width: page.width(), height: page.height() })
     }
@@ -236,13 +243,13 @@ fn png_path(path: &Path) -> PathBuf {
 }
 
 /// Written beside the target and renamed over it, so a failure leaves the old file whole.
-fn write_png(path: &Path, image: &RgbImage) -> std::io::Result<()> {
+fn write_png(path: &Path, pixels: &[u8], width: u32, height: u32, color: ExtendedColorType) -> std::io::Result<()> {
     let name = format!(".{}.{}.part", file_name(path), std::process::id());
     let part = path.with_file_name(name);
     let written = (|| {
         let mut writer = BufWriter::new(fs::File::create(&part)?);
         PngEncoder::new_with_quality(&mut writer, CompressionType::Default, FilterType::Adaptive)
-            .write_image(image, image.width(), image.height(), ExtendedColorType::Rgb8)
+            .write_image(pixels, width, height, color)
             .map_err(std::io::Error::other)?;
         writer.flush()?;
         drop(writer);
@@ -319,6 +326,16 @@ mod tests {
         assert!(session.signature_png(loaded.id).is_ok());
         session.remove_signature(loaded.id);
         assert_eq!(session.export(info.id, &edit, Some(signing), &dir.path().join("x.png")).unwrap_err().kind, "stale");
+    }
+
+    #[test]
+    fn a_grey_page_without_a_signature_is_one_channel() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = Session::default();
+        let info = session.open(&photo(dir.path(), "a.png")).unwrap();
+        let edit = Edit { grayscale: true, ..straight(&info) };
+        let done = session.export(info.id, &edit, None, &dir.path().join("grey.png")).unwrap();
+        assert_eq!(image::open(&done.path).unwrap().color(), image::ColorType::L8);
     }
 
     #[test]

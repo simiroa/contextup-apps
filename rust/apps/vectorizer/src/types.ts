@@ -18,10 +18,8 @@ export type Options = {
   trace: TraceSettings;
   remove_background: boolean;
   tolerance: number;
-  png_layers: boolean;
   svg_layers: boolean;
   combined_svg: boolean;
-  rig: boolean;
 };
 
 export type Settings = { options: Options; output_dir: string; custom_output: boolean };
@@ -50,7 +48,6 @@ export type Tree = { width: number; height: number; flat: boolean; nodes: TreeNo
 
 export type AppError = { code: string; detail: string };
 
-export type Marker = { x: number; y: number; name: string; label: string | null };
 
 export type PreviewResult = {
   generation: number;
@@ -60,7 +57,6 @@ export type PreviewResult = {
   svg: string;
   paths: number;
   layers: number;
-  markers: Marker[];
   no_background: boolean;
   reduced: boolean;
 };

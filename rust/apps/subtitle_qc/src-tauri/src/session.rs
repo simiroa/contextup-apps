@@ -46,7 +46,7 @@ pub struct Options {
     pub model: String,
     /// "transcribe" or "translate" (into English).
     pub task: String,
-    /// "cuda" or "cpu".
+    /// "cpu"; 1.0.3 sessions may say "cuda". Kept so old sessions keep their options.
     pub device: String,
     /// "Auto" or a language code.
     pub language: String,

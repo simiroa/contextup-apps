@@ -1,7 +1,5 @@
 accelerate
-customtkinter
 diffusers
-kornia
 numpy
 Pillow
 PySide6

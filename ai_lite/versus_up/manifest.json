@@ -4,7 +4,7 @@
   "name": "VersusUp",
   "description": "Review-site style spec pages and side-by-side comparisons with usage scores, a product library, spec reading from captures (Ollama) and HTML export.",
   "author": "ContextUp",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "icon": "icon.png",
   "native_build": {
     "exe": "rust/target/release/versus_up.exe"

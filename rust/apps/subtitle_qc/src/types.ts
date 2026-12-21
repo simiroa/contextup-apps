@@ -35,7 +35,6 @@ export type Settings = {
   model: string;
   task: string;
   language: string;
-  use_gpu: boolean;
   output_formats: Format[];
   output_dir: string;
   open_folder_after_run: boolean;
@@ -54,7 +53,6 @@ export type AppInfo = {
   extensions: string[];
   models: ModelInfo[];
   model_folder: string;
-  gpu_backend: string;
   cpu_supported: boolean;
   has_ffmpeg: boolean;
   settings: Settings;
@@ -62,7 +60,7 @@ export type AppInfo = {
 
 export type Failure = { code: string; detail: string };
 
-export type Outcome = { view: View; written: string[]; write_error: string | null; fell_back_to_cpu: boolean };
+export type Outcome = { view: View; written: string[]; write_error: string | null };
 
 export type JobEvent = { path: string } & (
   | { stage: 'download'; done: number; total: number }

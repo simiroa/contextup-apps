@@ -1,6 +1,6 @@
 [package]
 name = "monitor_widget"
-version = "2.0.0"
+version = "2.0.1"
 description = "System monitor with per-process GPU/network usage, display control, weather, ports, cleanup, and speed test"
 edition.workspace = true
 license.workspace = true

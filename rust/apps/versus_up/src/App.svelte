@@ -40,7 +40,6 @@
   let diffOnly = $state(false);
   let collapsed = $state<Record<string, boolean>>({});
   let exporting = $state(false);
-  let oldProjects = $state(0);
   let place = $state<'downloads' | 'custom'>('downloads');
   let customDir = $state('');
   let scroller = $state<HTMLElement>();
@@ -131,7 +130,6 @@
     useSettings(v.lang, v.settings);
     document.documentElement.lang = t.lang;
     info = v;
-    oldProjects = v.old_projects;
     customDir = v.settings.output_dir;
     place = customDir ? 'custom' : 'downloads';
     const [what, id, mode] = (v.open ?? '').split(':');
@@ -282,22 +280,6 @@
     const { name } = dialog;
     dialog = null;
     await change(() => api.updateComparison(compare!.comparison.id, { name }));
-  }
-
-  async function importOld() {
-    try {
-      const report = await api.importOldProjects();
-      oldProjects = 0;
-      status = report.failed.length ? t.importFailed(report.failed.join('; ')) : t.imported(report.projects, report.products);
-    } catch (e) {
-      status = errorText(e, t);
-    }
-    await load();
-  }
-
-  async function dismissImport() {
-    oldProjects = 0;
-    await change(() => api.dismissImport());
   }
 
   // ---------------------------------------------------------------- export
@@ -452,13 +434,10 @@
         {home}
         {tab}
         {t}
-        {oldProjects}
         actions={{
           openComparison: (id) => go({ page: 'compare', id }),
           openProduct: (id) => go({ page: 'product', id, edit: false }),
           newComparison: (template) => openNewComparison(template),
-          importOld,
-          dismissImport,
         }}
       />
     {:else if shownProduct && route.page === 'product'}

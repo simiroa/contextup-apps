@@ -81,21 +81,19 @@ rust/
   - `/MT`: 없으면 exe가 `msvcp140.dll`(VC++ 재배포 패키지)을 요구한다.
   - `CL=""`: 빌드 PC에 환경 변수 `CL`이 cl.exe 경로로 잡혀 있으면 모든 C/C++ 컴파일이 실패하므로 비운다.
   - 설정은 cargo를 `rust/` 안에서 돌릴 때만 읽힌다. 없으면 `build.rs`가 빌드를 멈춘다. 값을 바꾸면 `cargo clean -p whisper-rs-sys`(릴리스는 `--release`)를 먼저 한다.
-- **GPU 빌드는 배포하지 않는다.** CI는 CPU 전용이다. 시험용으로 만들 때는 `rust/apps/subtitle_qc`에서:
-  - Vulkan: Vulkan SDK 필요. 셰이더 생성기 경로가 260자를 넘으므로 `$env:CARGO_TARGET_DIR`를 아주 짧게 잡는다(예: `subst`한 드라이브). `pnpm tauri build --no-bundle --features vulkan`. 실행에는 그래픽 드라이버의 `vulkan-1.dll`만 필요하다.
-  - CUDA: CUDA 12.8과 VS 통합 필요. 시험할 때 `$env:CMAKE_CUDA_ARCHITECTURES='89'`로 한 세대만 만든다. `pnpm tauri build --no-bundle --features cuda`. 실행에는 `cudart64_12.dll`, `cublas64_12.dll`, `cublasLt64_12.dll`(합계 약 770 MB)이 exe 옆이나 PATH에 있어야 하고, 없으면 exe가 아예 뜨지 않는다.
+- **GPU 경로는 2.0.x에서 뺐다.** 앱은 CPU로만 받아쓴다(cuda/vulkan 기능, GPU 설정과 체크박스 삭제). GPU를 다시 시험하려면 `e2e/spike`를 쓴다.
 - **whisper.cpp는 `asr` 기능 뒤에 있다.** `tauri.conf.json`의 `build.features`가 앱 빌드에서 켠다. `cargo test --workspace`에서는 끈다: whisper-rs-sys가 링크 검색 경로를 100개 넘게 추가하고, cargo가 그것을 모든 테스트의 `PATH`에 붙여 cmd.exe 한도를 넘긴다(`local_servers`의 테스트가 실패했다). 기능 없이 빌드한 exe는 자가 테스트에서 실패한다.
 - 실제 whisper 시험: `SUBTITLE_QC_MODELS=<ggml-tiny-q5_1.bin이 있는 폴더> SUBTITLE_QC_MEDIA=<말소리 파일> cargo test -p subtitle_qc --features asr real_whisper -- --ignored --nocapture`.
 - 화면 자동 시험 전에 `CTX_APP_DATA_DIR/settings.json`에 `{"model":"tiny","open_folder_after_run":false}`를 써 둔다. `reveal_folder`와 대화상자는 VersusUp처럼 `window.fetch`에서 가로채고, 가로채기를 확인한 뒤에 누른다.
 
 ## VersusUp (`ai_lite/versus_up`, 3.1.0)
 
-- **데이터를 읽고 쓰는 곳은 하나다.** `rust/apps/versus_up/src-tauri/src/library/`가 창과 무관한 서비스(라이브러리 크레이트 `versus_up_core`)이고, 검증·단위 변환·원자적 쓰기·점수 계산·가져오기·내보내기가 모두 여기에 있다. `main.rs`의 명령은 얇은 전달자다. 화면은 파일을 직접 만지지 않는다.
+- **데이터를 읽고 쓰는 곳은 하나다.** `rust/apps/versus_up/src-tauri/src/library/`가 창과 무관한 서비스(라이브러리 크레이트 `versus_up_core`)이고, 검증·단위 변환·원자적 쓰기·점수 계산·내보내기가 모두 여기에 있다. `main.rs`의 명령은 얇은 전달자다. 화면은 파일을 직접 만지지 않는다.
 - 데이터는 `HubEnv::data_dir()`의 `library/`(제품 JSON + `images/`), `templates/`, `comparisons/`, `trash/`. 폴더를 감시하다가 밖에서 바뀌면 `library-changed` 이벤트로 화면을 새로 읽는다. 자기가 쓴 파일은 내용 해시로 걸러낸다.
 - 기본 템플릿 5개는 `src-tauri/templates/*.json`을 exe에 넣는다. 자가 테스트가 이들을 검증한다. 사용자 템플릿 형식은 `manual.md`에 있다.
 - 점수는 템플릿의 절대 기준으로만 계산한다. 용도의 스펙 중 값이 있는 **개수**가 70% 미만이면 "미완성"이다.
 - 화면 확인용: 환경 변수 `VERSUSUP_OPEN`(`library`, `product:<id>`, `product:<id>:edit`, `comparison:<id>`)으로 시작 화면을 정한다.
-- 실제 옛 프로젝트로 가져오기를 시험할 때(원본은 읽기만 함): `VERSUSUP_LEGACY=<폴더> cargo test -p versus_up -- --ignored`.
+- VersusUp 2 프로젝트 가져오기는 3.2.0에서 뺐다. 이미 가져온 템플릿(`icon: "imported"`)은 그대로 읽는다.
 
 ### 캡처에서 스펙 읽기 (`library/capture.rs`)
 
@@ -138,11 +136,11 @@ rust/
 - 실제 모양 정리 시험: `SCANDESK_FETCH=<폴더>`로 `real_fetch` 후 `SCANDESK_PPOCR=<폴더> SCANDESK_STRUCTURE=<폴더> cargo test --release -p scan_desk real_structure -- --ignored --nocapture`.
 - 실제 PDF·엔진 시험: `SCANDESK_INPUT=<파일> SCANDESK_ENGINE=windows:ko|ollama:<모델> cargo test -p scan_desk real_engines -- --ignored --nocapture`.
 
-## Vectorizer (`image/vectorizer`, 1.0.0)
+## Vectorizer (`image/vectorizer`, 1.1.0)
 
 `rigreader_vectorizer`(1.0.3, 파이썬)를 대체한 앱이다. 리깅 우선에서 벡터 변환과 PSD 레이어 분리 중심으로 바꿨다(2026-11-30).
 
-- 모듈(`rust/apps/vectorizer/src-tauri/src/`): `psd`(레이어 트리, 마스크, 클리핑, ICC), `trace`(vtracer와 프리셋), `shapes`(단색 셰이프는 벡터 경로 그대로), `svg`, `export`(파일 출력), `rig`(앵커 추정과 AE JSX), `preview`(축소본 추적, 최신 요청 우선), `key`(단색 배경 지우기).
+- 모듈(`rust/apps/vectorizer/src-tauri/src/`): `psd`(레이어 트리, 마스크, 클리핑, ICC), `trace`(vtracer와 프리셋), `shapes`(단색 셰이프는 벡터 경로 그대로), `svg`, `export`(파일 출력), `preview`(축소본 추적, 최신 요청 우선), `key`(단색 배경 지우기).
 - **PSD 읽기는 `rust/apps/vectorizer/ag-psd`(ag-psd 0.3.0 사본)이다.** 고친 점은 그 폴더의 `VENDORED.md`에 있다. 벡터 마스크가 읽히는 공개 버전이 나오면 사본을 지운다. cargo가 path 의존을 워크스페이스 멤버로 넣으므로 사본의 `Cargo.toml`에서 `test = false`, `doctest = false`를 유지한다.
 - 릴리스 프로필은 `panic = "abort"`다. `ag-psd`가 손상 파일에서 패닉을 내면 앱이 꺼지므로, 사본을 고치면 `real_files_cut_short_are_errors`를 다시 돌린다.
 - 레이어 그림: 저장 픽셀 → ICC에서 sRGB → 레이어 마스크와 그룹 마스크 → 클리핑 레이어는 바탕 레이어의 알파로 자름. 불투명도는 PNG에는 반영하고 SVG에는 속성으로 둔다. 레이어 효과는 그리지 않는다.

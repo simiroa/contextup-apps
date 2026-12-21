@@ -43,11 +43,6 @@ const en = {
   noLeader: 'Not enough specs to rank',
   unknownTemplate: 'Unknown template',
 
-  importOffer: (n: number) => `${n} ${n === 1 ? 'project' : 'projects'} from the old VersusUp ${n === 1 ? 'was' : 'were'} found. Importing leaves the old files as they are.`,
-  importNow: 'Import',
-  importNever: "Don't ask again",
-  imported: (projects: number, products: number) => `Imported ${projects} projects, ${products} products.`,
-  importFailed: (names: string) => `Could not import: ${names}`,
   problems: (n: number) => `${n} ${n === 1 ? 'file' : 'files'} could not be read`,
 
   name: 'Name',
@@ -100,7 +95,6 @@ const en = {
   productWord: 'product',
   specifications: 'Specifications',
   scaleNote: (cat: string) => `Bars are scores on the ${cat} scale, 0 to 10. They do not change when you add other products.`,
-  notScored: 'not scored',
   missing: 'missing',
   typedAs: (text: string) => `Typed: ${text}`,
   unreadable: (text: string) => `Could not read “${text}” as a value`,
@@ -251,11 +245,6 @@ const ko: Strings = {
   noLeader: '순위를 매기기에 스펙이 부족합니다',
   unknownTemplate: '알 수 없는 템플릿',
 
-  importOffer: (n) => `예전 VersusUp 프로젝트 ${n}개를 찾았습니다. 가져와도 원본 파일은 그대로 둡니다.`,
-  importNow: '가져오기',
-  importNever: '다시 묻지 않기',
-  imported: (projects, products) => `프로젝트 ${projects}개, 제품 ${products}개를 가져왔습니다.`,
-  importFailed: (names) => `가져오지 못함: ${names}`,
   problems: (n) => `읽지 못한 파일 ${n}개`,
 
   name: '이름',
@@ -308,7 +297,6 @@ const ko: Strings = {
   productWord: '제품',
   specifications: '상세 스펙',
   scaleNote: (cat) => `막대는 ${cat} 기준의 0~10점입니다. 다른 제품을 추가해도 바뀌지 않습니다.`,
-  notScored: '점수 없음',
   missing: '없음',
   typedAs: (text) => `입력: ${text}`,
   unreadable: (text) => `“${text}”은(는) 값으로 읽을 수 없습니다`,

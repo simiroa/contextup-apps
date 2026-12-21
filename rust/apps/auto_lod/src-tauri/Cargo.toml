@@ -1,6 +1,6 @@
 [package]
 name = "auto_lod"
-version = "2.0.0"
+version = "2.1.0"
 description = "Auto LOD: textured OBJ LOD chains for the ContextUp marketplace"
 edition.workspace = true
 license.workspace = true

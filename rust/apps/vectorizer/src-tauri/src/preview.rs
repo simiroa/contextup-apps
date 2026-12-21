@@ -19,7 +19,7 @@ use crate::error::{Code, Error, Result};
 use crate::export::{self, Options, Traced};
 use crate::psd::{self, Document, Node, Rect};
 use crate::trace::{self, TraceSettings};
-use crate::{key, picture, rig, svg};
+use crate::{key, picture, svg};
 
 /// Longest side of the copies that are traced and shown as the original.
 pub const PROXY_SIDE: u32 = 1000;
@@ -156,21 +156,10 @@ pub struct Request {
     pub generation: u64,
 }
 
-/// An estimated rigging anchor.
-#[derive(Debug, Serialize)]
-pub struct Marker {
-    pub x: f64,
-    pub y: f64,
-    /// The layer's name.
-    pub name: String,
-    /// Its Duik name, when the layer was recognised.
-    pub label: Option<String>,
-}
-
 #[derive(Debug, Serialize)]
 pub struct Response {
     pub generation: u64,
-    /// Size of the artwork; the SVG and the markers use these units.
+    /// Size of the artwork; the SVG uses these units.
     pub width: u32,
     pub height: u32,
     /// The artwork as a PNG `data:` URL, at most `PROXY_SIDE` on its longer side.
@@ -178,7 +167,6 @@ pub struct Response {
     pub svg: String,
     pub paths: usize,
     pub layers: usize,
-    pub markers: Vec<Marker>,
     /// "Remove background" was on but the edges have no solid colour.
     pub no_background: bool,
     pub reduced: bool,
@@ -265,7 +253,6 @@ fn picture_preview(request: &Request, proxy: &RgbaImage, width: u32, height: u32
         name: "artwork".into(),
         opacity: 1.0,
         blend: None,
-        data: Vec::new(),
         body: svg::Body::Layer {
             x: 0,
             y: 0,
@@ -281,7 +268,6 @@ fn picture_preview(request: &Request, proxy: &RgbaImage, width: u32, height: u32
         svg: svg::tree(width, height, &[element]),
         paths: count,
         layers: 0,
-        markers: Vec::new(),
         no_background,
         reduced: scale < 1.0,
     })
@@ -352,7 +338,6 @@ fn layered_preview(
     let scale = proxy_scale(doc.width, doc.height);
     let mut canvas = RgbaImage::new(scaled_side(doc.width, scale), scaled_side(doc.height, scale));
     let mut traced = HashMap::new();
-    let mut markers = Vec::new();
     let mut count = 0;
     let ids = shown(doc, request);
     for &id in &ids {
@@ -386,11 +371,7 @@ fn layered_preview(
         }
         let (_, paths, factor) = layer.traced.as_ref().expect("just traced");
         count += paths.len();
-        let anchor = request.options.rig.then(|| rig::anchor(&node.name, node.rect));
-        if let Some(a) = &anchor {
-            markers.push(Marker { x: a.x, y: a.y, name: node.name.clone(), label: a.duik.clone() });
-        }
-        traced.insert(id, Traced { paths: paths.clone(), rect: node.rect, scale: *factor, anchor });
+        traced.insert(id, Traced { paths: paths.clone(), rect: node.rect, scale: *factor });
     }
     check()?;
     let elements = export::elements(doc, &doc.nodes, &traced);
@@ -402,7 +383,6 @@ fn layered_preview(
         svg: svg::tree(doc.width, doc.height, &elements),
         paths: count,
         layers: traced.len(),
-        markers,
         no_background: false,
         reduced: scale < 1.0,
     })
@@ -486,12 +466,9 @@ mod tests {
 
         let mut only = request(&source, 2);
         only.focus = Some(1);
-        only.options.rig = true;
         let focused = previewer.render(&only).unwrap();
         assert_eq!(focused.layers, 1);
         assert_eq!(render(&focused.svg).get_pixel(1000, 500)[3], 0);
-        assert_eq!(focused.markers.len(), 1);
-        assert_eq!((focused.markers[0].name.as_str(), focused.markers[0].label.as_deref()), ("head", Some("Head")));
 
         let mut none = request(&source, 3);
         none.selected = Some(Vec::new());

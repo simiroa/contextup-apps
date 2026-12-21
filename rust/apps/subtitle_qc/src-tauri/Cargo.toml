@@ -1,6 +1,6 @@
 [package]
 name = "subtitle_qc"
-version = "2.0.0"
+version = "2.0.1"
 description = "Meeting Notes AI: whisper.cpp subtitles, review and Ollama summaries for the ContextUp marketplace"
 edition.workspace = true
 license.workspace = true
@@ -12,13 +12,10 @@ name = "subtitle_qc_core"
 path = "src/lib.rs"
 
 # `asr` is whisper.cpp; tauri.conf.json turns it on for the app. It stays off in
-# `cargo test --workspace` (see src/asr.rs). The release is CPU only; GPU builds are made by
-# hand (agent-docs/native-apps.md).
+# `cargo test --workspace` (see src/asr.rs). The app runs on the CPU only.
 [features]
 default = []
 asr = ["dep:whisper-rs"]
-cuda = ["asr", "whisper-rs/cuda"]
-vulkan = ["asr", "whisper-rs/vulkan"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

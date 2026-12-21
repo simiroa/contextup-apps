@@ -39,7 +39,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 
 ### 4. 외부 네이티브 앱 (`external_zip_url`)
 
-소스와 릴리즈가 별도 저장소에 있는 앱이다. 이 레포에는 매니페스트, 매뉴얼, 아이콘만 둔다. 예: `external_apps/monitor_widget`(나중에 이 레포의 Rust 앱으로 다시 작성할 계획).
+소스와 릴리즈가 별도 저장소에 있는 앱이다. 이 레포에는 매니페스트, 매뉴얼, 아이콘만 둔다. 지금은 해당 앱이 없다(`monitor_widget`은 2.0.0에서 이 레포의 Rust 앱이 됐다).
 
 ### 판정 순서
 
@@ -78,7 +78,7 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 | `subtitle_qc` | 3 | AI 모델이지만 whisper.cpp가 파이썬 없이 같은 일을 함. 2.0.0에서 Rust + Tauri로 다시 작성 |
 | `scan_desk` | 3 | 틈새 작업. 모델은 따로 설치된 로컬 서버(Ollama 등)나 Windows 내장 OCR을 쓰므로 앱은 파이썬 불필요 |
 | `doc_scan` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(`image`, `imageproc`), 파이썬 불필요 |
-| `vectorizer` | 3 | 이미지와 PSD/PSB 레이어를 SVG/PNG로. vtracer가 Rust라 파이썬 불필요. 레이어별 PNG는 허브 내장 `psd_explode`와 겹친다 |
+| `vectorizer` | 3 | 이미지와 PSD/PSB 레이어를 SVG로. vtracer가 Rust라 파이썬 불필요. 레이어별 PNG와 AE 리그 내보내기는 1.1.0에서 뺐다(PNG는 허브 내장 `psd_explode`) |
 | `rigreader_vectorizer` | 0 (삭제됨) | 리깅 우선에서 벡터 변환·PSD 레이어 분리 중심으로 콘셉트를 바꿔 `vectorizer`(3)로 대체. 2026-11-30 |
 | `auto_lod` | 3 | 틈새 작업. 2.0.0에서 Rust + Tauri로 다시 작성(meshoptimizer), 파이썬 불필요 |
 | `versus_up` | 3 | 파일 중심이 아닌 데이터·화면 위주 앱. 3.0.0에서 Rust + Tauri로 다시 작성 |
@@ -88,12 +88,14 @@ AI 모델처럼 파이썬 생태계가 핵심인 앱(`marigold_pbr`, `audio_tool
 | `merge_to_exr`, `split_exr` | 1 (마켓에서 삭제됨) | 허브 v2.1.0 Texture Toolkit EXR Pack/Split으로 흡수. 2026-11-29 제거 |
 | `comfyui_dashboard` | 0 (삭제됨) | `local_servers`의 ComfyUI 고정 항목으로 대체. `comfyui/` 카테고리와 함께 2026-11-28 제거 |
 | `local_servers` | 3 | 필요할 때 여는 도구. Windows TCP 표와 프로세스 정보만 읽고 관리자 권한 없음. 2.0.0에서 Rust + Tauri로 다시 작성 |
-| `monitor_widget` | 4 | 상주 위젯, 관리자 권한 필요. 이 레포의 Rust 앱으로 다시 작성할 계획 |
+| `monitor_widget` | 3 | 상주 위젯, 관리자 권한 필요. 2.0.0에서 Rust + Tauri로 다시 작성 |
 
 ## 4. 결정 기록
 
 - **VFX/3D 작업은 "두루 쓰임"으로 본다** (2026-11-28). 허브 사용자의 대다수가 이 분야이기 때문이다. 내장으로 옮길 때 지원 코덱이나 포맷 범위가 마켓 앱보다 좁으면, 줄이지 말고 넓힌다. `doc_convert`도 같은 원칙이다.
 - **포트 앱은 필요할 때 여는 도구다** (2026-11-28). 백그라운드 감시와 알림은 범위 밖이다.
+- **`monitor_widget`은 이 레포에서 관리하고, 포트 탭·정리 도구·속도 측정을 그대로 둔다** (소유자, 2026-12-22). 포트 탭이 `local_servers`와 겹쳐도 삭제 후보로 다시 올리지 않는다. 프로세스 종료는 확인을 거친다.
+- **2026-12-22 기능 삭제** (소유자 승인): `vectorizer` 레이어별 PNG(허브 `psd_explode`)와 AE 리그 내보내기, `versus_up` VersusUp 2 가져오기, `subtitle_qc` GPU 경로. `doc_scan`과 `scan_desk`의 겹침은 결정하지 않았다.
 - **EXR 흡수 보류를 푸는 방법** (2026-11-28)
   - 2026-07에 보류한 근거는 허브 `docs/superpowers/specs/2026-07-15-texture-toolkit-design.md` §2, §7, §13에 있다. Magick.NET이 이름 붙은 멀티채널 EXR(`layer.R/G/B/A`)을 RGBA로 뭉갠다는 것이었다.
   - 해법은 Magick.NET 대신 OpenEXR 자체 라이브러리(C API)를 허브에 직접 붙이는 것이다.

@@ -51,7 +51,7 @@
   const layered = $derived(!!doc?.tree && !doc.tree.flat);
   const hasPsd = $derived(items.some((i) => i.psd && !opened[i.path]?.tree?.flat));
   const hasPicture = $derived(items.length === 0 || items.some((i) => !i.psd));
-  const noOutputs = $derived(!!options && !(options.png_layers || options.svg_layers || options.combined_svg || options.rig));
+  const noOutputs = $derived(!!options && !(options.svg_layers || options.combined_svg));
   const rows = $derived(items.map((i) => ({ key: i.path, name: i.name, title: i.path, note: note(i), tone: tone(i) })));
 
   const layerCounts = $derived.by(() => {
@@ -220,7 +220,7 @@
   // What the preview depends on; anything else (output choices, folders) does not redraw it.
   const previewRequest = $derived.by(() => {
     if (!current || !options || !doc || doc.error) return null;
-    const { trace, remove_background, tolerance, rig } = options;
+    const { trace, remove_background, tolerance } = options;
     const layers = doc.tree && !doc.tree.flat;
     return {
       path: current.path,
@@ -229,7 +229,6 @@
       trace: { ...trace },
       remove_background,
       tolerance,
-      rig: layers ? rig : false,
     };
   });
   const previewSignature = $derived(previewRequest ? JSON.stringify(previewRequest) : '');
@@ -267,7 +266,7 @@
           selected: request.selected,
           focus: request.focus,
           generation: mine,
-          options: { ...$state.snapshot(options), trace: request.trace, rig: request.rig },
+          options: { ...$state.snapshot(options), trace: request.trace },
         },
       });
       if (mine === generation) result = drawn;
@@ -526,13 +525,8 @@
 
         {#if hasPsd}
           <Section title={t.psdOutput}>
-            <Checkbox label={t.pngLayers} bind:checked={options.png_layers} disabled={running} />
             <Checkbox label={t.svgLayers} bind:checked={options.svg_layers} disabled={running} />
             <Checkbox label={t.combinedSvg} bind:checked={options.combined_svg} disabled={running} />
-            <div class="rig">
-              <Checkbox label={t.rig} bind:checked={options.rig} disabled={running} />
-              <div class="muted hint">{t.rigHint}</div>
-            </div>
             {#if noOutputs}<div class="warn">{t.noOutputs}</div>{/if}
           </Section>
         {/if}
@@ -680,13 +674,6 @@
     width: 100%;
     margin: 0;
     accent-color: var(--accent);
-  }
-  .rig {
-    border-top: 1px solid var(--divider);
-    padding-top: var(--inline-gap);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
   }
   .warn {
     color: var(--warning-fore);

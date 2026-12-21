@@ -2,16 +2,17 @@
 
 ContextUp 허브(소스: `simiroa/Contexthub` 저장소)의 앱 마켓에 올라가는 미니앱 소스 저장소다. 앱은 `{category}/{app_id}/` 폴더에 있고, 각 폴더의 `manifest.json`이 앱을 정의한다. 루트 `market.json`이 마켓 목록이다.
 
-## 앱 (10개)
+## 앱 (11개)
 
 - `3d`: `auto_lod`
 - `ai`: `marigold_pbr`, `subtitle_qc`
 - `ai_lite`: `versus_up`
 - `audio`: `audio_toolbox`
-- `document`: `doc_scan`
-- `external_apps`: `monitor_widget` (네이티브 exe, 다른 저장소에서 빌드해 `external_zip_url`로 배포)
+- `document`: `doc_scan`, `scan_desk`
 - `image`: `vectorizer`
-- `utilities`: `local_servers`, `youtube_downloader`
+- `utilities`: `local_servers`, `monitor_widget`, `youtube_downloader`
+
+`marigold_pbr`와 `audio_toolbox`는 파이썬 앱이고, 나머지 9개는 Rust + Tauri 앱이다(소스는 `rust/apps/`).
 
 앱별 설명과 테스트 상태는 `APP_TEST_LIST.md`를 본다.
 

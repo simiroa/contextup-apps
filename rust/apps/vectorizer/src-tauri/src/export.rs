@@ -1,8 +1,8 @@
 //! One file in, one `<stem>_vector` folder out.
 //!
 //! A picture (or a PSD without layers) gives `<stem>.svg`. A PSD gives what was chosen:
-//! `png/` and `svg/` with one file per layer, `<stem>.svg` with the group tree, `layers.json`
-//! describing the layers, and for After Effects `<stem>_rig.jsx`.
+//! `svg/` with one file per layer and `layers.json` describing them, and `<stem>.svg` with the
+//! group tree. Per-layer PNGs are the hub's built-in PSD Explode.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{Code, Error, Result};
 use crate::psd::{self, Document, Node};
 use crate::trace::{self, Preset, TraceSettings};
-use crate::{key, picture, rig, shapes, svg};
+use crate::{key, picture, shapes, svg};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -24,10 +24,8 @@ pub struct Options {
     /// Pictures only: clear a solid background found at the edges.
     pub remove_background: bool,
     pub tolerance: u8,
-    pub png_layers: bool,
     pub svg_layers: bool,
     pub combined_svg: bool,
-    pub rig: bool,
 }
 
 impl Default for Options {
@@ -36,17 +34,11 @@ impl Default for Options {
             trace: TraceSettings::default(),
             remove_background: false,
             tolerance: 24,
-            png_layers: true,
             svg_layers: true,
             combined_svg: true,
-            rig: false,
         }
     }
 }
-
-/// Messages shown by the After Effects script, in the app's language.
-pub const RIG_EN: rig::Messages = rig::Messages { done: "Imported layers: ", failed: "Import failed: " };
-pub const RIG_KO: rig::Messages = rig::Messages { done: "가져온 레이어 수: ", failed: "가져오기에 실패했습니다: " };
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Request {
@@ -123,13 +115,6 @@ fn write(path: &Path, contents: impl AsRef<[u8]>) -> Result<()> {
     fs::write(path, contents).map_err(|e| Error::write(format!("cannot write {}: {e}", path.display())))
 }
 
-fn save_png(path: &Path, image: &RgbaImage) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(Error::write)?;
-    }
-    image.save(path).map_err(|e| Error::write(format!("cannot write {}: {e}", path.display())))
-}
-
 struct Run<'a> {
     cancel: &'a AtomicBool,
     progress: &'a mut dyn FnMut(f64, &str),
@@ -172,14 +157,7 @@ fn picture_out(image: RgbaImage, source: &Path, parent: &Path, stem: &str, optio
     Ok(Outcome::Done(Written { folder, layers: 0, warnings }))
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct Point {
-    x: f64,
-    y: f64,
-}
-
-/// The same shape as the hub's "PSD Explode" layers.json, with what SVG and rigging add.
+/// The same shape as the hub's "PSD Explode" layers.json, pointing at the SVG files.
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
 struct LayerEntry {
@@ -192,17 +170,11 @@ struct LayerEntry {
     visible: bool,
     /// Names of the surrounding groups, outermost first.
     group: Vec<String>,
-    /// Layer opacity times fill; already applied to the PNG.
+    /// Layer opacity times fill; already applied to the SVG.
     opacity: f32,
     blend_mode: String,
     clipping: bool,
     kind: psd::Kind,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    svg: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    anchor: Option<Point>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    duik_name: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -219,7 +191,6 @@ pub struct Traced {
     pub rect: psd::Rect,
     /// Path units to canvas pixels.
     pub scale: (f64, f64),
-    pub anchor: Option<rig::Anchor>,
 }
 
 /// The layer's own opacity, and for a clipped layer that of the layer it is clipped to.
@@ -242,31 +213,22 @@ pub fn elements(doc: &Document, nodes: &[Node], traced: &std::collections::HashM
     nodes
         .iter()
         .filter_map(|node| {
-            let (body, opacity, data, prefix) = if node.is_group() {
+            let (body, opacity, prefix) = if node.is_group() {
                 let children = elements(doc, &node.children, traced);
                 if children.is_empty() {
                     return None;
                 }
-                (svg::Body::Group(children), node.opacity * node.fill_opacity, Vec::new(), 'g')
+                (svg::Body::Group(children), node.opacity * node.fill_opacity, 'g')
             } else {
                 let layer = traced.get(&node.id).filter(|t| !t.paths.is_empty())?;
-                let mut data = Vec::new();
-                if let Some(anchor) = &layer.anchor {
-                    data.push(("anchor-x", anchor.x.to_string()));
-                    data.push(("anchor-y", anchor.y.to_string()));
-                    if let Some(duik) = &anchor.duik {
-                        data.push(("duik", duik.clone()));
-                    }
-                }
                 let body = svg::Body::Layer { x: layer.rect.left, y: layer.rect.top, scale: layer.scale, paths: layer.paths.clone() };
-                (body, layer_opacity(doc, node), data, 'l')
+                (body, layer_opacity(doc, node), 'l')
             };
             Some(svg::Element {
                 id: svg::element_id(prefix, node.id, &node.name),
                 name: node.name.clone(),
                 opacity,
                 blend: psd::css_blend(node.blend),
-                data,
                 body,
             })
         })
@@ -279,12 +241,9 @@ fn layered_out(
     folder: &Path,
     stem: &str,
     options: &Options,
-    messages: &rig::Messages,
     run: &mut Run,
 ) -> Result<Option<(usize, Vec<Warning>)>> {
-    let vectors = options.svg_layers || options.combined_svg || options.rig;
     let mut traced = std::collections::HashMap::new();
-    let mut rig_layers = Vec::new();
     let mut entries = Vec::new();
     let (mut skipped, mut effects) = (0, 0);
 
@@ -303,49 +262,19 @@ fn layered_out(
         let index = entries.len();
         let name = format!("{index:03}_{}", file_name(&node.name));
         let opacity = node.opacity * node.fill_opacity;
-        let mut relative = String::new();
-        let mut svg_file = None;
-
-        if options.png_layers {
-            let mut image = rendered.image.clone();
-            if opacity < 1.0 {
-                for pixel in image.pixels_mut() {
-                    pixel.0[3] = (f32::from(pixel.0[3]) * opacity).round() as u8;
-                }
-            }
-            relative = format!("png/{name}.png");
-            save_png(&folder.join(&relative), &image)?;
-        }
-
-        let anchor = options.rig.then(|| rig::anchor(&node.name, rendered.rect));
-        if vectors {
-            let paths = match shape_paths(doc, node, &options.trace) {
+        let paths = match shape_paths(doc, node, &options.trace) {
+            Some(paths) => paths,
+            None => match run.trace(rendered.image, options.trace)? {
                 Some(paths) => paths,
-                None => match run.trace(rendered.image.clone(), options.trace)? {
-                    Some(paths) => paths,
-                    None => return Ok(None),
-                },
-            };
-            if options.svg_layers {
-                let file = format!("svg/{name}.svg");
-                write(&folder.join(&file), svg::plain(rendered.rect.width(), rendered.rect.height(), opacity, &paths))?;
-                if relative.is_empty() {
-                    relative = file.clone();
-                }
-                svg_file = Some(file);
-            }
-            if let Some(anchor) = &anchor {
-                let around: f32 = doc.ancestors(id).iter().map(|g| g.opacity * g.fill_opacity).product();
-                rig_layers.push(rig::RigLayer {
-                    name: node.name.clone(),
-                    rect: rendered.rect,
-                    anchor: anchor.clone(),
-                    opacity: layer_opacity(doc, node) * around,
-                    paths: paths.clone(),
-                });
-            }
-            traced.insert(id, Traced { paths, rect: rendered.rect, scale: (1.0, 1.0), anchor: anchor.clone() });
+                None => return Ok(None),
+            },
+        };
+        let mut relative = String::new();
+        if options.svg_layers {
+            relative = format!("svg/{name}.svg");
+            write(&folder.join(&relative), svg::plain(rendered.rect.width(), rendered.rect.height(), opacity, &paths))?;
         }
+        traced.insert(id, Traced { paths, rect: rendered.rect, scale: (1.0, 1.0) });
 
         entries.push(LayerEntry {
             relative_path: relative,
@@ -360,9 +289,6 @@ fn layered_out(
             blend_mode: format!("{:?}", node.blend),
             clipping: node.clipping,
             kind: node.kind,
-            svg: svg_file,
-            anchor: anchor.as_ref().map(|a| Point { x: a.x, y: a.y }),
-            duik_name: anchor.and_then(|a| a.duik),
         });
     }
 
@@ -385,12 +311,8 @@ fn layered_out(
             warnings.push(Warning::BlendModes { count });
         }
     }
-    if options.rig {
-        let script = rig::jsx(stem, doc.width, doc.height, &rig_layers, messages).map_err(Error::write)?;
-        write(&folder.join(format!("{stem}_rig.jsx")), script)?;
-    }
     let layers = entries.len();
-    if options.png_layers || options.svg_layers || options.rig {
+    if options.svg_layers {
         let manifest = Manifest { canvas_width: doc.width, canvas_height: doc.height, layers: entries };
         write(&folder.join("layers.json"), serde_json::to_vec_pretty(&manifest).map_err(Error::write)?)?;
     }
@@ -409,7 +331,6 @@ pub fn run(
     request: &Request,
     options: &Options,
     output_dir: Option<&Path>,
-    messages: &rig::Messages,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(f64, &str),
 ) -> Result<Outcome> {
@@ -433,7 +354,7 @@ pub fn run(
     if let Some(flat) = doc.flat.take() {
         return picture_out(flat, source, &parent, &stem, options, &mut run);
     }
-    if !(options.png_layers || options.svg_layers || options.combined_svg || options.rig) {
+    if !(options.svg_layers || options.combined_svg) {
         return Err(Error::new(Code::NoOutputs));
     }
     let mut selected = request.selected.clone().unwrap_or_else(|| doc.default_selection());
@@ -446,7 +367,7 @@ pub fn run(
 
     // The folder is new, so removing it on failure cannot touch anything that was there before.
     let folder = new_folder(&parent, &format!("{stem}_vector"))?;
-    match layered_out(&doc, &selected, &folder, &stem, options, messages, &mut run) {
+    match layered_out(&doc, &selected, &folder, &stem, options, &mut run) {
         Ok(Some((layers, warnings))) => Ok(Outcome::Done(Written { folder, layers, warnings })),
         Ok(None) => {
             let _ = fs::remove_dir_all(&folder);

@@ -109,12 +109,6 @@
                 <img src={result.original} alt={t.original} draggable="false" class:pixelated onload={(e) => (sourceWidth = (e.currentTarget as HTMLImageElement).naturalWidth)} />
               {:else if svgUrl}
                 <img src={svgUrl} alt={t.result} draggable="false" />
-                {#each result.markers as marker}
-                  <!-- Only recognised parts are labelled; many layers would cover each other. -->
-                  <span class="marker" class:unknown={!marker.label} title={marker.name} style:left="{marker.x * zoom}px" style:top="{marker.y * zoom}px">
-                    <i></i>{#if marker.label}<b>{marker.label}</b>{/if}
-                  </span>
-                {/each}
               {/if}
             </div>
           {/if}
@@ -222,40 +216,6 @@
   }
   .pixelated {
     image-rendering: pixelated;
-  }
-  .marker {
-    position: absolute;
-    pointer-events: none;
-  }
-  .marker i {
-    position: absolute;
-    left: -5px;
-    top: -5px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    border: 2px solid var(--accent-fore);
-    background: rgba(0, 0, 0, 0.5);
-  }
-  .marker.unknown i {
-    left: -3px;
-    top: -3px;
-    width: 6px;
-    height: 6px;
-    border-width: 1px;
-    opacity: 0.8;
-  }
-  .marker b {
-    position: absolute;
-    left: 8px;
-    top: -9px;
-    white-space: nowrap;
-    font-size: var(--text-caption);
-    font-weight: 600;
-    padding: 0 4px;
-    border-radius: var(--radius-inner);
-    background: rgba(0, 0, 0, 0.65);
-    color: var(--accent-fore);
   }
   .message {
     position: absolute;

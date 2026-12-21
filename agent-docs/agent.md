@@ -38,10 +38,9 @@ Qt GUI 작업이면 아래 문서를 우선 본다.
 
 ## 4. 빠른 구조 요약
 
-- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `document`, `image`, `utilities`, `external_apps`
+- 루트 카테고리: `3d`, `ai`, `ai_lite`, `audio`, `document`, `image`, `utilities`
 - `ai_lite`: 가벼운 AI를 붙일 수 있는 도구 (지금은 `versus_up` 하나)
-- `external_apps`: 소스와 빌드가 다른 저장소에 있고 `external_zip_url`로 배포하는 앱
-- 현재 앱 수: 10개 (2026-11-30). 이 레포 파이썬 앱 5개, 이 레포 Rust + Tauri 앱 4개(`auto_lod`, `versus_up`, `local_servers`, `youtube_downloader`, 소스는 `rust/`), 외부 1개
+- 현재 앱 수: 11개 (2026-12-21). 파이썬 앱 2개(`marigold_pbr`, `audio_toolbox`), Rust + Tauri 앱 9개(소스는 `rust/apps/`). `external_zip_url`로 배포하는 외부 앱은 지금 없다
 - 앱 기본 단위: `{category}/{app_id}/`
 - 공통 엔진: `{category}/_engine/` (파이썬 앱이 있는 카테고리만. Rust 앱은 `native-apps.md`)
 - 배포 스크립트: `.github/scripts/package_apps.py`

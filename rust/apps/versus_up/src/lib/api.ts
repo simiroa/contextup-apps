@@ -96,7 +96,7 @@ export type Reading = {
 };
 export type Capture = { readings: Reading[]; image: string; model: string; seconds: number };
 export type Accepted = { spec: string; input: string; quote: string; confidence: number; expected: SpecValue | null };
-export type AppInfo = { version: string; lang: string | null; manual: string; downloads_dir: string; settings: Settings; old_projects: number; open: string | null };
+export type AppInfo = { version: string; lang: string | null; manual: string; downloads_dir: string; settings: Settings; open: string | null };
 export type ServiceError = { code: string; detail: string };
 export type ExportPage = { title: string; lang: string; css: string; body: string };
 
@@ -123,8 +123,6 @@ export const api = {
   updateComparison: (id: string, patch: Partial<Pick<Comparison, 'name' | 'products' | 'usage' | 'my_weights'>>) =>
     invoke<Comparison>('update_comparison', { id, patch }),
   deleteComparison: (id: string) => invoke<void>('delete_comparison', { id }),
-  importOldProjects: () => invoke<{ projects: number; products: number; failed: string[] }>('import_old_projects'),
-  dismissImport: () => invoke<void>('dismiss_import'),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   exportPage: (name: string, page: ExportPage, dir: string) => invoke<string>('export_page', { name, page, dir }),
   openInBrowser: (name: string, page: ExportPage) => invoke<void>('open_in_browser', { name, page }),

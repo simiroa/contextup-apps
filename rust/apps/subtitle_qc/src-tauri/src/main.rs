@@ -112,8 +112,6 @@ struct AppInfo {
     extensions: Vec<&'static str>,
     models: Vec<ModelInfo>,
     model_folder: PathBuf,
-    /// "" in the CPU build.
-    gpu_backend: &'static str,
     cpu_supported: bool,
     has_ffmpeg: bool,
     settings: Settings,
@@ -136,7 +134,6 @@ fn app_info(app: Shared) -> AppInfo {
         extensions: media::SUPPORTED.to_vec(),
         models: model_list(&app),
         model_folder: app.workspace.paths.models.clone(),
-        gpu_backend: asr::GPU_BACKEND,
         cpu_supported: asr::cpu_supported(),
         has_ffmpeg: app.workspace.paths.ffmpeg.is_some(),
         settings: app.settings(),
@@ -346,7 +343,7 @@ fn main() {
             log::error!("self-test failed: {e}");
             std::process::exit(1);
         }
-        log::info!("self-test ok (v{}, GPU backend: {:?})", env!("CARGO_PKG_VERSION"), asr::GPU_BACKEND);
+        log::info!("self-test ok (v{})", env!("CARGO_PKG_VERSION"));
         return;
     }
     log::info!("starting v{}", env!("CARGO_PKG_VERSION"));

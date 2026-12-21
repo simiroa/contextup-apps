@@ -112,11 +112,6 @@ impl HubEnv {
         }
         find_on_path("ffmpeg.exe")
     }
-
-    /// Dark unless the hub asked for light.
-    pub fn is_light_theme(&self) -> bool {
-        matches!(self.theme.as_deref(), Some(t) if t.eq_ignore_ascii_case("light"))
-    }
 }
 
 /// The first `name` in a PATH folder.

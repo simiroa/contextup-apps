@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use ctx_app::HubEnv;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 use batch::{FileEntry, Summary};
@@ -33,6 +33,29 @@ struct App {
 
 type Shared<'a> = State<'a, Arc<App>>;
 
+/// The choices of the last run, kept in the data folder so the next window starts with them.
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct LastRun {
+    ratio: Option<f64>,
+    levels: Option<u32>,
+    /// Empty means next to each model.
+    output_dir: String,
+}
+
+impl LastRun {
+    fn load(data_dir: &std::path::Path) -> Self {
+        std::fs::read_to_string(data_dir.join("settings.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    fn save(&self, data_dir: &std::path::Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(data_dir)?;
+        let tmp = data_dir.join("settings.json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(tmp, data_dir.join("settings.json"))
+    }
+}
+
 #[derive(Serialize)]
 struct AppInfo {
     version: String,
@@ -43,18 +66,23 @@ struct AppInfo {
     extensions: Vec<&'static str>,
     ratio: f64,
     iterations: u32,
+    output_dir: String,
 }
 
 #[tauri::command]
 fn app_info(app: Shared) -> AppInfo {
+    let last = LastRun::load(&app.env.data_dir());
+    // Through job::Settings, so a hand-edited file cannot bring values the run would refuse.
+    let checked = job::Settings::new(last.ratio.unwrap_or(job::DEFAULT_RATIO), last.levels.map_or(i64::from(job::DEFAULT_LEVELS), i64::from), None);
     AppInfo {
         version: env!("CARGO_PKG_VERSION").into(),
         lang: app.env.lang.clone(),
         manual: ctx_app::manual_text(&app.env),
         files: batch::entries(app.initial.clone()),
         extensions: load::SUPPORTED.to_vec(),
-        ratio: job::DEFAULT_RATIO,
-        iterations: job::DEFAULT_LEVELS,
+        ratio: checked.ratio,
+        iterations: checked.levels,
+        output_dir: last.output_dir,
     }
 }
 
@@ -81,6 +109,14 @@ async fn generate(
     app.cancel.store(false, Ordering::SeqCst);
     let settings = job::Settings::new(ratio, iterations, output_dir.filter(|d| !d.as_os_str().is_empty()));
     log::info!("{} file(s), ratio {}, {} levels", files.len(), settings.ratio, settings.levels);
+    let last = LastRun {
+        ratio: Some(settings.ratio),
+        levels: Some(settings.levels),
+        output_dir: settings.output_dir.as_ref().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
+    };
+    if let Err(error) = last.save(&app.env.data_dir()) {
+        log::warn!("could not remember the settings: {error}");
+    }
     let worker = Arc::clone(&app);
     let result = tauri::async_runtime::spawn_blocking(move || {
         batch::run(&files, &settings, &worker.cancel, &mut |event| {

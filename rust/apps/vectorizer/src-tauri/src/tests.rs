@@ -10,7 +10,7 @@ use crate::export::{self, Options, Outcome, Request, Warning};
 use crate::fixtures::*;
 use crate::psd::{self, Kind};
 use crate::trace::{self, Preset, TraceSettings};
-use crate::{rig, shapes, svg};
+use crate::{shapes, svg};
 
 fn ring(size: u32) -> RgbaImage {
     // An opaque ring with a transparent hole and a transparent outside.
@@ -356,7 +356,7 @@ fn damaged_files_are_errors_not_panics() {
 
 fn run(path: &Path, options: &Options, selected: Option<Vec<usize>>, out: Option<&Path>) -> crate::error::Result<export::Written> {
     let request = Request { path: path.into(), selected };
-    match export::run(&request, options, out, &export::RIG_KO, &AtomicBool::new(false), &mut |_, _| {})? {
+    match export::run(&request, options, out, &AtomicBool::new(false), &mut |_, _| {})? {
         Outcome::Done(written) => Ok(written),
         Outcome::Cancelled => panic!("cancelled"),
     }
@@ -384,34 +384,32 @@ fn read(folder: &Path, file: &str) -> String {
 }
 
 #[test]
-fn a_layered_psd_writes_layers_the_tree_and_the_rig() {
+fn a_layered_psd_writes_layers_and_the_tree() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("hero 캐릭터.psd");
     fs::write(&source, character()).unwrap();
-    let options = Options { rig: true, ..Options::default() };
+    let options = Options::default();
     let written = run(&source, &options, None, None).unwrap();
     let folder = written.folder.clone();
     assert_eq!(folder, dir.path().join("hero 캐릭터_vector"));
     assert_eq!(written.layers, 4);
     assert_eq!(written.warnings, [Warning::BlendModes { count: 1 }]);
 
-    let mut files: Vec<String> = fs::read_dir(folder.join("png")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    let mut files: Vec<String> = fs::read_dir(&folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     files.sort();
-    assert_eq!(files, ["000_Shadow _soft_ & _x_.png", "001_body.png", "002_L_Forearm.png", "003_head.png"]);
-    // The PNG is the layer at its own size, with its opacity.
-    let shadow = image::open(folder.join("png/000_Shadow _soft_ & _x_.png")).unwrap().into_rgba8();
-    assert_eq!((shadow.dimensions(), shadow.get_pixel(0, 0)[3]), ((40, 8), 128));
+    assert_eq!(files, ["hero 캐릭터.svg", "layers.json", "svg"], "no PNGs and no rig script any more");
+    let mut files: Vec<String> = fs::read_dir(folder.join("svg")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    files.sort();
+    assert_eq!(files, ["000_Shadow _soft_ & _x_.svg", "001_body.svg", "002_L_Forearm.svg", "003_head.svg"]);
 
     let manifest: serde_json::Value = serde_json::from_str(&read(&folder, "layers.json")).unwrap();
     assert_eq!((manifest["CanvasWidth"].as_u64(), manifest["CanvasHeight"].as_u64()), (Some(60), Some(50)));
     let arm = &manifest["Layers"][2];
     assert_eq!(arm["Name"], "L_Forearm");
-    assert_eq!(arm["RelativePath"], "png/002_L_Forearm.png");
-    assert_eq!(arm["Svg"], "svg/002_L_Forearm.svg");
+    assert_eq!(arm["RelativePath"], "svg/002_L_Forearm.svg");
     assert_eq!((arm["X"].as_i64(), arm["Y"].as_i64(), arm["Width"].as_u64(), arm["Height"].as_u64()), (Some(2), Some(20), Some(10), Some(24)));
     assert_eq!(arm["Group"], serde_json::json!(["Body parts"]));
-    assert_eq!(arm["DuikName"], "L Forearm");
-    assert_eq!(arm["Anchor"], serde_json::json!({ "X": 7.0, "Y": 22.4 }));
+    assert!(arm.get("DuikName").is_none() && arm.get("Anchor").is_none());
 
     let layer = render(&read(&folder, "svg/002_L_Forearm.svg"));
     assert_eq!(layer.dimensions(), (10, 24));
@@ -420,7 +418,7 @@ fn a_layered_psd_writes_layers_the_tree_and_the_rig() {
     let combined = read(&folder, "hero 캐릭터.svg");
     assert!(combined.contains("<g id=\"g001_Body_parts\" data-name=\"Body parts\">"), "{combined}");
     assert!(combined.contains("data-name=\"Shadow &quot;soft&quot; &amp; &lt;x&gt;\""));
-    assert!(combined.contains("data-duik=\"Head\""));
+    assert!(!combined.contains("data-duik"));
     assert!(!combined.contains("guide"), "hidden layers are not exported unless chosen");
     let picture = render(&combined);
     assert_eq!(picture.dimensions(), (60, 50));
@@ -429,13 +427,6 @@ fn a_layered_psd_writes_layers_the_tree_and_the_rig() {
     assert_eq!(picture.get_pixel(7, 30).0, [180, 140, 100, 255]);
     assert_eq!(picture.get_pixel(48, 47)[3], 128, "the shadow keeps its opacity");
     assert_eq!(picture.get_pixel(55, 5)[3], 0);
-
-    let script = read(&folder, "hero 캐릭터_rig.jsx");
-    assert!(script.is_ascii(), "ExtendScript must not depend on the code page");
-    assert!(script.contains("\\uce90\\ub9ad\\ud130"), "the Korean comp name is escaped");
-    assert!(script.contains("\"name\":\"L_Forearm\""));
-    assert!(script.contains("comp.layers.addShape()"));
-    assert!(script.contains(", 60, 50, 1, 10, 24)"));
 
     // A second run never overwrites the first.
     assert_eq!(run(&source, &options, None, None).unwrap().folder, dir.path().join("hero 캐릭터_vector_01"));
@@ -447,20 +438,20 @@ fn only_the_chosen_outputs_and_layers_are_written() {
     let source = dir.path().join("a.psb");
     fs::write(&source, encode(60, 50, vec![solid("one", rect(0, 0, 10, 10), RED), solid("two", rect(10, 10, 20, 20), BLUE)], 8, true)).unwrap();
     let out = dir.path().join("elsewhere");
-    let png_only = Options { svg_layers: false, combined_svg: false, ..Options::default() };
-    let written = run(&source, &png_only, Some(vec![1]), Some(&out)).unwrap();
+    let svg_only = Options { combined_svg: false, ..Options::default() };
+    let written = run(&source, &svg_only, Some(vec![1]), Some(&out)).unwrap();
     assert_eq!(written.folder, out.join("a_vector"));
     let mut entries: Vec<String> = fs::read_dir(&written.folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     entries.sort();
-    assert_eq!(entries, ["layers.json", "png"]);
-    assert_eq!(fs::read_dir(written.folder.join("png")).unwrap().count(), 1);
+    assert_eq!(entries, ["layers.json", "svg"]);
+    assert_eq!(fs::read_dir(written.folder.join("svg")).unwrap().count(), 1);
 
-    let combined_only = Options { png_layers: false, svg_layers: false, ..Options::default() };
+    let combined_only = Options { svg_layers: false, ..Options::default() };
     let written = run(&source, &combined_only, None, Some(&out)).unwrap();
     let entries: Vec<String> = fs::read_dir(&written.folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     assert_eq!(entries, ["a.svg"]);
 
-    let nothing = Options { png_layers: false, svg_layers: false, combined_svg: false, ..Options::default() };
+    let nothing = Options { svg_layers: false, combined_svg: false, ..Options::default() };
     assert_eq!(run(&source, &nothing, None, Some(&out)).err().unwrap().code, Code::NoOutputs);
     assert_eq!(run(&source, &Options::default(), Some(vec![]), Some(&out)).err().unwrap().code, Code::Empty);
     assert_eq!(fs::read_dir(&out).unwrap().count(), 2, "failed runs leave nothing behind");
@@ -527,7 +518,7 @@ fn cancelling_leaves_nothing() {
     let cancel = AtomicBool::new(false);
     let request = Request { path: source, selected: None };
     let mut seen = 0;
-    let outcome = export::run(&request, &Options::default(), None, &export::RIG_EN, &cancel, &mut |_, _| {
+    let outcome = export::run(&request, &Options::default(), None, &cancel, &mut |_, _| {
         seen += 1;
         if seen == 2 {
             cancel.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -554,7 +545,7 @@ fn cancel_does_not_wait_for_the_tracer() {
     let cancel = AtomicBool::new(false);
     let request = Request { path: source, selected: None };
     let mut asked = std::time::Instant::now();
-    let outcome = export::run(&request, &Options::default(), None, &export::RIG_EN, &cancel, &mut |_, _| {
+    let outcome = export::run(&request, &Options::default(), None, &cancel, &mut |_, _| {
         // The first progress report comes just before tracing starts.
         cancel.store(true, std::sync::atomic::Ordering::SeqCst);
         asked = std::time::Instant::now();
@@ -563,63 +554,4 @@ fn cancel_does_not_wait_for_the_tracer() {
     assert!(matches!(outcome, Outcome::Cancelled));
     assert!(asked.elapsed() < std::time::Duration::from_secs(2), "{:?}", asked.elapsed());
     assert!(!dir.path().join("noise_vector").exists());
-}
-
-// ------------------------------------------------------------------------ rigging
-
-#[test]
-fn anchors_follow_the_longest_body_part_name_and_the_side() {
-    let at = |name: &str| rig::anchor(name, rect(10, 100, 30, 200));
-    let duik = |name: &str| at(name).duik;
-    assert_eq!(duik("head").as_deref(), Some("Head"));
-    assert_eq!((at("Head").x, at("Head").y), (20.0, 180.0));
-    // 1.0.3 read these as "arm" or "leg" and gave them no Duik name.
-    assert_eq!(duik("forearm_L").as_deref(), Some("L Forearm"));
-    assert_eq!(duik("Upper Leg R").as_deref(), Some("R Thigh"));
-    assert_eq!(duik("upper-arm left").as_deref(), Some("L Arm"));
-    assert_eq!(duik("handR").as_deref(), Some("R Hand"));
-    // 1.0.3 gave a side to any name ending in l or r.
-    assert_eq!(duik("shoulder").as_deref(), Some("Shoulder"));
-    assert_eq!(at("tail").duik, None);
-    assert_eq!(duik("L_foot").as_deref(), Some("L Foot"));
-    assert_eq!((at("background").x, at("background").y), (20.0, 150.0));
-}
-
-#[test]
-fn path_data_becomes_after_effects_vertices_and_tangents() {
-    let paths = rig::ae_paths("M0 0 C1 0 2 1 2 2 L0 2 Z M5 5 L6 5 L6 6 Z ", 10.0, 20.0).unwrap();
-    assert_eq!(paths.len(), 2);
-    assert_eq!(paths[0].vertices, [[10.0, 20.0], [12.0, 22.0], [10.0, 22.0]]);
-    assert_eq!(paths[0].out_tangents[0], [1.0, 0.0]);
-    assert_eq!(paths[0].in_tangents[1], [0.0, -1.0]);
-    assert!(paths[0].closed && paths[1].closed);
-    // A curve back to the start is merged into the first vertex.
-    let loop_back = rig::ae_paths("M0 0 C4 0 4 4 0 4 C-4 4 -4 0 0 0 Z", 0.0, 0.0).unwrap();
-    assert_eq!(loop_back[0].vertices.len(), 2);
-    assert_eq!(loop_back[0].in_tangents[0], [-4.0, 0.0]);
-    assert!(rig::ae_paths("M0 0 Q1 1 2 2", 0.0, 0.0).is_err());
-}
-
-/// Every path vtracer writes, in every mode, parses for After Effects.
-#[test]
-fn traced_paths_parse_for_after_effects() {
-    let image = RgbaImage::from_fn(64, 64, |x, y| {
-        let wave = ((f64::from(x) / 7.0).sin() * 10.0 + 32.0) as u32;
-        if y > wave {
-            Rgba([(x * 4) as u8, 80, (y * 4) as u8, 255])
-        } else if (x as i32 - 20).pow(2) + (y as i32 - 12).pow(2) < 64 {
-            Rgba(RED)
-        } else {
-            Rgba([0, 0, 0, 0])
-        }
-    });
-    for preset in [Preset::Logo, Preset::Photo, Preset::Lineart, Preset::Pixel] {
-        for curve in [trace::Curve::Spline, trace::Curve::Polygon, trace::Curve::Pixel] {
-            let settings = TraceSettings { curve, ..TraceSettings::preset(preset) };
-            for path in trace::trace(&image, &settings).unwrap() {
-                let parsed = rig::ae_paths(&path.d, path.x, path.y).unwrap_or_else(|e| panic!("{preset:?} {curve:?}: {e} in {}", path.d));
-                assert!(parsed.iter().all(|p| p.closed && p.vertices.len() >= 2), "{}", path.d);
-            }
-        }
-    }
 }

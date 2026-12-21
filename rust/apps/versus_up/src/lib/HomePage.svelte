@@ -7,17 +7,14 @@
   import Photo from './Photo.svelte';
   import type { Strings } from '../strings';
 
-  let { home, tab, t, oldProjects, actions }: {
+  let { home, tab, t, actions }: {
     home: Home;
     tab: 'comparisons' | 'library';
     t: Strings;
-    oldProjects: number;
     actions: {
       openComparison: (id: string) => void;
       openProduct: (id: string) => void;
       newComparison: (template: string) => void;
-      importOld: () => void;
-      dismissImport: () => void;
     };
   } = $props();
 
@@ -41,13 +38,6 @@
 </script>
 
 <div class="home">
-  {#if oldProjects > 0}
-    <div class="banner">
-      <span>{t.importOffer(oldProjects)}</span>
-      <Button role="primary" label={t.importNow} onclick={actions.importOld} />
-      <Button role="ghost" label={t.importNever} onclick={actions.dismissImport} />
-    </div>
-  {/if}
   {#if home.problems.length}
     <details class="problems">
       <summary>{t.problems(home.problems.length)}</summary>
@@ -154,19 +144,6 @@
     max-width: 1180px;
     width: 100%;
     margin: 0 auto;
-  }
-  .banner {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--inline-gap);
-    padding: 10px 14px;
-    background: var(--accent-soft);
-    border-radius: var(--radius-panel);
-  }
-  .banner span {
-    flex: 1;
-    min-width: 260px;
   }
   .problems {
     color: var(--warning-fore);

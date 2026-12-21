@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, W
 use display::MonitorInfoDto;
 use extras::{CleanupCategory, CleanupResult, OpenPortItem, SpeedTestProgress};
 use ipc::SingleInstanceGuard;
-use processes::{EtwNetTracker, PdhGpuProcessCollector, ProcessCollector, ProcessListSnapshot};
+use processes::{EtwNetTracker, PdhGpuProcessCollector, ProcessCollector};
 use sensors::{HardwareEngine, HardwareSnapshot};
 use settings::{SavedLocation, Settings};
 use status_writer::StatusWriter;
@@ -40,9 +40,7 @@ struct AppState {
     data_dir: PathBuf,
     settings: Mutex<Settings>,
     active_tab: Mutex<String>,
-    proc_sort: Mutex<String>,
     latest_hw: Mutex<Option<HardwareSnapshot>>,
-    latest_procs: Mutex<Option<ProcessListSnapshot>>,
     status_writer: Arc<StatusWriter>,
     speedtest_cancel: Mutex<Option<Arc<AtomicBool>>>,
     shutting_down: AtomicBool,
@@ -109,14 +107,7 @@ fn set_active_tab(state: Shared<'_>, tab: String) {
 }
 
 #[tauri::command]
-fn set_process_sort(state: Shared<'_>, sort_by: String) {
-    if let Ok(mut s) = state.proc_sort.lock() {
-        *s = sort_by;
-    }
-}
-
-#[tauri::command]
-fn set_opacity(app: AppHandle, state: Shared<'_>, opacity: f64) {
+fn set_opacity(app: AppHandle, state: Shared<'_>, opacity: f64, save: bool) {
     let clamped = opacity.clamp(0.25, 1.0);
     if let Some(win) = app.get_webview_window("main") {
         if let Ok(hwnd) = win.hwnd() {
@@ -125,7 +116,10 @@ fn set_opacity(app: AppHandle, state: Shared<'_>, opacity: f64) {
     }
     if let Ok(mut s) = state.settings.lock() {
         s.opacity = clamped;
-        let _ = s.save(&state.data_dir);
+        // The slider sends every step while it is dragged; only the released value goes to disk.
+        if save {
+            let _ = s.save(&state.data_dir);
+        }
     }
 }
 
@@ -173,11 +167,6 @@ fn hide_window(app: AppHandle) {
 fn quit_app(app: AppHandle, state: Shared<'_>) {
     perform_shutdown(&state);
     app.exit(0);
-}
-
-#[tauri::command]
-fn get_processes(state: Shared<'_>) -> Option<ProcessListSnapshot> {
-    state.latest_procs.lock().ok().and_then(|p| p.clone())
 }
 
 #[tauri::command]
@@ -363,7 +352,7 @@ fn spawn_telemetry_loop(app: AppHandle, state: Arc<AppState>) {
         .name("mw-telemetry".into())
         .spawn(move || {
             let mut hw_engine = HardwareEngine::new();
-            let mut ports_count = extras::list_open_ports().len();
+            let mut ports_count = extras::open_ports_count();
             // Emit initial snapshot immediately before slower PDH/ETW collectors warm up.
             let initial = hw_engine.sample(true, None, ports_count);
             if let Ok(mut latest) = state.latest_hw.lock() {
@@ -404,7 +393,7 @@ fn spawn_telemetry_loop(app: AppHandle, state: Arc<AppState>) {
                     && matches!(active_tab.as_str(), "cpu" | "ram" | "vram" | "net");
 
                 if tick % 4 == 0 {
-                    ports_count = extras::list_open_ports().len();
+                    ports_count = extras::open_ports_count();
                 }
 
                 let (gpu_map, vram_map, pdh_total_gpu) =
@@ -441,9 +430,6 @@ fn spawn_telemetry_loop(app: AppHandle, state: Arc<AppState>) {
                         24,
                         etw_net.is_active(),
                     );
-                    if let Ok(mut latest) = state.latest_procs.lock() {
-                        *latest = Some(procs.clone());
-                    }
                     let _ = app.emit("processes-update", &procs);
                 } else if tick % 5 == 0 {
                     // Prevent unbounded growth in ETW byte map when process tab is hidden
@@ -578,9 +564,7 @@ fn main() {
         data_dir,
         settings: Mutex::new(settings),
         active_tab: Mutex::new(initial_tab),
-        proc_sort: Mutex::new("cpu".into()),
         latest_hw: Mutex::new(None),
-        latest_procs: Mutex::new(None),
         status_writer,
         speedtest_cancel: Mutex::new(None),
         shutting_down: AtomicBool::new(false),
@@ -643,13 +627,11 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_init,
             set_active_tab,
-            set_process_sort,
             set_opacity,
             set_always_on_top,
             set_window_layout,
             hide_window,
             quit_app,
-            get_processes,
             process_action,
             open_path,
             get_monitors,

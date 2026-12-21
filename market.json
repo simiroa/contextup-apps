@@ -3,7 +3,7 @@
         "id": "auto_lod",
         "name": "Auto LOD",
         "description": "Generate textured LOD meshes with a simple scale-and-iterations workflow.",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "category": "3d",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/3d/auto_lod/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/auto_lod.zip"
@@ -12,7 +12,7 @@
         "id": "marigold_pbr",
         "name": "Marigold PBR",
         "description": "Generate PBR maps such as albedo, normal, and depth from a single image.",
-        "version": "2.1.4",
+        "version": "2.1.5",
         "category": "ai",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai/marigold_pbr/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/marigold_pbr.zip"
@@ -21,7 +21,7 @@
         "id": "subtitle_qc",
         "name": "Meeting Notes AI",
         "description": "Transcribe audio and video with whisper.cpp, review and fix the subtitles with playback, export SRT, VTT and TXT, and summarize with your own Ollama.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "ai",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai/subtitle_qc/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/subtitle_qc.zip"
@@ -30,7 +30,7 @@
         "id": "versus_up",
         "name": "VersusUp",
         "description": "Review-site style spec pages and side-by-side comparisons with usage scores, a product library, spec reading from captures (Ollama) and HTML export.",
-        "version": "3.1.0",
+        "version": "3.2.0",
         "category": "ai_lite",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/ai_lite/versus_up/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/versus_up.zip"
@@ -39,7 +39,7 @@
         "id": "audio_toolbox",
         "name": "Audio Toolbox",
         "description": "AI stem separation: extract vocals or the backing track from audio files.",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "category": "audio",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/audio/audio_toolbox/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/audio_toolbox.zip"
@@ -48,7 +48,7 @@
         "id": "doc_scan",
         "name": "Document Scanner",
         "description": "Scan and unwarp document images.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "document",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/document/doc_scan/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/doc_scan.zip"
@@ -65,8 +65,8 @@
     {
         "id": "vectorizer",
         "name": "Vectorizer",
-        "description": "Turn images and PSD/PSB layers into SVG and PNG files, with presets, a live preview and an optional After Effects rigging export.",
-        "version": "1.0.0",
+        "description": "Turn images and PSD/PSB layers into SVG files, with presets and a live preview.",
+        "version": "1.1.0",
         "category": "image",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/image/vectorizer/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/vectorizer.zip"
@@ -75,7 +75,7 @@
         "id": "local_servers",
         "name": "Local Servers",
         "description": "See the web servers running on this PC, open them in one click, and start or stop the ones you pin (ComfyUI included).",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "utilities",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/local_servers/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/local_servers.zip"
@@ -84,7 +84,7 @@
         "id": "monitor_widget",
         "name": "Monitor Widget",
         "description": "System monitor with per-process GPU/network usage, display control, Open-Meteo weather, ports, cleanup, and speed test in one always-on widget.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "utilities",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/monitor_widget/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/monitor_widget.zip"
@@ -93,7 +93,7 @@
         "id": "youtube_downloader",
         "name": "Video Downloader",
         "description": "GUI downloader for capturing videos, playlists, audio-only exports, and subtitles with yt-dlp.",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "category": "utilities",
         "icon_url": "https://raw.githubusercontent.com/simiroa/contextup-apps/main/utilities/youtube_downloader/icon.png",
         "zip_url": "https://github.com/simiroa/contextup-apps/releases/latest/download/youtube_downloader.zip"

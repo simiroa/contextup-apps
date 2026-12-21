@@ -1,6 +1,6 @@
 [package]
 name = "vectorizer"
-version = "1.0.0"
+version = "1.1.0"
 description = "Vectorizer: images and PSD layers to SVG/PNG for the ContextUp marketplace"
 edition.workspace = true
 license.workspace = true

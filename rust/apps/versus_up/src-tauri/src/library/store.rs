@@ -360,14 +360,6 @@ impl Library {
         Ok(product)
     }
 
-    /// Write a product the importer built.
-    pub(super) fn insert_product(&self, product: &Product) -> Result<()> {
-        if !safe_id(&product.id) || self.product_path(&product.id).exists() {
-            return Err(Error::new("exists", &product.id));
-        }
-        self.write_json(&self.product_path(&product.id), product)
-    }
-
     fn edit_product(&self, id: &str, change: impl FnOnce(&mut Product) -> Result<()>) -> Result<Product> {
         let _lock = self.guard();
         let mut product = self.product(id)?;

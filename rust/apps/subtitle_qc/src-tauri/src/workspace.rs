@@ -92,7 +92,6 @@ pub struct Outcome {
     pub written: Vec<PathBuf>,
     /// The subtitle files could not be written (the transcript is still there).
     pub write_error: Option<String>,
-    pub fell_back_to_cpu: bool,
 }
 
 struct Entry {
@@ -372,7 +371,7 @@ impl Workspace {
         let path = request.path.as_path();
         self.open(path, request.save_session)?;
         let result = self.recognize(request, cancel, progress.clone());
-        let (transcript, mut options) = match result {
+        let (transcript, options) = match result {
             Ok(done) => done,
             Err(error) => {
                 if !error.is_cancelled() {
@@ -389,9 +388,6 @@ impl Workspace {
             }
         };
         progress(Stage::Save);
-        if transcript.fell_back_to_cpu {
-            options.device = "cpu".into();
-        }
         self.with(path, |entry| {
             let previous = &entry.document;
             let mut metadata = serde_json::Map::new();
@@ -430,7 +426,6 @@ impl Workspace {
                 view: view_of(path, entry),
                 written,
                 write_error,
-                fell_back_to_cpu: transcript.fell_back_to_cpu,
             })
         })
     }
@@ -464,7 +459,6 @@ impl Workspace {
             model: model_path,
             language,
             translate: options.task == "translate",
-            gpu: options.device == "cuda",
         };
         let transcript = self.engine.transcribe(&asked, &samples, cancel.clone(), move |fraction| report(Stage::Transcribe { fraction }))?;
         if cancel.load(Ordering::SeqCst) {

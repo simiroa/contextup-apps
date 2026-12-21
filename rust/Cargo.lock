@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "auto_lod"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1449,14 +1449,13 @@ dependencies = [
 
 [[package]]
 name = "doc_scan"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "ctx-app",
  "doc-imaging",
  "image 0.25.10",
  "log",
- "rayon",
  "serde",
  "serde_json",
  "tauri",
@@ -3404,7 +3403,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "local_servers"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "ctx-app",
  "encoding_rs",
@@ -3631,7 +3630,7 @@ dependencies = [
 
 [[package]]
 name = "monitor_widget"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "ctx-app",
  "log",
@@ -6129,7 +6128,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "subtitle_qc"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "ctx-app",
  "humantime",
@@ -7499,7 +7498,7 @@ checksum = "f1bddf1187be692e79c5ffeab891132dfb0f236ed36a43c7ed39f1165ee20191"
 
 [[package]]
 name = "vectorizer"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ag-psd",
  "anyhow",
@@ -7533,7 +7532,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "versus_up"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "base64 0.22.1",
  "ctx-app",
@@ -7837,7 +7836,6 @@ version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2088172d00f936c348d6a72f488dc2660ab3f507263a195df308a3c2383229f6"
 dependencies = [
- "libc",
  "whisper-rs-sys",
 ]
 
@@ -8563,7 +8561,7 @@ dependencies = [
 
 [[package]]
 name = "youtube_downloader"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "anyhow",
  "ctx-app",

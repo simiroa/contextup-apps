@@ -8,7 +8,6 @@ mod key;
 mod picture;
 mod preview;
 mod psd;
-mod rig;
 mod settings;
 mod shapes;
 mod svg;
@@ -161,7 +160,6 @@ fn run_all(
     requests: &[export::Request],
     options: &export::Options,
     output_dir: Option<PathBuf>,
-    messages: &rig::Messages,
     cancel: &AtomicBool,
     emit: &mut dyn FnMut(Event),
 ) -> Summary {
@@ -174,7 +172,7 @@ fn run_all(
         }
         let path = request.path.clone();
         emit(Event::Started { path: path.clone(), index, total });
-        let result = export::run(request, options, output_dir.as_deref(), messages, cancel, &mut |fraction, layer| {
+        let result = export::run(request, options, output_dir.as_deref(), cancel, &mut |fraction, layer| {
             let overall = (index as f64 + fraction) / total as f64;
             emit(Event::Progress { path: path.clone(), overall, layer: layer.to_string() });
         });
@@ -214,12 +212,10 @@ async fn convert(
     app.cancel.store(false, Ordering::SeqCst);
     options.trace = options.trace.clamped();
     let output_dir = output_dir.filter(|d| !d.as_os_str().is_empty());
-    let korean = app.env.lang.as_deref().is_some_and(|l| l.to_lowercase().starts_with("ko"));
     log::info!("converting {} file(s)", requests.len());
     let worker = Arc::clone(&app);
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let messages = if korean { &export::RIG_KO } else { &export::RIG_EN };
-        run_all(&requests, &options, output_dir, messages, &worker.cancel, &mut |event| {
+        run_all(&requests, &options, output_dir, &worker.cancel, &mut |event| {
             let _ = handle.emit("job", event);
         })
     })

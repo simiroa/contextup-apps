@@ -138,7 +138,7 @@
 
   function onOpacity(e: Event) {
     opacity = Number((e.target as HTMLInputElement).value);
-    invoke('set_opacity', { opacity });
+    invoke('set_opacity', { opacity, save: e.type === 'change' });
   }
 
   function onNightChange(enabled: boolean, kelvin: number) {
@@ -267,6 +267,7 @@
           step="0.02"
           value={opacity}
           oninput={onOpacity}
+          onchange={onOpacity}
         />
       </div>
 

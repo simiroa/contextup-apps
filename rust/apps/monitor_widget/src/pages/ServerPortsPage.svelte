@@ -21,7 +21,16 @@
     return ports.filter((p) => String(p.port).includes(q) || p.process_name.toLowerCase().includes(q));
   });
 
-  async function killPort(pid: number) {
+  // Killing takes two clicks: the first arms the button for three seconds.
+  let armed = $state('');
+
+  async function killPort(pid: number, key: string) {
+    if (armed !== key) {
+      armed = key;
+      setTimeout(() => armed === key && (armed = ''), 3000);
+      return;
+    }
+    armed = '';
     try {
       await invoke('process_action', { pid, action: 'kill' });
       await refresh();
@@ -45,7 +54,7 @@
         <span class="name">{p.process_name}</span>
         <div class="acts">
           <button class="a" title="Open" onclick={() => invoke('open_path', { target: `http://127.0.0.1:${p.port}` })}>↗</button>
-          <button class="a del" title="Kill" onclick={() => killPort(p.pid)}>✕</button>
+          <button class="a del" class:armed={armed === `${p.port}-${p.pid}`} title={ko ? '프로세스 종료 (두 번 클릭)' : 'Kill process (click twice)'} onclick={() => killPort(p.pid, `${p.port}-${p.pid}`)}>{armed === `${p.port}-${p.pid}` ? (ko ? '종료?' : 'Kill?') : '✕'}</button>
         </div>
       </div>
     {/each}
@@ -67,5 +76,6 @@
   .row:hover .acts { opacity: 1; }
   .a { width: 17px; height: 17px; border: none; border-radius: 3px; background: #2d2d34; color: #f0f0f3; font-size: 10px; cursor: pointer; padding: 0; }
   .a.del:hover { background: #ed4245; color: #fff; }
+  .a.del.armed { width: auto; padding: 0 5px; background: #ed4245; color: #fff; }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 </style>

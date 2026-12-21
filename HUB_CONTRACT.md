@@ -200,7 +200,7 @@ data.
 ### 4.3 Fields only this repo's tooling reads
 
 - `external_zip_url` — read by `package_apps.py`: no ZIP is built and this
-  URL becomes the `market.json` `zip_url` (`external_apps/monitor_widget`).
+  URL becomes the `market.json` `zip_url` (no app uses it today).
   Must be `https://` and end in `.zip`.
 - `ui` (`enabled`, `framework`, `shared_theme`, `template`) — read by the
   GUI capture scripts and `dev-tools/check-gui-theme-contract.py`. Not

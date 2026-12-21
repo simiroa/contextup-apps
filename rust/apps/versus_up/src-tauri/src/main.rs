@@ -12,7 +12,6 @@ use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 use versus_up_core::library::capture::{self, Capture, Models};
 use versus_up_core::library::error::{Error, Result};
-use versus_up_core::library::import::{self, Report};
 use versus_up_core::library::model::{Comparison, Product, Source};
 use versus_up_core::library::store::{Accepted, ComparisonPatch, Library, Page, RemarkKind, Settings};
 use versus_up_core::library::views::{self, ComparisonPage, Home, ProductPage};
@@ -50,8 +49,6 @@ struct AppInfo {
     manual: String,
     downloads_dir: PathBuf,
     settings: Settings,
-    /// Old VersusUp 2 projects waiting to be imported.
-    old_projects: usize,
     /// A page to start on: "library", "product:<id>", "product:<id>:edit", "comparison:<id>".
     open: Option<String>,
 }
@@ -68,7 +65,6 @@ fn app_info(app: Shared) -> AppInfo {
         manual: ctx_app::manual_text(&app.env),
         downloads_dir: downloads_dir(),
         settings: app.library.settings(),
-        old_projects: import::legacy_dir().map_or(0, |dir| import::pending(&app.library, &dir)),
         open: std::env::var("VERSUSUP_OPEN").ok().filter(|v| !v.is_empty()),
     }
 }
@@ -156,7 +152,7 @@ fn remove_remark(app: Shared, id: String, kind: RemarkKind, index: usize, text: 
     app.library.remove_remark(&id, kind, index, &text)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_image(app: Shared, id: String, path: PathBuf) -> Result<Product> {
     app.library.set_image(&id, &path)
 }
@@ -187,22 +183,11 @@ fn delete_comparison(app: Shared, id: String) -> Result<()> {
 }
 
 #[tauri::command]
-fn import_old_projects(app: Shared) -> Result<Report> {
-    let dir = import::legacy_dir().ok_or_else(|| Error::new("not_found", "APPDATA"))?;
-    import::run(&app.library, &dir)
-}
-
-#[tauri::command]
-fn dismiss_import(app: Shared) -> Result<()> {
-    import::dismiss(&app.library)
-}
-
-#[tauri::command]
 fn save_settings(app: Shared, settings: Settings) -> Result<()> {
     app.library.save_settings(&settings)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn export_page(app: Shared, name: String, page: Page, dir: PathBuf) -> Result<PathBuf> {
     let dir = if dir.as_os_str().is_empty() { downloads_dir() } else { dir };
     let path = app.library.export_page(&dir, &name, &page)?;
@@ -210,7 +195,7 @@ fn export_page(app: Shared, name: String, page: Page, dir: PathBuf) -> Result<Pa
     Ok(path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_in_browser(app: Shared, name: String, page: Page) -> Result<()> {
     let path = app.library.preview_page(&name, &page)?;
     open_with_default_app(&path)
@@ -301,8 +286,6 @@ fn main() {
             create_comparison,
             update_comparison,
             delete_comparison,
-            import_old_projects,
-            dismiss_import,
             save_settings,
             export_page,
             open_in_browser,

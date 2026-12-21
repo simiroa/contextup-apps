@@ -19,7 +19,7 @@
   let info = $state<AppInfo | null>(null);
   let korean = $state(false);
   let settings = $state<Settings>({
-    model: '', task: 'transcribe', language: 'Auto', use_gpu: true, output_formats: ['txt'],
+    model: '', task: 'transcribe', language: 'Auto', output_formats: ['txt'],
     output_dir: '', open_folder_after_run: true, save_session: true, ollama_url: '', ollama_model: '',
   });
   let models = $state<ModelInfo[]>([]);
@@ -81,7 +81,6 @@
     return found;
   });
   const selectedModel = $derived(models.find((m) => m.id === settings.model));
-  const gpu = $derived(info?.gpu_backend ?? '');
   const outputPlace = $derived(settings.output_dir ? 'custom' : 'source');
 
   function note(item: Item) {
@@ -271,7 +270,7 @@
       provider: 'whisper',
       model: settings.model,
       task: settings.task,
-      device: gpu && settings.use_gpu ? 'cuda' : 'cpu',
+      device: 'cpu',
       language: settings.language,
       output_formats: settings.output_formats.length ? $state.snapshot(settings.output_formats) : ['txt'],
     };
@@ -337,7 +336,6 @@
         }
         if (outcome.write_error) note = t.writeFailed(outcome.write_error);
         else if (outcome.written.length) note = `${note} · ${t.written(outcome.written.map(fileName).join(', '))}`;
-        if (outcome.fell_back_to_cpu) note = `${note} · ${t.fellBack}`;
       } catch (e) {
         item.generating = false;
         if (isFailure(e) && e.code === 'cancelled') {
@@ -570,9 +568,6 @@
               {#each ['transcribe', 'translate'] as task (task)}<option value={task}>{t.tasks[task]}</option>{/each}
             </select>
           </Field>
-          {#if gpu}
-            <Checkbox label={t.useGpu(gpu)} bind:checked={settings.use_gpu} onchange={persist} />
-          {/if}
           <div class="muted small">{t.formats}</div>
           <div class="formats">
             {#each ['srt', 'vtt', 'txt'] as format (format)}

@@ -1,9 +1,9 @@
 # contextup-apps 통합 테스트 리스트
 
-이 문서는 저장소(`contextup-apps`)에 있는 10개 앱의 리스트입니다. 각 앱의 작동 여부를 테스트하고 상태를 기록하기 위해 작성되었습니다. 이름·설명·모드의 기준은 각 앱의 `manifest.json`입니다.
+이 문서는 저장소(`contextup-apps`)에 있는 11개 앱의 리스트입니다. 각 앱의 작동 여부를 테스트하고 상태를 기록하기 위해 작성되었습니다. 이름·설명·모드의 기준은 각 앱의 `manifest.json`입니다.
 
 ## 📋 테스트 방법
-1. 허브(ContextUp)에서 앱을 실행하거나, 허브 체크아웃의 `Runtimes\Shared`를 잡은 상태로 앱 폴더의 `main.py`를 실행합니다.
+1. 허브(ContextUp)에서 앱을 실행하거나, 허브 체크아웃의 `Runtimes\Shared`를 잡은 상태로 앱 폴더의 `main.py`를 실행합니다. Rust 앱은 `rust/build.ps1 -App <id>`로 빌드한 exe를 실행합니다.
 2. GUI가 정상적으로 출력되는지, 주요 기능이 작동하는지 확인합니다.
 3. 테스트 결과를 **상태** 열에 기록합니다. (예: ✅ 정상, ❌ 오류, ⚠️ 부분작동)
 
@@ -34,11 +34,7 @@
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
 | [Document Scanner](document/doc_scan) (`doc_scan`) | GUI | 문서 이미지 스캔 및 왜곡 보정 (Rust + Tauri) | [ ] |
-
-## 🧩 External Apps (external_apps)
-| 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
-| :--- | :--- | :--- | :--- |
-| [Monitor Widget](external_apps/monitor_widget) (`monitor_widget`) | GUI (네이티브 exe, `external_zip_url`) | 프로세스별 GPU/네트워크 사용량, 디스플레이 제어, 날씨를 보여주는 상시 위젯 | [ ] |
+| [Scan Desk](document/scan_desk) (`scan_desk`) | GUI | 여러 장의 스캔·PDF를 보정하고 로컬 OCR로 Markdown 생성 (Rust + Tauri) | [ ] |
 
 ## 🖼️ Image Tools (image)
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
@@ -49,7 +45,8 @@
 | 앱 이름 (ID) | 실행 모드 | 설명 | 상태 |
 | :--- | :--- | :--- | :--- |
 | [Local Servers](utilities/local_servers) (`local_servers`) | GUI | PC에서 실행 중인 웹 서버 목록, 한 번에 열기, 고정한 서버 시작/중지 (ComfyUI 포함) | [ ] |
+| [Monitor Widget](utilities/monitor_widget) (`monitor_widget`) | GUI | 하드웨어·프로세스 사용량, 디스플레이 제어, 날씨를 보여주는 상시 위젯 (Rust + Tauri) | [ ] |
 | [Video Downloader](utilities/youtube_downloader) (`youtube_downloader`) | GUI | yt-dlp로 비디오·재생목록·오디오·자막 다운로드 | [ ] |
 
 ---
-*마지막 업데이트: 2026-11-29*
+*마지막 업데이트: 2026-12-21*

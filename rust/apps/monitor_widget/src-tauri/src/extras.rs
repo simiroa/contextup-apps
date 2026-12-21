@@ -64,7 +64,8 @@ fn port_of(raw: u32) -> u16 {
     u16::from_be((raw & 0xFFFF) as u16)
 }
 
-pub fn list_open_ports() -> Vec<OpenPortItem> {
+/// Listening sockets as (address, port, pid), straight from the TCP tables.
+fn listeners() -> Vec<(IpAddr, u16, u32)> {
     let mut raw: Vec<(IpAddr, u16, u32)> = Vec::new();
     if let Ok(v4) = tcp_table(u32::from(AF_INET.0)) {
         for row in table_rows::<MIB_TCPROW_OWNER_PID>(&v4, std::mem::offset_of!(MIB_TCPTABLE_OWNER_PID, table)) {
@@ -78,7 +79,17 @@ pub fn list_open_ports() -> Vec<OpenPortItem> {
             raw.push((addr, port_of(row.dwLocalPort), row.dwOwningPid));
         }
     }
+    raw
+}
 
+/// What `list_open_ports().len()` would be, without looking up any process. The telemetry loop
+/// calls this every few seconds, also while the window is hidden.
+pub fn open_ports_count() -> usize {
+    listeners().into_iter().map(|(_, port, pid)| (port, pid)).collect::<std::collections::HashSet<_>>().len()
+}
+
+pub fn list_open_ports() -> Vec<OpenPortItem> {
+    let raw = listeners();
     let mut sys = System::new().unwrap_or_else(|_| panic!("sysinfo init failed"));
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,

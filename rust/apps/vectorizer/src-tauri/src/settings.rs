@@ -40,15 +40,18 @@ mod tests {
     #[test]
     fn saved_settings_come_back_and_bad_files_fall_back() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(load(dir.path()).options.png_layers);
+        assert!(load(dir.path()).options.svg_layers);
         let mut settings = Settings { custom_output: true, output_dir: "D:\\out".into(), ..Settings::default() };
-        settings.options.rig = true;
+        settings.options.svg_layers = false;
         settings.options.trace.color_precision = 99;
         save(dir.path(), &settings).unwrap();
         let loaded = load(dir.path());
-        assert!(loaded.custom_output && loaded.options.rig);
+        assert!(loaded.custom_output && !loaded.options.svg_layers);
         assert_eq!((loaded.output_dir.as_str(), loaded.options.trace.color_precision), ("D:\\out", 8));
         std::fs::write(dir.path().join("settings.json"), "{ not json").unwrap();
-        assert!(!load(dir.path()).options.rig);
+        assert!(load(dir.path()).options.svg_layers);
+        // A file from 1.0.0 still has the removed options; they are ignored.
+        std::fs::write(dir.path().join("settings.json"), r#"{"options":{"png_layers":true,"rig":true,"svg_layers":false}}"#).unwrap();
+        assert!(!load(dir.path()).options.svg_layers);
     }
 }

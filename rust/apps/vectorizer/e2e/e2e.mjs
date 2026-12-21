@@ -157,15 +157,6 @@ await step('preview one layer, then everything again', async () => {
   await redraw(() => app.evaluate(`[...document.querySelectorAll('.focus button')][0].click(), true`));
 });
 
-await step('rig option shows anchors with Duik names', async () => {
-  await redraw(() => app.evaluate(`(${label(ko ? 'After Effects 리깅용' : 'After Effects rigging')}).querySelector('input').click(), true`));
-  const markers = await app.evaluate(`[...document.querySelectorAll('.marker b')].map((b) => b.innerText)`);
-  for (const wanted of ['Head', 'Body', 'L Forearm', 'R Forearm', 'L Thigh', 'R Foot', 'L Arm']) must(markers.includes(wanted), `${wanted} missing in ${markers}`);
-  await shot('08-rig');
-  const bad = await overlaps();
-  must(bad.length === 0, 'layout: ' + bad);
-});
-
 await step('a real layered render opens and previews', async () => {
   await redraw(() => pick('real render.psd'), 60000);
   must((await pathCount()) > 20, 'paths');
@@ -187,12 +178,11 @@ await step('convert writes the results next to the sources', async () => {
   must(exists('line_vector', 'line.svg'), 'line svg');
   must(exists('photo_vector', 'photo.svg'), 'photo svg');
   const hero = 'character 캐릭터_vector';
-  must(exists(hero, 'character 캐릭터.svg') && exists(hero, 'character 캐릭터_rig.jsx') && exists(hero, 'layers.json'), 'psd outputs');
-  must(fs.readdirSync(path.join(files, hero, 'png')).length === 11, 'png count ' + fs.readdirSync(path.join(files, hero, 'png')));
+  must(exists(hero, 'character 캐릭터.svg') && exists(hero, 'layers.json') && !exists(hero, 'png'), 'psd outputs');
   must(fs.readdirSync(path.join(files, hero, 'svg')).length === 11, 'svg count');
   const manifest = JSON.parse(fs.readFileSync(path.join(files, hero, 'layers.json'), 'utf8'));
   const arm = manifest.Layers.find((l) => l.Name === 'forearm_L');
-  must(arm && arm.DuikName === 'L Forearm' && arm.Group.join() === 'Arms', JSON.stringify(arm));
+  must(arm && arm.RelativePath.startsWith('svg/') && arm.Group.join() === 'Arms', JSON.stringify(arm));
   must(exists('real render_vector', 'layers.json'), 'real render');
   must(!exists('real cmyk_vector'), 'cmyk left a folder');
   must(await app.evaluate(`(${row('real cmyk.psd')}).innerText.includes('CMYK')`), 'cmyk note');
@@ -218,7 +208,7 @@ await step('a chosen folder receives the next run and is remembered', async () =
   must(fs.existsSync(path.join(chosen, 'logo 로고_vector', 'logo 로고.svg')), 'not in chosen');
   await sleep(700);
   const saved = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8'));
-  must(saved.custom_output === true && saved.output_dir === chosen && saved.options.rig === true && saved.options.remove_background === true, JSON.stringify(saved));
+  must(saved.custom_output === true && saved.output_dir === chosen && saved.options.remove_background === true, JSON.stringify(saved));
 });
 
 await step('add files through the (stubbed) dialog, remove one', async () => {

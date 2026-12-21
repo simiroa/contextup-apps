@@ -2,7 +2,7 @@
 
 ## Scope
 
-This document tracks the current Qt GUI cleanup state across the 2 Python Qt apps in `contextup-apps` (`marigold_pbr`, `audio_toolbox`). The 8 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`, `doc_scan`, `scan_desk`, `vectorizer`, `subtitle_qc`) follow `native-apps.md` instead, and `external_apps/monitor_widget` is out of scope.
+This document tracks the current Qt GUI cleanup state across the 2 Python Qt apps in `contextup-apps` (`marigold_pbr`, `audio_toolbox`). The 9 Rust + Tauri apps (`youtube_downloader`, `versus_up`, `local_servers`, `auto_lod`, `doc_scan`, `scan_desk`, `vectorizer`, `subtitle_qc`, `monitor_widget`) follow `native-apps.md` instead.
 It is a working inventory, not a final release checklist.
 
 Use it together with:
@@ -57,7 +57,7 @@ No manifest declares `ui.template`; the buckets are inferred.
 
 These are not part of the generic Qt template pass.
 
-- `external_apps/monitor_widget` — native exe shipped via `external_zip_url`, not a Python Qt app
+- the Rust + Tauri apps under `rust/apps/` — see `native-apps.md`
 - hub built-in SystemC apps (`leave_manager`, `pdf_toolkit`, `av_toolbox`, `media_converter`, …) — not market Python payloads
 
 ## Low-Risk Cleanup Order

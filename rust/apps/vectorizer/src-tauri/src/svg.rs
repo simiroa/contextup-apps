@@ -11,8 +11,6 @@ pub struct Element {
     pub opacity: f32,
     /// A CSS `mix-blend-mode` value.
     pub blend: Option<&'static str>,
-    /// Further `data-…` attributes (rigging anchors).
-    pub data: Vec<(&'static str, String)>,
     pub body: Body,
 }
 
@@ -93,9 +91,6 @@ fn round(opacity: f32) -> f64 {
 fn element(out: &mut String, depth: usize, node: &Element, origin: (i32, i32)) {
     let indent = "  ".repeat(depth);
     let _ = write!(out, "{indent}<g id=\"{}\" data-name=\"{}\"", escape(&node.id), escape(&node.name));
-    for (key, value) in &node.data {
-        let _ = write!(out, " data-{key}=\"{}\"", escape(value));
-    }
     if node.opacity < 1.0 {
         let _ = write!(out, " opacity=\"{}\"", round(node.opacity));
     }
@@ -151,10 +146,9 @@ mod tests {
             name: "a \"b\" <c> & d\u{1}--".into(),
             opacity: 0.5,
             blend: Some("multiply"),
-            data: vec![("duik", "L \"Arm\"".into())],
             body: Body::Layer { x: 4, y: 5, scale: (1.0, 1.0), paths: vec![Path { d: "M0 0 L1 0 L1 1 Z ".into(), fill: [255, 0, 16], x: 0.0, y: 0.0, even_odd: true }] },
         };
-        let group = Element { id: "g001_G".into(), name: "G".into(), opacity: 1.0, blend: None, data: vec![], body: Body::Group(vec![node]) };
+        let group = Element { id: "g001_G".into(), name: "G".into(), opacity: 1.0, blend: None, body: Body::Group(vec![node]) };
         let svg = tree(10, 10, &[group]);
         let parsed = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default()).expect("valid SVG");
         assert_eq!(parsed.size().width(), 10.0);

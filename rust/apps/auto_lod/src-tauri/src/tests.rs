@@ -951,3 +951,15 @@ fn broken_files_are_errors_not_crashes() {
     }
     assert!(load::load(&tmp.path().join("missing.obj")).is_err());
 }
+
+#[test]
+fn the_last_run_is_remembered_and_a_bad_file_falls_back() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("data");
+    assert_eq!(crate::LastRun::load(&dir), crate::LastRun::default());
+    let last = crate::LastRun { ratio: Some(0.3), levels: Some(4), output_dir: "D:\\out".into() };
+    last.save(&dir).unwrap();
+    assert_eq!(crate::LastRun::load(&dir), last);
+    std::fs::write(dir.join("settings.json"), "{ not json").unwrap();
+    assert_eq!(crate::LastRun::load(&dir), crate::LastRun::default());
+}

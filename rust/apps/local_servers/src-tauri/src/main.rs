@@ -70,6 +70,8 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
 
 // ------------------------------------------------------------------------- scanning
 
+static SCAN_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn publish(handle: &AppHandle, app: &App) {
     let result = {
         let mut controller = app.controller();
@@ -80,12 +82,23 @@ fn publish(handle: &AppHandle, app: &App) {
     };
     match result {
         Ok(snapshot) => {
-            if let Ok(mut latest) = app.latest.lock() {
-                *latest = Some(snapshot.clone());
+            // Most scans find nothing new: the window is told only when the list differs, or
+            // after a failed scan so its error line clears.
+            let text = serde_json::to_string(&snapshot).unwrap_or_default();
+            let same = match app.latest.lock() {
+                Ok(mut latest) => {
+                    let same = latest.as_ref().is_some_and(|old| serde_json::to_string(old).unwrap_or_default() == text);
+                    *latest = Some(snapshot.clone());
+                    same
+                }
+                Err(_) => false,
+            };
+            if !same || SCAN_FAILED.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                let _ = handle.emit("snapshot", snapshot);
             }
-            let _ = handle.emit("snapshot", snapshot);
         }
         Err(error) => {
+            SCAN_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
             log::warn!("could not read the port list: {error}");
             let _ = handle.emit("scan-error", error);
         }
@@ -139,11 +152,6 @@ fn app_info(app: Shared) -> AppInfo {
 #[tauri::command]
 fn get_snapshot(app: Shared) -> Option<SnapshotDto> {
     app.latest.lock().ok().and_then(|latest| latest.clone())
-}
-
-#[tauri::command]
-fn rescan(app: Shared) {
-    app.rescan();
 }
 
 /// Ask every port again and re-read the ComfyUI settings.
@@ -372,7 +380,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             get_snapshot,
-            rescan,
             full_refresh,
             plan_start,
             start_entry,

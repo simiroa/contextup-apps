@@ -15,15 +15,6 @@ use crate::document::Segment;
 use crate::error::{Error, Result};
 use crate::media::SAMPLE_RATE;
 
-/// Which GPU path this exe was built with ("" for the CPU-only release).
-pub const GPU_BACKEND: &str = if cfg!(feature = "cuda") {
-    "cuda"
-} else if cfg!(feature = "vulkan") {
-    "vulkan"
-} else {
-    ""
-};
-
 /// Whether this build can recognize speech at all.
 pub const AVAILABLE: bool = cfg!(feature = "asr");
 
@@ -58,7 +49,6 @@ pub struct Request {
     pub language: Option<String>,
     /// Translate into English.
     pub translate: bool,
-    pub gpu: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,8 +57,6 @@ pub struct Transcript {
     pub language: String,
     /// 1.0 when the language was chosen by the user.
     pub language_probability: f64,
-    /// A GPU run was asked for, but the model loaded on the CPU.
-    pub fell_back_to_cpu: bool,
 }
 
 /// Text whisper writes where there is no speech.
@@ -151,8 +139,6 @@ mod whisper {
 
     struct Loaded {
         model: PathBuf,
-        gpu: bool,
-        fell_back: bool,
         context: WhisperContext,
     }
 
@@ -162,20 +148,10 @@ mod whisper {
         loaded: Mutex<Option<Loaded>>,
     }
 
-    fn load(model: &Path, gpu: bool) -> Result<(WhisperContext, bool)> {
-        let open = |gpu: bool| {
-            let mut parameters = WhisperContextParameters::new();
-            parameters.use_gpu(gpu);
-            WhisperContext::new_with_params(model, parameters)
-        };
-        match open(gpu) {
-            Ok(context) => Ok((context, false)),
-            Err(e) if gpu => {
-                log::warn!("the model did not load on the GPU ({e}); using the CPU");
-                open(false).map(|c| (c, true)).map_err(|e| Error::new("model_load", e.to_string()))
-            }
-            Err(e) => Err(Error::new("model_load", e.to_string())),
-        }
+    fn load(model: &Path) -> Result<WhisperContext> {
+        let mut parameters = WhisperContextParameters::new();
+        parameters.use_gpu(false);
+        WhisperContext::new_with_params(model, parameters).map_err(|e| Error::new("model_load", e.to_string()))
     }
 
     impl Engine {
@@ -192,14 +168,13 @@ mod whisper {
             }
             quiet_library();
             STOPPING.store(false, Ordering::SeqCst);
-            let gpu = request.gpu && !GPU_BACKEND.is_empty();
             let mut slot = self.loaded.lock().unwrap_or_else(|e| e.into_inner());
-            let reusable = slot.as_ref().is_some_and(|l| l.model == request.model && l.gpu == gpu);
+            let reusable = slot.as_ref().is_some_and(|l| l.model == request.model);
             if !reusable {
                 *slot = None;
-                let (context, fell_back) = load(&request.model, gpu)?;
-                log::info!("loaded {} (GPU: {})", request.model.display(), gpu && !fell_back);
-                *slot = Some(Loaded { model: request.model.clone(), gpu, fell_back, context });
+                let context = load(&request.model)?;
+                log::info!("loaded {}", request.model.display());
+                *slot = Some(Loaded { model: request.model.clone(), context });
             }
             let loaded = slot.as_ref().expect("just loaded");
             if cancel.load(Ordering::SeqCst) {
@@ -266,7 +241,6 @@ mod whisper {
                 segments,
                 language,
                 language_probability: probability,
-                fell_back_to_cpu: loaded.fell_back,
             })
         }
     }

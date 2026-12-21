@@ -4,8 +4,8 @@
   "name": "Meeting Notes AI",
   "description": "Transcribe audio and video with whisper.cpp, review and fix the subtitles with playback, export SRT, VTT and TXT, and summarize with your own Ollama.",
   "author": "ContextHub Legacy",
-  "version": "2.0.0",
-  "icon": null,
+  "version": "2.0.1",
+  "icon": "icon.png",
   "runtime": {
     "category": "ai",
     "environment_id": null,

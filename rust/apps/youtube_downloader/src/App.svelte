@@ -9,7 +9,7 @@
   type AppInfo = { version: string; lang: string | null; manual: string; qualities: string[]; settings: Settings; downloads_dir: string };
   type VideoInfo = { title: string; uploader: string; duration: string; extractor: string; thumbnail: string; webpage_url: string; playlist_count: number | null };
   type Status = 'queued' | 'downloading' | 'done' | 'failed' | 'cancelled';
-  type Item = { id: number; title: string; url: string; quality: string; subs: boolean; dir: string; status: Status; percent: number; message: string };
+  type Item = { id: number; title: string; url: string; quality: string; subs: boolean; dir: string; status: Status; percent: number; message: string; error?: string };
 
   let t = $state<Strings>(stringsFor(null));
   let info = $state<AppInfo | null>(null);
@@ -125,7 +125,8 @@
       } catch (e) {
         item.status = 'failed';
         item.message = t.failed;
-        status = String(e);
+        item.error = String(e);
+        status = item.error;
       }
     }
     running = false;
@@ -139,6 +140,14 @@
       item.message = t.cancelling;
       invoke('cancel_download', { id: item.id });
     }
+  }
+
+  function retry(item: Item) {
+    item.status = 'queued';
+    item.percent = 0;
+    item.message = t.queued;
+    item.error = undefined;
+    if (!running) runQueue();
   }
 
   function clearQueue() {
@@ -216,9 +225,12 @@
                 <span class="item-status {item.status}">{item.message}</span>
                 {#if item.status === 'queued' || item.status === 'downloading'}
                   <button class="cancel" title={t.cancel} aria-label="{t.cancel}: {item.title}" onclick={() => cancel(item)}><Icon name="x" size={14} /></button>
+                {:else if item.status === 'failed' || item.status === 'cancelled'}
+                  <button class="cancel" title={t.retry} aria-label="{t.retry}: {item.title}" onclick={() => retry(item)}><Icon name="refresh-cw" size={14} /></button>
                 {/if}
               </div>
               <div class="muted small">{t.qualities[item.quality] ?? item.quality} / {item.subs ? t.subs : t.noSubs}</div>
+              {#if item.error}<div class="item-error small">{item.error}</div>{/if}
               <ProgressBar value={item.percent} tone={tone(item.status)} label={item.title} />
             </li>
           {/each}
@@ -322,6 +334,10 @@
   }
   .item-status.done {
     color: var(--success-fore);
+  }
+  .item-error {
+    color: var(--error-fore);
+    overflow-wrap: anywhere;
   }
   .item-status.failed {
     color: var(--error-fore);

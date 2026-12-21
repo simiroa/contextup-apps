@@ -87,7 +87,8 @@ pub fn download_args(req: &DownloadRequest) -> Vec<String> {
         "--progress-template".to_string(),
         format!("download:{PROGRESS_PREFIX}%(progress._percent_str)s"),
         "-o".to_string(),
-        req.dir.join("%(title)s.%(ext)s").to_string_lossy().into_owned(),
+        // The id keeps two videos with the same title apart (yt-dlp's own default name).
+        req.dir.join("%(title)s [%(id)s].%(ext)s").to_string_lossy().into_owned(),
     ];
     args.extend(format_args(&req.quality));
     if req.subs {
@@ -188,6 +189,14 @@ impl Running {
             None => false,
         }
     }
+
+    /// Stop everything: the window is closing, and yt-dlp must not outlive it.
+    pub fn cancel_all(&self) {
+        let ids: Vec<u32> = self.0.lock().unwrap().keys().copied().collect();
+        for id in ids {
+            self.cancel(id);
+        }
+    }
 }
 
 pub enum Outcome {
@@ -282,7 +291,7 @@ mod tests {
         let args = download_args(&req("1080p", false));
         assert_eq!(args[0], "--newline");
         assert_eq!(args[2], "download:[ctxprogress]%(progress._percent_str)s");
-        assert_eq!(args[4], r"C:\Out\%(title)s.%(ext)s");
+        assert_eq!(args[4], r"C:\Out\%(title)s [%(id)s].%(ext)s");
         assert_eq!(&args[5..], ["-f", "bestvideo[height<=1080]+bestaudio/best[height<=1080]"]);
 
         let mp3 = download_args(&req("Audio Only (MP3)", true));

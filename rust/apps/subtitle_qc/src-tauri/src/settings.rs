@@ -13,8 +13,6 @@ pub struct Settings {
     pub model: String,
     pub task: String,
     pub language: String,
-    /// Used only by a GPU build.
-    pub use_gpu: bool,
     pub output_formats: Vec<Format>,
     /// Empty: next to each recording.
     pub output_dir: String,
@@ -33,7 +31,6 @@ impl Default for Settings {
             model: options.model,
             task: options.task,
             language: options.language,
-            use_gpu: true,
             output_formats: options.output_formats,
             output_dir: String::new(),
             open_folder_after_run: true,
